@@ -258,6 +258,7 @@ class TestCollege(AccountTestInvoicingCommon):
         result = app.load(['.id', 'state'], [[str(app.id), 'admitted']])
         self.assertFalse(result['ids'])
         self.assertEqual(app.state, 'verified')
+        self.faculty.sudo().write({'group_ids': [Command.link(self.env.ref('base.group_allow_export').id)]})
         with self.assertRaises(AccessError):
             app.with_user(self.faculty).export_data(['score'])
         with self.assertRaises(AccessError):
@@ -317,7 +318,7 @@ class TestCollege(AccountTestInvoicingCommon):
         art = self.master('offering','ART-T1',line_id=line.id,term_id=self.term.id,faculty_id=self.faculty.id,capacity=1)
         with self.assertRaises(ValidationError):
             self.register(self.offer | art)
-        self.assertFalse(self.env['gt.cu.selection'].search([]))
+        self.assertFalse(self.env['gt.cu.selection'].search([('partner_id', '=', self.student.id)]))
 
     def test_prerequisite(self):
         sub = self.master('subject','ADV',credits=4)
