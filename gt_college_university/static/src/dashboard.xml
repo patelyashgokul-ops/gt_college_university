@@ -1,0 +1,25 @@
+<templates xml:space="preserve">
+    <t t-name="gt_college_university.Dashboard">
+        <main class="h-100 overflow-auto bg-100 p-4">
+            <div class="container py-3">
+                <header class="rounded-3 text-white p-4 mb-4" style="background:#102f56;border-left:6px solid #f09836">
+                    <div class="small text-uppercase mb-2" style="letter-spacing:2px">College overview</div>
+                    <h1 class="text-white mb-0" t-out="overview.companies"/>
+                </header>
+                <h2 class="mb-3">Your work queues</h2>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6 col-xl-4" t-foreach="overview.items" t-as="item" t-key="item.key">
+                        <button class="btn btn-light border shadow-sm text-start w-100 h-100 p-4 rounded-3" t-on-click="() => this.open(item)">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fs-1 fw-bold" style="color:#195ca9" t-out="item.count"/>
+                                <i class="fa fa-arrow-right" aria-label="Open"/>
+                            </div>
+                            <strong class="fs-4" t-out="item.title"/>
+                            <p class="text-muted mb-0 mt-2" t-out="item.help"/>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </t>
+</templates>

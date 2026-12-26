@@ -1,0 +1,46 @@
+from odoo import api, models
+from .foundation import PREFIX
+
+
+class Department(models.Model):
+    _inherit = 'gt.cu.department'
+
+    @api.model
+    def college_overview(self):
+        user = self.env.user
+        items = []
+
+        def add(key, model, title, help_text, domain=None):
+            count = self.env['gt.cu.'+model].search_count(domain or [])
+            items.append(dict(key=key, count=count, title=title, help=help_text))
+
+        def role(name):
+            return not user.share and user.has_group(PREFIX+name)
+
+        if role('admissions'):
+            add('verify', 'application', 'Awaiting verification', 'Check application evidence and scores.',
+                [('state', '=', 'submitted')])
+            add('merit_run', 'merit.run', 'Merit runs', 'Review saved ranking inputs and tie order.')
+        if role('registrar'):
+            add('wait', 'application', 'Waitlist', 'Approve the next eligible offer.', [('state', '=', 'waitlisted')])
+            add('enrollment', 'enrollment', 'Enrollments', 'Check semester history and earned credits.')
+            add('transcript', 'transcript', 'Issued transcripts', 'Find and reprint an original issue.')
+        if role('faculty'):
+            add('marks', 'attempt', 'Unsubmitted marks', 'Complete marks for your assigned sittings.',
+                [('state', '=', 'draft'), ('exam_id.offering_id.faculty_id', '=', user.id)])
+        if role('examiner'):
+            add('reviews', 'result.revision', 'Awaiting review', 'Publish or return submissions assigned to you.',
+                [('state', '=', 'submitted'), ('attempt_id.exam_id.reviewer_id', '=', user.id)])
+        if role('registrar') or role('examiner'):
+            add('backlogs', 'registration', 'Open backlogs', 'Review unresolved failures and absences.',
+                [('backlog', '=', True)])
+        if role('finance'):
+            add('unpaid', 'fee', 'Outstanding invoices', 'Review posted charges with an open balance.',
+                [('invoice_id.state', '=', 'posted'), ('invoice_id.amount_residual', '>', 0)])
+            add('fee', 'fee', 'Term charges', 'Open linked invoices and credit notes.')
+        if role('manager'):
+            add('department', 'department', 'Departments', 'Start here, then configure programs and subjects.')
+            add('offering', 'offering', 'Offerings', 'Check faculty assignments and capacity.')
+            add('intake', 'intake', 'Intakes', 'Open admissions for an activated curriculum.')
+        return dict(companies=', '.join(self.env.companies.mapped('name')), items=items)
+

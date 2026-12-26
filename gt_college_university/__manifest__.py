@@ -13,6 +13,12 @@
         'security/groups.xml', 'security/ir.access.csv',
         'views/college.xml', 'views/report.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'gt_college_university/static/src/dashboard.js',
+            'gt_college_university/static/src/dashboard.xml',
+        ],
+    },
     'application': True,
     'installable': True,
 }
