@@ -83,3 +83,22 @@ class TestCollege(TransactionCase):
         self.assertEqual(second.state, 'offered')
         with self.assertRaises(AccessError):
             app.with_user(self.faculty).read(['evidence'])
+
+    def register(self, offers=None):
+        student = self.enroll()
+        w = self.env['gt.cu.selection.wizard'].with_user(self.registrar).create(dict(
+            enrollment_id=student.id, term_id=self.term.id, offering_ids=[Command.set((offers or self.offer).ids)]))
+        w.action_confirm()
+        return student.registration_ids
+
+    def test_roster(self):
+        reg = self.register()
+        self.assertEqual(reg.credits, 4)
+        roster = self.env['gt.cu.selection'].with_user(self.faculty).search([])
+        self.assertEqual(roster.partner_id, self.student)
+        with self.assertRaises(AccessError):
+            roster.action_withdraw()
+        sel = roster.with_user(self.registrar)
+        sel.reason = 'Timing conflict'
+        sel.action_withdraw()
+        self.assertEqual(reg.state, 'withdrawn')

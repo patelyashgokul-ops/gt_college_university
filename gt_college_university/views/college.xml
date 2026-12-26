@@ -117,7 +117,7 @@
         <field name="view_mode">list,form</field>
         <field name="target">current</field>
     </record>
-    <menuitem id="go_program" name="Programs" parent="menu6" groups="gt_college_university.group_manager,gt_college_university.group_registrar,gt_college_university.group_admissions" action="act_program" sequence="2"/>
+    <menuitem id="go_program" name="Programs" parent="menu6" groups="gt_college_university.group_manager,gt_college_university.group_registrar,gt_college_university.group_admissions,gt_college_university.group_finance,gt_college_university.group_examiner" action="act_program" sequence="2"/>
     <record id="view_term_list" model="ir.ui.view">
         <field name="name">gt.cu.term.list</field>
         <field name="model">gt.cu.term</field>
@@ -747,6 +747,7 @@
                         <field name="version"/>
                         <field name="company_id"/>
                     </group>
+                    <field name="registration_ids" groups="gt_college_university.group_registrar"/>
                 </sheet>
             </form>
         </field>
@@ -758,7 +759,7 @@
         <field name="view_mode">list,form</field>
         <field name="target">current</field>
     </record>
-    <menuitem id="go_enrollment" name="Enrollments" parent="menu2" groups="gt_college_university.group_registrar,gt_college_university.group_finance" action="act_enrollment" sequence="13"/>
+    <menuitem id="go_enrollment" name="Enrollments" parent="menu2" groups="gt_college_university.group_registrar,gt_college_university.group_finance,gt_college_university.group_examiner" action="act_enrollment" sequence="13"/>
     <record id="act_verify" model="ir.actions.act_window">
         <field name="name">Awaiting verification</field>
         <field name="res_model">gt.cu.application</field>
@@ -775,4 +776,142 @@
         <field name="target">current</field>
     </record>
     <menuitem id="go_wait" name="Waitlist" parent="menu0" groups="gt_college_university.group_registrar" action="act_wait" sequence="13"/>
+    <record id="view_registration_list" model="ir.ui.view">
+        <field name="name">gt.cu.registration.list</field>
+        <field name="model">gt.cu.registration</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="enrollment_id"/>
+                <field name="line_id"/>
+                <field name="term_id"/>
+                <field name="credits"/>
+                <field name="state"/>
+                <field name="company_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_registration_search" model="ir.ui.view">
+        <field name="name">gt.cu.registration.search</field>
+        <field name="model">gt.cu.registration</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="enrollment_id"/>
+                <field name="line_id"/>
+                <field name="term_id"/>
+                <field name="credits"/>
+                <field name="company_id"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_registration_form" model="ir.ui.view">
+        <field name="name">gt.cu.registration.form</field>
+        <field name="model">gt.cu.registration</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="enrollment_id"/>
+                        <field name="line_id"/>
+                        <field name="term_id"/>
+                        <field name="credits"/>
+                        <field name="snapshot"/>
+                        <field name="company_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_registration" model="ir.actions.act_window">
+        <field name="name">Registrations</field>
+        <field name="res_model">gt.cu.registration</field>
+        <field name="domain">[]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_registration" name="Registrations" parent="menu2" groups="gt_college_university.group_registrar,gt_college_university.group_examiner" action="act_registration" sequence="14"/>
+    <record id="view_selection_list" model="ir.ui.view">
+        <field name="name">gt.cu.selection.list</field>
+        <field name="model">gt.cu.selection</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="partner_id"/>
+                <field name="offering_id"/>
+                <field name="state"/>
+                <field name="company_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_selection_search" model="ir.ui.view">
+        <field name="name">gt.cu.selection.search</field>
+        <field name="model">gt.cu.selection</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <field name="offering_id"/>
+                <field name="state"/>
+                <field name="company_id"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_selection_form" model="ir.ui.view">
+        <field name="name">gt.cu.selection.form</field>
+        <field name="model">gt.cu.selection</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_withdraw" type="object" string="Withdraw" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['confirmed']"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="partner_id"/>
+                        <field name="offering_id"/>
+                        <field name="reason"/>
+                        <field name="company_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_selection" model="ir.actions.act_window">
+        <field name="name">Class roster</field>
+        <field name="res_model">gt.cu.selection</field>
+        <field name="domain">[]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_selection" name="Class roster" parent="menu2" groups="gt_college_university.group_registrar,gt_college_university.group_faculty,gt_college_university.group_examiner" action="act_selection" sequence="15"/>
+    <record id="view_selection_wizard_form" model="ir.ui.view">
+        <field name="name">gt.cu.selection.wizard.form</field>
+        <field name="model">gt.cu.selection.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="enrollment_id"/>
+                    <field name="term_id"/>
+                    <field name="semester"/>
+                    <field name="offering_ids"/>
+                    <field name="company_id"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Confirm" groups="gt_college_university.group_registrar" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="act_selection_wizard" model="ir.actions.act_window">
+        <field name="name">Select subjects</field>
+        <field name="res_model">gt.cu.selection.wizard</field>
+        <field name="domain">[]</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="go_selection_wizard" name="Select subjects" parent="menu2" groups="gt_college_university.group_registrar" action="act_selection_wizard" sequence="16"/>
 </odoo>
