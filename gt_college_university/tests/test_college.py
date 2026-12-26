@@ -140,3 +140,43 @@ class TestCollege(AccountTestInvoicingCommon):
         reversal.action_post()
         self.assertIn(reversal, fee.reversal_ids)
         self.assertEqual(fee.unapplied_credit, 30000)
+
+    def exam(self, offer, days=2):
+        return self.env['gt.cu.exam'].with_user(self.examiner).create(dict(
+            name='Final', offering_id=offer.id, date=self.today-timedelta(days=days), reviewer_id=self.examiner.id))
+
+    def sitting(self, offer):
+        exam = self.exam(offer)
+        exam.action_schedule()
+        return self.env['gt.cu.attempt'].with_user(self.faculty).search([('exam_id', '=', exam.id)])
+
+    def submit(self, attempt, written, internal='18'):
+        vals = dict(written=str(written))
+        if not attempt.carry_id:
+            vals['internal'] = internal
+        attempt.write(vals)
+        attempt.action_submit()
+        return attempt.pending_id.with_user(self.examiner)
+
+    def test_grades(self):
+        self.register()
+        attempt = self.sitting(self.offer)
+        with self.assertRaises(ValidationError):
+            attempt.action_submit()
+        for total, grade in [(0,'F'), (39,'F'), (40,'D'), (59,'C'), (60,'B'), (69,'B'), (70,'A')]:
+            rev = self.submit(attempt, total, '0')
+            self.assertEqual(rev.grade, grade)
+            rev.return_reason = 'Recheck'
+            rev.action_return()
+            with self.assertRaises(ValidationError):
+                rev.action_publish()
+        attempt.write(dict(internal=False, written=False, absent=True))
+        attempt.action_submit()
+        rev = attempt.pending_id.with_user(self.examiner)
+        rev.action_publish()
+        self.assertEqual(rev.grade, 'Absent')
+        with self.assertRaises(AccessError):
+            rev.write({'grade':'A'})
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.master('scale', 'BAD', bands='F:0-40,A:40-100')
+

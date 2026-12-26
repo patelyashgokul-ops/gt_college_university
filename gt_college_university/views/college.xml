@@ -128,6 +128,7 @@
                 <field name="start_date"/>
                 <field name="end_date"/>
                 <field name="credit_limit"/>
+                <field name="scale_id"/>
                 <field name="active"/>
                 <field name="state"/>
                 <field name="company_id" optional="hide"/>
@@ -164,6 +165,7 @@
                         <field name="start_date"/>
                         <field name="end_date"/>
                         <field name="credit_limit"/>
+                        <field name="scale_id"/>
                         <field name="active"/>
                         <field name="company_id"/>
                     </group>
@@ -1018,4 +1020,281 @@
         <field name="target">current</field>
     </record>
     <menuitem id="go_unpaid" name="Outstanding invoices" parent="menu0" groups="gt_college_university.group_finance" action="act_unpaid" sequence="18"/>
+    <record id="view_scale_list" model="ir.ui.view">
+        <field name="name">gt.cu.scale.list</field>
+        <field name="model">gt.cu.scale</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="bands"/>
+                <field name="threshold"/>
+                <field name="carry"/>
+                <field name="active"/>
+                <field name="state"/>
+                <field name="company_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_scale_search" model="ir.ui.view">
+        <field name="name">gt.cu.scale.search</field>
+        <field name="model">gt.cu.scale</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="bands"/>
+                <field name="threshold"/>
+                <field name="carry"/>
+                <field name="company_id"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_scale_form" model="ir.ui.view">
+        <field name="name">gt.cu.scale.form</field>
+        <field name="model">gt.cu.scale</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_activate" type="object" string="Activate" groups="gt_college_university.group_manager" class="btn-primary" invisible="state not in ['draft']"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="code"/>
+                        <field name="bands"/>
+                        <field name="threshold"/>
+                        <field name="carry"/>
+                        <field name="active"/>
+                        <field name="company_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_scale" model="ir.actions.act_window">
+        <field name="name">Grading scales</field>
+        <field name="res_model">gt.cu.scale</field>
+        <field name="domain">[]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_scale" name="Grading scales" parent="menu6" groups="gt_college_university.group_manager,gt_college_university.group_registrar,gt_college_university.group_examiner" action="act_scale" sequence="19"/>
+    <record id="view_exam_list" model="ir.ui.view">
+        <field name="name">gt.cu.exam.list</field>
+        <field name="model">gt.cu.exam</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="offering_id"/>
+                <field name="date"/>
+                <field name="reviewer_id"/>
+                <field name="company_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_exam_search" model="ir.ui.view">
+        <field name="name">gt.cu.exam.search</field>
+        <field name="model">gt.cu.exam</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="offering_id"/>
+                <field name="date"/>
+                <field name="reviewer_id"/>
+                <field name="company_id"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_exam_form" model="ir.ui.view">
+        <field name="name">gt.cu.exam.form</field>
+        <field name="model">gt.cu.exam</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_schedule" type="object" string="Schedule" groups="gt_college_university.group_examiner" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="offering_id"/>
+                        <field name="date"/>
+                        <field name="reviewer_id"/>
+                        <field name="company_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_exam" model="ir.actions.act_window">
+        <field name="name">Exam sittings</field>
+        <field name="res_model">gt.cu.exam</field>
+        <field name="domain">[]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_exam" name="Exam sittings" parent="menu4" groups="gt_college_university.group_examiner,gt_college_university.group_faculty,gt_college_university.group_registrar" action="act_exam" sequence="20"/>
+    <record id="view_attempt_list" model="ir.ui.view">
+        <field name="name">gt.cu.attempt.list</field>
+        <field name="model">gt.cu.attempt</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="exam_id"/>
+                <field name="number"/>
+                <field name="carry_id"/>
+                <field name="internal"/>
+                <field name="written"/>
+                <field name="absent"/>
+                <field name="pending_id"/>
+                <field name="current_id"/>
+                <field name="state"/>
+                <field name="company_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_attempt_search" model="ir.ui.view">
+        <field name="name">gt.cu.attempt.search</field>
+        <field name="model">gt.cu.attempt</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="exam_id"/>
+                <field name="number"/>
+                <field name="carry_id"/>
+                <field name="internal"/>
+                <field name="company_id"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_attempt_form" model="ir.ui.view">
+        <field name="name">gt.cu.attempt.form</field>
+        <field name="model">gt.cu.attempt</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_submit" type="object" string="Submit" groups="gt_college_university.group_faculty" class="btn-primary" invisible="state not in ['draft']"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name" readonly="1"/>
+                        <field name="exam_id" readonly="1"/>
+                        <field name="number" readonly="1"/>
+                        <field name="carry_id" readonly="1"/>
+                        <field name="internal"/>
+                        <field name="written"/>
+                        <field name="absent"/>
+                        <field name="reason"/>
+                        <field name="pending_id" readonly="1"/>
+                        <field name="current_id" readonly="1"/>
+                        <field name="company_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_attempt" model="ir.actions.act_window">
+        <field name="name">Mark entry</field>
+        <field name="res_model">gt.cu.attempt</field>
+        <field name="domain">[]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_attempt" name="Mark entry" parent="menu4" groups="gt_college_university.group_faculty,gt_college_university.group_examiner,gt_college_university.group_registrar" action="act_attempt" sequence="21"/>
+    <record id="view_result_revision_list" model="ir.ui.view">
+        <field name="name">gt.cu.result.revision.list</field>
+        <field name="model">gt.cu.result.revision</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="attempt_id"/>
+                <field name="author_id"/>
+                <field name="internal"/>
+                <field name="written"/>
+                <field name="absent"/>
+                <field name="total"/>
+                <field name="grade"/>
+                <field name="passed"/>
+                <field name="supersedes_id"/>
+                <field name="approved_by"/>
+                <field name="published_at"/>
+                <field name="return_reason"/>
+                <field name="state"/>
+                <field name="company_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_result_revision_search" model="ir.ui.view">
+        <field name="name">gt.cu.result.revision.search</field>
+        <field name="model">gt.cu.result.revision</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="attempt_id"/>
+                <field name="author_id"/>
+                <field name="internal"/>
+                <field name="written"/>
+                <field name="company_id"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_result_revision_form" model="ir.ui.view">
+        <field name="name">gt.cu.result.revision.form</field>
+        <field name="model">gt.cu.result.revision</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_publish" type="object" string="Publish" groups="gt_college_university.group_examiner" class="btn-primary" invisible="state not in ['submitted']"/>
+                    <button name="action_return" type="object" string="Return" groups="gt_college_university.group_examiner" class="btn-primary" invisible="state not in ['submitted']"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name" readonly="1"/>
+                        <field name="attempt_id" readonly="1"/>
+                        <field name="author_id" readonly="1"/>
+                        <field name="internal" readonly="1"/>
+                        <field name="written" readonly="1"/>
+                        <field name="absent" readonly="1"/>
+                        <field name="total" readonly="1"/>
+                        <field name="grade" readonly="1"/>
+                        <field name="passed" readonly="1"/>
+                        <field name="policy" readonly="1"/>
+                        <field name="reason" readonly="1"/>
+                        <field name="supersedes_id" readonly="1"/>
+                        <field name="approved_by" readonly="1"/>
+                        <field name="published_at" readonly="1"/>
+                        <field name="return_reason"/>
+                        <field name="company_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_result_revision" model="ir.actions.act_window">
+        <field name="name">Result history</field>
+        <field name="res_model">gt.cu.result.revision</field>
+        <field name="domain">[]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_result_revision" name="Result history" parent="menu4" groups="gt_college_university.group_faculty,gt_college_university.group_examiner,gt_college_university.group_registrar" action="act_result_revision" sequence="22"/>
+    <record id="act_marks" model="ir.actions.act_window">
+        <field name="name">Unsubmitted marks</field>
+        <field name="res_model">gt.cu.attempt</field>
+        <field name="domain">[('state','=','draft'),('exam_id.offering_id.faculty_id','=',uid)]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_marks" name="Unsubmitted marks" parent="menu0" groups="gt_college_university.group_faculty" action="act_marks" sequence="22"/>
+    <record id="act_reviews" model="ir.actions.act_window">
+        <field name="name">Awaiting review</field>
+        <field name="res_model">gt.cu.result.revision</field>
+        <field name="domain">[('state','=','submitted'),('attempt_id.exam_id.reviewer_id','=',uid)]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_reviews" name="Awaiting review" parent="menu0" groups="gt_college_university.group_examiner" action="act_reviews" sequence="22"/>
 </odoo>
