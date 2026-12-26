@@ -355,3 +355,58 @@ class TestCollege(AccountTestInvoicingCommon):
         self.assertEqual(app.state,'offered')
         self.assertFalse(self.env['gt.cu.enrollment'].search([('application_id','=',app.id)]))
 
+
+    def test_fresh_repeat(self):
+        policy = self.master('scale', 'FRESH', carry=False)
+        self.term = self.master('term', 'SPR', scale_id=policy.id, **self.dates)
+        self.offer = self.master('offering', 'SPR', line_id=self.line.id, term_id=self.term.id,
+                                 faculty_id=self.faculty.id, capacity=1)
+        reg = self.register()
+        att = self.sitting(self.offer)
+        self.submit(att, 10).action_publish()
+        self.assertTrue(reg.backlog)
+        exam = self.exam(self.offer, 1)
+        wizard = self.env['gt.cu.repeat.wizard'].with_user(self.examiner).create(dict(
+            registration_id=reg.id, exam_id=exam.id))
+        repeat = att.browse(wizard.action_schedule()['res_id'])
+        self.assertFalse(repeat.carry_id)
+        repeat.written = '10'
+        with self.assertRaises(ValidationError):
+            repeat.action_submit()
+        self.submit(repeat, 10).action_publish()
+        self.assertTrue(reg.backlog)
+        self.assertEqual(reg.enrollment_id.earned_credits, 0)
+
+    def test_carry_dependency(self):
+        student, repeat, original, passed = self.outcomes()
+        att = original.attempt_id.with_user(self.faculty)
+        att.action_correct()
+        att.reason = 'Internal mark review'
+        pending = self.submit(att,17,'19')
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            pending.action_publish()
+        self.assertEqual(student.earned_credits,20)
+        self.assertEqual(att.current_id,original)
+        self.assertEqual(repeat.carry_id,original)
+
+    def test_late_and_invalid(self):
+        intake = self.master('intake', 'PAST', program_id=self.program.id, cohort='2020', version='V1',
+                             start_date=self.today-timedelta(days=20),end_date=self.today-timedelta(days=1),capacity=1)
+        model = self.env['gt.cu.application'].with_user(self.admissions)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            model.create(dict(name='LATE',intake_id=intake.id,partner_id=self.student.id,score=88,evidence='YQ=='))
+        with self.assertRaises(AccessError):
+            model.create(dict(name='X',state='admitted'))
+        with self.assertRaises(AccessError):
+            self.dep.with_user(self.finance).action_activate()
+
+    def test_finance_rights(self):
+        reg = self.register()
+        product = self.env['product.product'].create(dict(name='Exam fee'))
+        wizard = self.env['gt.cu.fee.wizard'].with_user(self.finance).create(dict(
+            enrollment_id=reg.enrollment_id.id, term_id=self.term.id, code='exam', amount=50,
+            product_id=product.id, journal_id=self.company_data['default_journal_sale'].id))
+        with self.assertRaises(AccessError):
+            wizard.action_prepare_invoice()
+        self.assertFalse(self.env['gt.cu.fee'].search([('enrollment_id','=',reg.enrollment_id.id)]))
+
