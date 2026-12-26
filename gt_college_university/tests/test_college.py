@@ -410,3 +410,111 @@ class TestCollege(AccountTestInvoicingCommon):
             wizard.action_prepare_invoice()
         self.assertFalse(self.env['gt.cu.fee'].search([('enrollment_id','=',reg.enrollment_id.id)]))
 
+    def test_archived_waitlist_contact(self):
+        first = self.apply_student()
+        partners = self.env['res.partner'].create([{'name': 'Withdrawn contact'}, {'name': 'Next eligible'}])
+        waiting = first.create([dict(name='R'+str(i), partner_id=p.id, intake_id=self.intake.id,
+                                     score=80-i, evidence='YQ==') for i, p in enumerate(partners)])
+        for app in waiting:
+            app.action_verify()
+        self.intake.with_user(self.admissions).action_rank()
+        first = first.with_user(self.registrar)
+        first.action_offer()
+        partners[0].active = False
+        first.reason = 'Student declined'
+        first.action_withdraw()
+        self.assertEqual(waiting[0].state, 'waitlisted')
+        self.assertEqual(waiting[1].state, 'offered')
+        waiting[1].with_user(self.registrar).action_admit()
+        self.intake.with_user(self.admissions).action_rank()
+        self.assertEqual(waiting[1].state, 'admitted')
+        self.assertEqual(self.intake.with_user(self.registrar)._available(), 0)
+
+    def test_mixed_exam_capacity(self):
+        student = self.register()
+        self.submit(self.sitting(self.offer), 15).action_publish()
+        newer = self.master('term', 'NEXT', **self.dates)
+        offering = self.master('offering', 'ALT', term_id=newer.id, line_id=self.line.id,
+                               faculty_id=self.faculty.id, capacity=1)
+        other = self.master('intake', 'SPRING', program_id=self.program.id, cohort='Spring',
+                            version='V1', capacity=1, **self.dates)
+        partner = self.env['res.partner'].create({'name': 'Second intake'})
+        app = self.env['gt.cu.application'].with_user(self.admissions).create(dict(
+            name='B1', partner_id=partner.id, intake_id=other.id, score=79, evidence='YQ=='))
+        app.action_verify()
+        other.with_user(self.admissions).action_rank()
+        app = app.with_user(self.registrar)
+        app.action_offer()
+        enrollment = app.action_admit()['res_id']
+        self.env['gt.cu.selection.wizard'].with_user(self.registrar).create(dict(
+            enrollment_id=enrollment, term_id=newer.id, offering_ids=[Command.set(offering.ids)])).action_confirm()
+        exam = self.exam(offering, 0)
+        self.env['gt.cu.repeat.wizard'].with_user(self.examiner).create(dict(
+            registration_id=student.id, exam_id=exam.id)).action_schedule()
+        with self.assertRaisesRegex(ValidationError, 'insufficient seats'):
+            exam.action_schedule()
+        self.assertEqual(self.env['gt.cu.attempt'].search_count([('exam_id', '=', exam.id)]), 1)
+
+    def test_combined_billing_and_academics(self):
+        from unittest.mock import patch
+        reg = self.register()
+        self.finance.sudo().write({'group_ids': [Command.link(self.env.ref('account.group_account_invoice').id)]})
+        product = self.env['product.product'].create({'name': 'Semester tuition', 'taxes_id': [Command.clear()]})
+        wizard = self.env['gt.cu.fee.wizard'].with_user(self.finance).create(dict(
+            enrollment_id=reg.enrollment_id.id, term_id=self.term.id, code='T1', amount=30000,
+            product_id=product.id, journal_id=self.company_data['default_journal_sale'].id))
+        before = self.env['account.move'].search_count([])
+        with patch.object(type(reg.enrollment_id), '_new', side_effect=ValidationError('Rollback')):
+            with self.assertRaises(ValidationError), self.env.cr.savepoint():
+                wizard.action_prepare_invoice()
+        self.assertEqual(self.env['account.move'].search_count([]), before)
+        invoice = self.env['gt.cu.fee'].with_user(self.finance).browse(
+            wizard.action_prepare_invoice()['res_id']).invoice_id
+        invoice.action_post()
+        self.assertEqual(invoice.amount_residual, 30000)
+        selection = self.env['gt.cu.selection'].with_user(self.registrar).search([('registration_id', '=', reg.id)])
+        selection.reason = 'Change request'
+        with self.assertRaises(ValidationError):
+            selection.action_withdraw()
+        self.submit(self.sitting(self.offer), 50).action_publish()
+        self.assertEqual(reg.enrollment_id.earned_credits, 4)
+        w = self.env['gt.cu.issue.wizard'].with_user(self.registrar).create(
+            {'enrollment_id': reg.enrollment_id.id})
+        doc = self.env['gt.cu.transcript'].browse(w.action_issue()['res_id'])
+        self.assertEqual(doc.total, 4)
+        self.assertFalse(self.env['ir.attachment'].search_count([
+            ('res_model', '=', doc._name), ('res_id', '=', doc.id), ('res_field', '=', 'pdf')]))
+        html = self.env['ir.actions.report'].with_user(self.registrar)._render_qweb_html(
+            'gt_college_university.transcript_report', doc.ids)[0]
+        self.assertNotIn(b'Semester tuition', html)
+        self.assertNotIn(b'30000', html)
+        self.assertEqual(invoice.amount_residual, 30000)
+
+    def test_portal_and_company_scope(self):
+        portal = new_test_user(self.env, login='cu_external', groups='base.group_portal')
+        for model in ('application', 'fee', 'attempt', 'transcript', 'offering', 'audit.event'):
+            with self.assertRaises(AccessError):
+                self.env['gt.cu.'+model].with_user(portal).search_count([])
+        app = self.apply_student()
+        self.multi.sudo().write({'group_ids': [Command.link(self.env.ref('gt_college_university.group_admissions').id)]})
+        foreign = app.with_user(self.multi).with_context(allowed_company_ids=[self.other.id])
+        self.assertFalse(foreign.search([('id', '=', app.id)]))
+        self.assertFalse(foreign._read_group([('id', '=', app.id)], ['state'], ['__count']))
+        with self.assertRaises(AccessError):
+            foreign.read(['display_name', 'evidence'])
+        self.assertEqual(foreign.with_context(allowed_company_ids=[self.company.id]).read(['name'])[0]['name'], 'A1')
+
+    def test_listing(self):
+        from urllib.parse import parse_qs, urlparse
+        from lxml import html
+        module = self.env['ir.module.module'].search([('name', '=', 'gt_college_university')])
+        doc = html.fromstring(module.description_html)
+        mail = urlparse(doc.xpath('//a[normalize-space(.)="Schedule Demo"]/@href')[0])
+        self.assertEqual(mail.path, 'patelyash.gokul@gmail.com')
+        for key in ('subject', 'body'):
+            message = parse_qs(mail.query)[key][0]
+            self.assertIn('Schedule Demo', message)
+            self.assertIn('College & University Management System', message)
+        images = doc.xpath('//img/@src')
+        self.assertEqual(len(images), 5)
+        self.assertTrue(all(src.startswith('/gt_college_university/static/description/') for src in images))
