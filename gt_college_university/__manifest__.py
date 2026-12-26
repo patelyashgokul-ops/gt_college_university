@@ -8,10 +8,10 @@
     'license': 'OPL-1',
     'price': 449.0,
     'currency': 'USD',
-    'depends': ['base', 'mail', 'account'],
+    'depends': ['base', 'mail', 'account', 'base_report_wkhtmltox'],
     'data': [
         'security/groups.xml', 'security/ir.access.csv',
-        'views/college.xml',
+        'views/college.xml', 'views/report.xml',
     ],
     'application': True,
     'installable': True,

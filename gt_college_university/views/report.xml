@@ -1,0 +1,49 @@
+<odoo>
+    <record id="transcript_report" model="ir.actions.report">
+        <field name="name">Official academic transcript</field>
+        <field name="model">gt.cu.transcript</field>
+        <field name="report_type">qweb-pdf-wkhtmltopdf</field>
+        <field name="report_name">gt_college_university.transcript_pdf</field>
+    </record>
+    <template id="transcript_pdf">
+        <html><head><meta charset="utf-8"/></head><body><main>
+            <div t-foreach="docs" t-as="doc" class="article" data-oe-model="gt.cu.transcript" t-att-data-oe-id="doc.id">
+                <style>
+                    .cu {color:#102c4c;font:15px Arial,sans-serif;word-wrap:break-word}
+                    .cu h1 {border-top:5px solid #185cab;padding-top:18px}
+                    .cu table {width:100%;border-collapse:collapse;table-layout:fixed}
+                    .cu td,.cu th {padding:9px 5px;text-align:left;border-bottom:1px solid #bbcfe1}
+                    .cu th {background:#123b67;color:white}
+                    .cu tr {page-break-inside:avoid}
+                    .cu thead {display:table-header-group}
+                </style>
+                <section class="cu">
+                    <h1 t-out="doc.institution"/>
+                    <h2>Academic transcript · <span t-out="doc.name"/></h2>
+                    <p><strong t-out="doc.student"/> · <span t-out="doc.student_number"/></p>
+                    <p><span t-out="doc.program"/> · Issued <span t-out="doc.issued_at"/> UTC</p>
+                    <p t-if="doc.replaces_id">Replaces <span t-out="doc.replaces_id.name"/></p>
+                    <table>
+                        <thead><tr><th style="width:19%">Original term</th><th style="width:25%">Subject</th>
+                            <th style="width:18%">Sitting term</th><th style="width:14%">Date</th>
+                            <th>Attempt</th><th>Grade</th><th>Credits</th></tr></thead>
+                        <tbody><tr t-foreach="doc.line_ids" t-as="row">
+                            <td t-out="row.term"/><td t-out="row.subject"/><td t-out="row.sitting_term"/>
+                            <td t-out="row.date"/><td><span t-out="row.number"/><small t-if="row.number > 1"> repeat</small></td>
+                            <td t-out="row.grade"/><td t-out="row.credits"/>
+                        </tr></tbody>
+                    </table>
+                    <h3 style="text-align:right">Total credits earned · <span t-out="doc.total"/></h3>
+                </section>
+            </div>
+        </main></body></html>
+    </template>
+    <record id="cron_due" model="ir.cron">
+        <field name="name">College overdue marks and reviews</field>
+        <field name="model_id" ref="model_gt_cu_attempt"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_due()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+</odoo>

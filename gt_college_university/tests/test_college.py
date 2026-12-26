@@ -216,3 +216,35 @@ class TestCollege(AccountTestInvoicingCommon):
         corrected.action_publish()
         self.assertEqual((student.earned_credits,student.backlogs),(16,1))
         self.assertEqual((original.total,passed.total,corrected.supersedes_id),(35,68,passed))
+
+    def test_transcript(self):
+        student, repeat, original, passed = self.outcomes()
+        w = self.env['gt.cu.issue.wizard'].with_user(self.registrar).create(dict(enrollment_id=student.id))
+        doc = self.env['gt.cu.transcript'].with_user(self.registrar).browse(w.action_issue()['res_id'])
+        self.assertEqual(doc.total, 20)
+        self.assertEqual([(l.grade,l.credits) for l in doc.line_ids if l.revision_id in (original,passed)], [('F',0),('B',4)])
+        pdf = doc.pdf.content
+        self.assertTrue(pdf.startswith(b'%PDF'))
+        with self.assertRaises(AccessError):
+            doc.with_user(self.finance).action_reprint()
+        with self.assertRaises(AccessError):
+            self.env['ir.actions.report'].with_user(self.faculty)._render_qweb_html(
+                'gt_college_university.transcript_report', doc.ids)
+        repeat.action_correct()
+        repeat.reason = 'Clerical error'
+        self.submit(repeat, 12).action_publish()
+        w.write(dict(replaces_id=doc.id,reason='Corrected result'))
+        replacement = doc.browse(w.action_issue()['res_id'])
+        self.assertEqual(replacement.total,16)
+        self.assertEqual(doc.pdf.content,pdf)
+
+    def test_reminder(self):
+        self.register()
+        a = self.sitting(self.offer)
+        a.sudo()._cron_due()
+        first = a.sudo().reminder_id
+        self.assertTrue(first)
+        a.sudo()._cron_due()
+        self.assertEqual(first,a.sudo().reminder_id)
+        self.submit(a, 50)
+        self.assertFalse(first.exists())
