@@ -10,8 +10,8 @@
     'currency': 'USD',
     'depends': ['base', 'mail', 'account'],
     'data': [
-        'security/groups.xml', 'security/ir.model.access.csv',
-        'security/rules.xml', 'views/college.xml',
+        'security/groups.xml', 'security/ir.access.csv',
+        'views/college.xml',
     ],
     'application': True,
     'installable': True,
