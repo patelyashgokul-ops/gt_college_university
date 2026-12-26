@@ -43,6 +43,8 @@ class Record(models.AbstractModel):
     def create(self, vals_list):
         self.check_access('create')
         allowed = set(self._inputs.split()) | {'company_id'}
+        if 'active' in self._editable.split():
+            allowed.add('active')
         for vals in vals_list:
             if not self._inputs or vals.keys() - allowed:
                 raise AccessError('Use the designated workflow to create this record.')
