@@ -1,15 +1,17 @@
 from datetime import timedelta
 from odoo import fields, Command
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import tagged
+from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 from odoo.tests.common import new_test_user
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 @tagged('cu183')
-class TestCollege(TransactionCase):
+class TestCollege(AccountTestInvoicingCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env = cls.env(su=True)
         cls.company = cls.env.company
         cls.other = cls.env['res.company'].create({'name': 'Lake University'})
         for role in ['manager', 'registrar', 'admissions', 'faculty', 'examiner', 'finance']:
@@ -102,3 +104,39 @@ class TestCollege(TransactionCase):
         sel.reason = 'Timing conflict'
         sel.action_withdraw()
         self.assertEqual(reg.state, 'withdrawn')
+
+    def test_fee(self):
+        reg = self.register()
+        self.finance.sudo().write({'group_ids': [Command.link(self.env.ref('account.group_account_invoice').id)]})
+        journal = self.company_data['default_journal_sale']
+        product = self.env['product.product'].sudo().create(dict(name='Tuition', taxes_id=[Command.clear()]))
+        wizard = self.env['gt.cu.fee.wizard'].with_user(self.finance).create(dict(
+            enrollment_id=reg.enrollment_id.id, term_id=self.term.id, code='tuition', amount=30000,
+            product_id=product.id, journal_id=journal.id))
+        result = wizard.action_prepare_invoice()
+        self.assertEqual(wizard.action_prepare_invoice(), result)
+        fee = self.env['gt.cu.fee'].with_user(self.finance).browse(result['res_id'])
+        with self.assertRaises(AccessError):
+            fee.with_user(self.faculty).read(['residual'])
+        move = fee.invoice_id
+        self.assertEqual(move.state, 'draft')
+        move.action_post()
+        self.assertEqual(fee.residual, 30000)
+        due = move.line_ids.filtered(lambda l: l.account_id.account_type == 'asset_receivable')
+        def settle(amount):
+            payment = self.env['account.move'].sudo().create(dict(
+                journal_id=self.company_data['default_journal_misc'].id, date=self.today,
+                line_ids=[Command.create(dict(account_id=due.account_id.id, partner_id=self.student.id, credit=amount)),
+                          Command.create(dict(account_id=self.company_data['default_account_revenue'].id, debit=amount))]))
+            payment.action_post()
+            (due.sudo() | payment.line_ids.filtered('credit')).reconcile()
+        settle(20000)
+        self.assertEqual(fee.residual, 10000)
+        due.sudo().remove_move_reconcile()
+        self.assertEqual(fee.residual, 30000)
+        settle(30000)
+        self.assertEqual(fee.residual, 0)
+        reversal = move.sudo()._reverse_moves()
+        reversal.action_post()
+        self.assertIn(reversal, fee.reversal_ids)
+        self.assertEqual(fee.unapplied_credit, 30000)
