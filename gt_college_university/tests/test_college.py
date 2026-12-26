@@ -180,3 +180,39 @@ class TestCollege(AccountTestInvoicingCommon):
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             self.master('scale', 'BAD', bands='F:0-40,A:40-100')
 
+
+    def outcomes(self):
+        subject = self.master('subject','LAB',credits=16)
+        line = self.master('curriculum.line','LAB1',program_id=self.program.id,version='V1',subject_id=subject.id)
+        lab = self.master('offering','LAB-T1',line_id=line.id,term_id=self.term.id,faculty_id=self.faculty.id,capacity=1)
+        regs = self.register(self.offer | lab)
+        self.submit(self.sitting(lab), 60).action_publish()
+        db = self.sitting(self.offer)
+        original = self.submit(db,17)
+        original.action_publish()
+        student = regs.enrollment_id
+        self.assertEqual((student.earned_credits, student.backlogs, original.grade),(16,1,'F'))
+        exam = self.exam(self.offer,0)
+        w = self.env['gt.cu.repeat.wizard'].with_user(self.examiner).create(dict(
+            registration_id=original.attempt_id.registration_id.id, exam_id=exam.id))
+        repeat = db.browse(w.action_schedule()['res_id'])
+        with self.assertRaises(ValidationError):
+            w.action_schedule()
+        passed = self.submit(repeat,50)
+        self.assertEqual((student.earned_credits, passed.total, passed.grade),(16,68,'B'))
+        passed.action_publish()
+        passed.action_publish()
+        self.assertEqual((student.earned_credits, student.backlogs),(20,0))
+        with self.assertRaises(ValidationError):
+            w.action_schedule()
+        return student, repeat, original, passed
+
+    def test_correction(self):
+        student, repeat, original, passed = self.outcomes()
+        repeat.action_correct()
+        repeat.reason = 'Written score transposed'
+        corrected = self.submit(repeat, 15)
+        self.assertEqual(student.earned_credits,20)
+        corrected.action_publish()
+        self.assertEqual((student.earned_credits,student.backlogs),(16,1))
+        self.assertEqual((original.total,passed.total,corrected.supersedes_id),(35,68,passed))

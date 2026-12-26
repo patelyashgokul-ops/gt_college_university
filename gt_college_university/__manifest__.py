@@ -1,7 +1,7 @@
 {
     'name': 'College & University Management System',
     'summary': 'Manage admissions, semester rosters, student fees and academic records',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'author': 'Golok Technology',
     'support': 'patelyash.gokul@gmail.com',
     'category': 'Education',

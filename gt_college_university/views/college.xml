@@ -749,6 +749,10 @@
                         <field name="version"/>
                         <field name="company_id"/>
                     </group>
+                    <group groups="gt_college_university.group_registrar,gt_college_university.group_examiner">
+                        <field name="earned_credits"/>
+                        <field name="backlogs"/>
+                    </group>
                     <field name="registration_ids" groups="gt_college_university.group_registrar"/>
                 </sheet>
             </form>
@@ -788,6 +792,7 @@
                 <field name="line_id"/>
                 <field name="term_id"/>
                 <field name="credits"/>
+                <field name="backlog"/>
                 <field name="state"/>
                 <field name="company_id" optional="hide"/>
             </list>
@@ -822,7 +827,9 @@
                         <field name="line_id"/>
                         <field name="term_id"/>
                         <field name="credits"/>
+                        <field name="backlog"/>
                         <field name="snapshot"/>
+                        <field name="policy"/>
                         <field name="company_id"/>
                     </group>
                 </sheet>
@@ -1175,6 +1182,7 @@
             <form>
                 <header>
                     <button name="action_submit" type="object" string="Submit" groups="gt_college_university.group_faculty" class="btn-primary" invisible="state not in ['draft']"/>
+                    <button name="action_correct" type="object" string="Correct" groups="gt_college_university.group_faculty" class="btn-primary" invisible="state not in ['published']"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -1297,4 +1305,89 @@
         <field name="target">current</field>
     </record>
     <menuitem id="go_reviews" name="Awaiting review" parent="menu0" groups="gt_college_university.group_examiner" action="act_reviews" sequence="22"/>
+    <record id="view_credit_award_list" model="ir.ui.view">
+        <field name="name">gt.cu.credit.award.list</field>
+        <field name="model">gt.cu.credit.award</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="registration_id"/>
+                <field name="revision_id"/>
+                <field name="credits"/>
+                <field name="earned"/>
+                <field name="company_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_credit_award_search" model="ir.ui.view">
+        <field name="name">gt.cu.credit.award.search</field>
+        <field name="model">gt.cu.credit.award</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="registration_id"/>
+                <field name="revision_id"/>
+                <field name="credits"/>
+                <field name="earned"/>
+                <field name="company_id"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_credit_award_form" model="ir.ui.view">
+        <field name="name">gt.cu.credit.award.form</field>
+        <field name="model">gt.cu.credit.award</field>
+        <field name="arch" type="xml">
+            <form>
+                <header/>
+                <sheet>
+                    <group>
+                        <field name="registration_id"/>
+                        <field name="revision_id"/>
+                        <field name="credits"/>
+                        <field name="earned"/>
+                        <field name="company_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_credit_award" model="ir.actions.act_window">
+        <field name="name">Credit ledger</field>
+        <field name="res_model">gt.cu.credit.award</field>
+        <field name="domain">[]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_credit_award" name="Credit ledger" parent="menu5" groups="gt_college_university.group_registrar,gt_college_university.group_examiner" action="act_credit_award" sequence="23"/>
+    <record id="view_repeat_wizard_form" model="ir.ui.view">
+        <field name="name">gt.cu.repeat.wizard.form</field>
+        <field name="model">gt.cu.repeat.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="registration_id"/>
+                    <field name="exam_id"/>
+                    <field name="company_id"/>
+                </group>
+                <footer>
+                    <button name="action_schedule" type="object" string="Schedule" groups="gt_college_university.group_examiner" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="act_repeat_wizard" model="ir.actions.act_window">
+        <field name="name">Schedule repeat</field>
+        <field name="res_model">gt.cu.repeat.wizard</field>
+        <field name="domain">[]</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="go_repeat_wizard" name="Schedule repeat" parent="menu4" groups="gt_college_university.group_examiner" action="act_repeat_wizard" sequence="24"/>
+    <record id="act_backlogs" model="ir.actions.act_window">
+        <field name="name">Open backlogs</field>
+        <field name="res_model">gt.cu.registration</field>
+        <field name="domain">[('backlog','=',True)]</field>
+        <field name="view_mode">list,form</field>
+        <field name="target">current</field>
+    </record>
+    <menuitem id="go_backlogs" name="Open backlogs" parent="menu0" groups="gt_college_university.group_registrar,gt_college_university.group_examiner" action="act_backlogs" sequence="24"/>
 </odoo>

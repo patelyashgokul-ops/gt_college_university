@@ -3,3 +3,4 @@ from . import admissions
 from . import registration
 from . import billing
 from . import exams
+from . import awards

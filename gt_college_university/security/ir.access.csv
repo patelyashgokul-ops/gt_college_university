@@ -79,3 +79,8 @@ access_result_revision_f,cu.result_revision.f,gt.cu.result.revision,group_facult
 access_result_revision_e,cu.result_revision.e,gt.cu.result.revision,group_examiner,ru,""
 access_result_revision_r,cu.result_revision.r,gt.cu.result.revision,group_registrar,r,""
 rule_result_revision,Institution result_revision,gt.cu.result.revision,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_credit_award_r,cu.credit_award.r,gt.cu.credit.award,group_registrar,r,""
+access_credit_award_e,cu.credit_award.e,gt.cu.credit.award,group_examiner,r,""
+rule_credit_award,Institution credit_award,gt.cu.credit.award,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_repeat_wizard_e,cu.repeat_wizard.e,gt.cu.repeat.wizard,group_examiner,cru,""
+rule_repeat_wizard,Institution repeat_wizard,gt.cu.repeat.wizard,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
