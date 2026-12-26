@@ -49,3 +49,37 @@ class TestCollege(TransactionCase):
         with self.assertRaises(UserError), self.env.cr.savepoint():
             self.master('program', 'BAD', department_id=foreign.id)
 
+
+    def apply_student(self):
+        self.intake = self.master('intake', 'AUT', program_id=self.program.id, version='V1',
+                                  cohort='2026', capacity=1, **self.dates)
+        app = self.env['gt.cu.application'].with_user(self.admissions).create(dict(
+            name='A1', intake_id=self.intake.id, partner_id=self.student.id, score=88, evidence='YQ=='))
+        app.action_verify()
+        return app
+
+    def enroll(self):
+        app = self.apply_student()
+        self.intake.with_user(self.admissions).action_rank()
+        app = app.with_user(self.registrar)
+        app.action_offer()
+        result = app.action_admit()
+        self.assertEqual(result, app.action_admit())
+        return self.env['gt.cu.enrollment'].with_user(self.registrar).browse(result['res_id'])
+
+    def test_waitlist(self):
+        app = self.apply_student()
+        with self.assertRaises(AccessError):
+            app.write({'state': 'admitted'})
+        other = self.env['res.partner'].create({'name': 'Sana'})
+        second = app.create(dict(name='A2', intake_id=self.intake.id, partner_id=other.id, score=88, evidence='YQ=='))
+        second.action_verify()
+        self.intake.with_user(self.admissions).action_rank()
+        app = app.with_user(self.registrar)
+        app.action_offer()
+        self.assertEqual(second.rank, 2)
+        app.reason = 'Declined'
+        app.action_withdraw()
+        self.assertEqual(second.state, 'offered')
+        with self.assertRaises(AccessError):
+            app.with_user(self.faculty).read(['evidence'])
