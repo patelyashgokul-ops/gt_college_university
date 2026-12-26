@@ -89,9 +89,12 @@ class Exam(models.Model):
         require(roster, 'No confirmed students on this roster.')
         regs = roster.registration_id
         regs._lock()
-        for reg in regs:
-            if not reg.attempt_ids:
-                self._schedule(reg, 1)
+        new = regs.filtered(lambda reg: not reg.attempt_ids)
+        occupied = self.env['gt.cu.attempt'].search_count([('exam_id', '=', self.id)])
+        require(occupied + len(new) <= self.offering_id.capacity,
+                'This sitting has insufficient seats for the roster and scheduled repeats.')
+        for reg in new:
+            self._schedule(reg, 1)
         return dict(type='ir.actions.act_window', res_model='gt.cu.attempt', name='Scheduled students',
                     views=[(False, 'list'), (False, 'form')], domain=[('exam_id', '=', self.id)])
 

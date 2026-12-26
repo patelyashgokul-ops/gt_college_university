@@ -74,6 +74,7 @@ class Application(models.Model):
                 require(r.state not in ('admitted', 'withdrawn', 'rejected'), 'Decision is final.')
             if vals.keys() - {'reason'}:
                 r._authorize('admissions')
+                require(r.intake_id._is_open(), 'This intake is closed.')
 
     def _decision(self, role, allowed):
         self._authorize(role)
@@ -93,15 +94,17 @@ class Application(models.Model):
     def action_offer(self):
         self._decision('registrar', ['waitlisted'])
         require(self.intake_id.active and self.intake_id._available() > 0, 'No seats available.')
-        require(self.intake_id._applications(['waitlisted'])[:1] == self, 'Offer the next ranked applicant first.')
+        require(self.partner_id.active, 'The applicant contact is archived.')
+        require(self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1] == self,
+                'Offer the next ranked applicant first.')
         self._change('offered', 'Approved offer')
 
     def action_withdraw(self):
         self._decision('registrar', ['submitted', 'verified', 'waitlisted', 'offered'])
         released = self.state == 'offered'
         self._change('withdrawn', self.reason)
-        if released:
-            following = self.intake_id._applications(['waitlisted'])[:1]
+        if released and self.intake_id.active:
+            following = self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1]
             if following:
                 following.action_offer()
 

@@ -1,5 +1,5 @@
 <odoo>
-    <menuitem id="college" name="College" sequence="20"/>
+    <menuitem id="college" name="College" sequence="20" web_icon="gt_college_university,static/description/icon.png"/>
     <menuitem id="menu0" name="Work queues" parent="college" sequence="1"/>
     <menuitem id="menu1" name="Admissions" parent="college" sequence="2"/>
     <menuitem id="menu2" name="Academics" parent="college" sequence="3"/>
