@@ -248,3 +248,109 @@ class TestCollege(AccountTestInvoicingCommon):
         self.assertEqual(first,a.sudo().reminder_id)
         self.submit(a, 50)
         self.assertFalse(first.exists())
+
+    def test_unique_and_import(self):
+        from psycopg2 import IntegrityError
+        from odoo.tools import mute_logger
+        with self.assertRaises(IntegrityError), mute_logger('odoo.sql_db'), self.env.cr.savepoint():
+            self.master('department', 'CS')
+        app = self.apply_student()
+        result = app.load(['.id', 'state'], [[str(app.id), 'admitted']])
+        self.assertFalse(result['ids'])
+        self.assertEqual(app.state, 'verified')
+        with self.assertRaises(AccessError):
+            app.with_user(self.faculty).export_data(['score'])
+        with self.assertRaises(AccessError):
+            app.with_user(self.env.ref('base.public_user')).search_count([])
+        with self.assertRaises(AccessError):
+            app.with_user(self.faculty).read(['display_name'])
+        with self.assertRaises(AccessError):
+            app.with_user(self.faculty)._read_group([], ['state'], ['__count'])
+        with self.assertRaises(AccessError):
+            app.unlink()
+
+    def test_assignment(self):
+        self.register()
+        att = self.sitting(self.offer)
+        stranger = new_test_user(self.env, login='unassigned', groups='gt_college_university.group_faculty')
+        for rec in (self.offer, att, att.exam_id):
+            self.assertFalse(rec.with_user(stranger).search([('id', '=', rec.id)]))
+            with self.assertRaises(AccessError):
+                rec.with_user(stranger).read(['display_name'])
+        self.faculty.sudo().write({'group_ids': [Command.link(self.env.ref('gt_college_university.group_examiner').id)]})
+        rev = self.submit(att, 45)
+        with self.assertRaises(ValidationError):
+            rev.with_user(self.faculty).action_publish()
+        with self.assertRaises(AccessError):
+            rev.write({'total': 88})
+        with self.assertRaises(AccessError):
+            rev.copy()
+        with self.assertRaises(ValidationError):
+            att.write({'written': '60'})
+        rev.action_publish()
+
+    def test_selection_policy(self):
+        extra = []
+        for code in ['WEB', 'NET']:
+            sub = self.master('subject',code,credits=20)
+            line = self.master('curriculum.line',code,subject_id=sub.id,program_id=self.program.id,
+                               version='V1',elective_group='Tech',allowed_count=1)
+            extra.append(self.master('offering',code,line_id=line.id,term_id=self.term.id,
+                                     faculty_id=self.faculty.id,capacity=2))
+        student = self.enroll()
+        w = self.env['gt.cu.selection.wizard'].with_user(self.registrar).create(dict(
+            enrollment_id=student.id,term_id=self.term.id,offering_ids=[Command.set(self.offer.ids)]))
+        for selection in [self.offer,extra[0],self.offer|extra[0]|extra[1]]:
+            w.offering_ids = [Command.set(selection.ids)]
+            with self.assertRaises(ValidationError):
+                w.action_confirm()
+            self.assertFalse(student.registration_ids)
+        w.offering_ids = [Command.set([self.offer.id,extra[0].id])]
+        w.action_confirm()
+        self.assertEqual(sum(student.registration_ids.mapped('credits')),24)
+        with self.assertRaises(ValidationError):
+            w.action_confirm()
+
+    def test_over_credit_limit(self):
+        subject = self.master('subject','ART',credits=21)
+        line = self.master('curriculum.line','ART1',program_id=self.program.id,version='V1',subject_id=subject.id)
+        art = self.master('offering','ART-T1',line_id=line.id,term_id=self.term.id,faculty_id=self.faculty.id,capacity=1)
+        with self.assertRaises(ValidationError):
+            self.register(self.offer | art)
+        self.assertFalse(self.env['gt.cu.selection'].search([]))
+
+    def test_prerequisite(self):
+        sub = self.master('subject','ADV',credits=4)
+        line = self.master('curriculum.line','ADV',program_id=self.program.id,version='V1',subject_id=sub.id,
+                           semester=2,prerequisite_id=self.subject.id)
+        term = self.master('term','T2',**self.dates)
+        offer = self.master('offering','ADV',line_id=line.id,term_id=term.id,faculty_id=self.faculty.id,capacity=1)
+        student = self.register().enrollment_id
+        w = self.env['gt.cu.selection.wizard'].with_user(self.registrar).create(dict(
+            enrollment_id=student.id,term_id=term.id,semester=2,offering_ids=[Command.set(offer.ids)]))
+        att = self.sitting(self.offer)
+        rev = self.submit(att, 55)
+        with self.assertRaises(ValidationError):
+            w.action_confirm()
+        rev.action_publish()
+        w.action_confirm()
+        att.action_correct()
+        att.reason = 'Check dependence'
+        corrected = self.submit(att, 0)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            corrected.action_publish()
+        self.assertEqual(att.current_id,rev)
+        self.assertEqual(student.earned_credits,4)
+
+    def test_rollback(self):
+        from unittest.mock import patch
+        app = self.apply_student()
+        self.intake.with_user(self.admissions).action_rank()
+        app = app.with_user(self.registrar)
+        app.action_offer()
+        with patch.object(type(app), '_change', side_effect=ValidationError('Simulated interruption')):
+            with self.assertRaises(ValidationError), self.env.cr.savepoint():
+                app.action_admit()
+        self.assertEqual(app.state,'offered')
+        self.assertFalse(self.env['gt.cu.enrollment'].search([('application_id','=',app.id)]))
+
