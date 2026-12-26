@@ -518,3 +518,90 @@ class TestCollege(AccountTestInvoicingCommon):
         images = doc.xpath('//img/@src')
         self.assertEqual(len(images), 5)
         self.assertTrue(all(src.startswith('/gt_college_university/static/description/') for src in images))
+
+    def test_failed_publication_is_atomic(self):
+        from unittest.mock import patch
+        reg = self.register()
+        rev = self.submit(self.sitting(self.offer), 50)
+        original = type(reg)._rebuild
+
+        def interrupted(record):
+            original(record)
+            raise ValidationError('Interrupted after updating the award')
+
+        with patch.object(type(reg), '_rebuild', interrupted):
+            with self.assertRaisesRegex(ValidationError, 'Interrupted'), self.env.cr.savepoint():
+                rev.action_publish()
+        self.assertFalse(reg.award_ids)
+        self.assertFalse(rev.published_at)
+        self.assertFalse(rev.attempt_id.current_id)
+        self.assertEqual(rev.attempt_id.pending_id, rev)
+        self.assertEqual(rev.state, 'submitted')
+        rev.action_publish()
+        self.assertEqual(reg.enrollment_id.earned_credits, 4)
+
+    def test_ledger_and_report_privacy(self):
+        student, repeat, first, passed = self.outcomes()
+        revisions = first | passed
+        with self.assertRaises(AccessError):
+            revisions.write({'total': 99, 'author_id': self.examiner.id})
+        with self.assertRaises(AccessError):
+            revisions.unlink()
+        with self.assertRaises(ValidationError):
+            revisions.write({'return_reason': 'Retrospective edit'})
+        self.assertEqual(revisions.mapped('total'), [35, 68])
+        wizard = self.env['gt.cu.issue.wizard'].with_user(self.registrar).create(
+            {'enrollment_id': student.id})
+        doc = self.env['gt.cu.transcript'].with_user(self.registrar).browse(wizard.action_issue()['res_id'])
+        self.assertFalse(self.env['ir.attachment'].search_count([
+            ('res_model', '=', doc._name), ('res_id', '=', doc.id)]))
+        with self.assertRaises(ValidationError):
+            wizard.action_issue()
+        with self.assertRaises(AccessError):
+            doc.write({'total': 24})
+        self.multi.sudo().write({'group_ids': [Command.link(self.env.ref('gt_college_university.group_registrar').id),
+                                              Command.link(self.env.ref('base.group_allow_export').id)]})
+        for record in (doc, doc.line_ids, student, student.registration_ids, student.registration_ids.award_ids, revisions):
+            outside = record.with_user(self.multi).with_context(allowed_company_ids=[self.other.id])
+            domain = [('id', 'in', record.ids)]
+            self.assertFalse(outside.search_count(domain))
+            self.assertFalse(outside._read_group(domain, ['company_id'], ['__count']))
+            with self.assertRaises(AccessError):
+                outside.read(['display_name'])
+            with self.assertRaises(AccessError):
+                outside.export_data(['display_name'])
+        with self.assertRaises(AccessError):
+            doc.with_user(self.multi).with_context(allowed_company_ids=[self.other.id]).action_reprint()
+
+    def test_imported_selection_and_revision_rejected(self):
+        reg = self.register()
+        selection = self.env['gt.cu.selection'].with_user(self.registrar).search([('registration_id', '=', reg.id)])
+        rev = self.submit(self.sitting(self.offer), 50)
+        for record, field, value in [(selection, 'state', 'withdrawn'), (rev, 'state', 'published'),
+                                      (rev, 'grade', 'A'), (rev.attempt_id.with_user(self.faculty), 'internal', '30')]:
+            result = record.load(['.id', field], [[str(record.id), value]])
+            self.assertFalse(result['ids'])
+        self.assertEqual(selection.state, 'confirmed')
+        self.assertEqual(rev.state, 'submitted')
+        self.assertEqual(rev.grade, 'B')
+        self.assertEqual(rev.attempt_id.internal, '18')
+        self.assertEqual(reg.enrollment_id.earned_credits, 0)
+
+    def test_absent_repeat_requires_fresh_marks(self):
+        reg = self.register()
+        att = self.sitting(self.offer)
+        att.absent = True
+        att.action_submit()
+        att.pending_id.with_user(self.examiner).action_publish()
+        self.assertTrue(reg.backlog)
+        subsequent = self.exam(self.offer, 0)
+        wizard = self.env['gt.cu.repeat.wizard'].with_user(self.examiner).create(
+            {'registration_id': reg.id, 'exam_id': subsequent.id})
+        repeat = att.browse(wizard.action_schedule()['res_id'])
+        self.assertFalse(repeat.carry_id)
+        repeat.written = '45'
+        with self.assertRaises(ValidationError):
+            repeat.action_submit()
+        self.submit(repeat, 45, '20').action_publish()
+        self.assertFalse(reg.backlog)
+        self.assertEqual(reg.enrollment_id.earned_credits, 4)
