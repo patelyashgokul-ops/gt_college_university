@@ -110,7 +110,7 @@ class Report(models.AbstractModel):
 
 class Reminder(models.AbstractModel):
     _name = 'gt.cu.reminder'
-    _inherit = 'mail.activity.mixin'
+    _inherit = ['mail.thread', 'mail.activity.mixin']
     _description = 'Academic reminders'
     reminder_id = fields.Many2one('mail.activity', ondelete='set null', readonly=True)
 
@@ -156,3 +156,12 @@ class Revision(models.Model):
     def _complete(self):
         self.sudo().reminder_id.unlink()
 
+
+class ReportLayout(models.Model):
+    _inherit = 'ir.actions.report'
+
+    def _get_layout(self):
+        # This report is self-contained, including when the HTTP worker is offline.
+        if len(self) == 1 and self.report_name == 'gt_college_university.transcript_pdf':
+            return self.env.ref('gt_college_university.transcript_layout')
+        return super()._get_layout()

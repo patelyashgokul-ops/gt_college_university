@@ -5,6 +5,9 @@
         <field name="report_type">qweb-pdf-wkhtmltopdf</field>
         <field name="report_name">gt_college_university.transcript_pdf</field>
     </record>
+    <template id="transcript_layout">
+        <html><head><meta charset="utf-8"/></head><body><t t-out="body"/></body></html>
+    </template>
     <template id="transcript_pdf">
         <html><head><meta charset="utf-8"/></head><body><main>
             <div t-foreach="docs" t-as="doc" class="article" data-oe-model="gt.cu.transcript" t-att-data-oe-id="doc.id">

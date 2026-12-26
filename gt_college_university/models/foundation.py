@@ -76,7 +76,7 @@ class Record(models.AbstractModel):
 
     def _new(self, model, **vals):
         self.ensure_one()
-        target = self.env['gt.cu.' + model].sudo().with_context({}, allowed_company_ids=[self.company_id.id])
+        target = self.env['gt.cu.' + model].sudo().with_context({}, allowed_company_ids=[self.company_id.id], tracking_disable=True)
         return super(Record, target).create(dict(vals, company_id=self.company_id.id))
 
     def _put(self, **vals):
