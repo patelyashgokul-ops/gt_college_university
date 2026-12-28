@@ -3,6 +3,7 @@ from psycopg2 import IntegrityError
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, new_test_user
+from odoo.tools import mute_logger
 from odoo.tools.binary import BinaryBytes
 
 from .fixtures import make_profile
@@ -57,6 +58,7 @@ class TestInstitution(TransactionCase):
         self.a.write({'registration_number': 'IC-14'})
         self.assertEqual(self.ca.read(keys), before)
 
+    @mute_logger('odoo.sql_db')
     def test_04_duplicate(self):
         with self.assertRaises(IntegrityError), self.cr.savepoint():
             self.b.write({'code': ' sunrise '})
@@ -71,7 +73,7 @@ class TestInstitution(TransactionCase):
             self.a.established_year = str(fields.Date.today().year + 1)
 
     def test_07_invalid_year(self):
-        for year in ('0000', '-300', '19XX', '2014.5', '99'):
+        for year in (0, '0000', '-300', '19XX', '2014.5', '99'):
             with self.assertRaises(ValidationError):
                 self.a.established_year = year
 

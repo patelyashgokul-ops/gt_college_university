@@ -95,7 +95,8 @@ class Institution(models.Model):
         vals = dict(values)
         for key in ('code', 'name', 'established_year', 'email', 'administrative_email'):
             if key in vals:
-                vals[key] = str(vals[key] or '').strip() or False
+                value = vals[key]
+                vals[key] = False if value is None or value is False else (str(value).strip() or False)
         if vals.get('code'):
             vals['code'] = vals['code'].upper()
         if 'name' in vals and not vals['name']:
@@ -107,12 +108,16 @@ class Institution(models.Model):
         self.check_access('create')
         prepared = []
         for values in vals_list:
-            vals = self._clean_values(values)
+            vals = self._clean_values(self._add_missing_default_values(values))
             if vals.setdefault('company_id', self.env.company.id) != self.env.company.id:
                 raise AccessError(self.env._("Select this company before configuring its institution."))
             prepared.append(vals)
         profiles = super().create(prepared)
-        profiles._validate_profile()
+        # Let an administrator open and repair legacy contact data on first visit.
+        for profile, vals in zip(profiles, prepared):
+            if profile.status != 'empty' or vals.keys() & {'email', 'administrative_email', 'state_id',
+                                                           'country_id', 'established_year'}:
+                profile._validate_profile()
         return profiles
 
     def write(self, vals):
@@ -151,7 +156,7 @@ class Institution(models.Model):
 
     def action_preview(self):
         self._check_preview()
-        return self.env.ref('gt_college_university.action_institution_preview').report_action(self)
+        return self.env.ref('gt_college_university.action_institution_preview').report_action(self, config=False)
 
 
 class InstitutionPreview(models.AbstractModel):
