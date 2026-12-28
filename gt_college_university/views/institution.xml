@@ -1,0 +1,43 @@
+<odoo>
+    <record id="view_institution_form" model="ir.ui.view">
+        <field name="name">res.company.form.college.institution</field>
+        <field name="model">res.company</field>
+        <field name="priority">1000</field>
+        <field name="group_ids" eval="[Command.link(ref('base.group_system'))]"/>
+        <field name="arch" type="xml">
+            <form string="Institution" create="0" edit="0" delete="0" duplicate="0">
+                <sheet groups="base.group_system">
+                    <div class="gt_cu_institution d-flex align-items-center gap-3 flex-wrap p-3 mb-4">
+                        <field name="logo" widget="image" invisible="not logo" readonly="1"
+                               options="{'size': [80, 80], 'img_class': 'object-fit-contain'}"/>
+                        <h2 class="mb-0 text-break"><field name="name" readonly="1"/></h2>
+                    </div>
+                    <group>
+                        <group string="Address">
+                            <field name="street" readonly="1"/>
+                            <field name="street2" readonly="1" invisible="not street2"/>
+                            <field name="city" readonly="1"/>
+                            <field name="state_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="zip" readonly="1"/>
+                            <field name="country_id" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                        <group string="Institution details">
+                            <field name="phone" readonly="1"/>
+                            <field name="email" readonly="1"/>
+                            <field name="website" readonly="1"/>
+                            <field name="currency_id" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_institution" model="ir.actions.client">
+        <field name="name">Institution</field>
+        <field name="tag">gt_college_university.institution</field>
+    </record>
+
+    <menuitem id="menu_institution" parent="menu6" action="action_institution"
+              groups="base.group_system" sequence="0"/>
+</odoo>

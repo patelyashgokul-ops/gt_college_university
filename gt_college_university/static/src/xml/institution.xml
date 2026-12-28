@@ -1,0 +1,6 @@
+<templates xml:space="preserve">
+    <t t-name="gt_college_university.Institution">
+        <View type="'form'" resModel="'res.company'" t-props="institution"
+              readonly="true" loadActionMenus="false"/>
+    </t>
+</templates>
