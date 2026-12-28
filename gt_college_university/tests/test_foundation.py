@@ -35,7 +35,7 @@ class TestFoundation(TransactionCase):
 
     def test_installed_dependencies(self):
         module = self.env['ir.module.module'].search([('name', '=', MODULE)])
-        self.assertIn(module.state, ('installed', 'to install', 'to upgrade'))
+        self.assertEqual(module.state, 'installed')
         self.assertEqual(module.category_id.name, 'Education and Training')
         self.assertEqual(set(module.dependencies_id.mapped('name')),
                          {'base', 'web', 'account', 'mail', 'base_report_wkhtmltox'})
@@ -63,6 +63,13 @@ class TestFoundation(TransactionCase):
     def test_admin_form(self):
         target = self._open(self.admin, self.sunrise)
         self.assertEqual(target, {'viewId': self.view.id, 'resId': self.sunrise.id})
+        # An unbound Owl expression would silently open a blank company form.
+        template = etree.parse(str(ROOT / 'static/src/xml/institution.xml'))
+        embedded, = template.xpath('//t[@t-name="gt_college_university.Institution"]/View')
+        for key in ('viewId', 'resId'):
+            self.assertEqual(embedded.get(key), f'this.institution.{key}')
+        self.assertEqual(embedded.get('readonly'), 'true')
+        self.assertEqual(embedded.get('loadActionMenus'), 'false')
         companies = self.env['res.company'].with_user(self.admin).with_context(
             allowed_company_ids=[self.sunrise.id])
         arch = etree.fromstring(companies.get_view(target['viewId'], 'form')['arch'])
