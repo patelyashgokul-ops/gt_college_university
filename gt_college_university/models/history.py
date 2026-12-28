@@ -141,7 +141,7 @@ class HistorySource(models.AbstractModel):
         else:
             operation = uuid4().hex
         if category == 'roles':
-            reference = ' · '.join(filter(None, [reference, after['role'][1], after['date_from'][1],
+            reference = ' Â· '.join(filter(None, [reference, after['role'][1], after['date_from'][1],
                                                  after['date_to'][1], after['department_id'][1],
                                                  after['intake_id'][1], after['term_id'][1]]))
         actor = self.env.user
