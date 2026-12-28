@@ -72,7 +72,14 @@ class TestFoundation(TransactionCase):
             'name', 'logo', 'street', 'street2', 'city', 'state_id', 'country_id',
             'zip', 'phone', 'email', 'website', 'currency_id',
         })
-        self.assertFalse(arch.xpath('//sheet//field[not(@readonly="1")]'))
+        source = etree.fromstring(self.view.arch_db)
+        self.assertFalse(source.xpath('//field[not(@readonly="1")]'))
+        # Odoo rewrites root-delegated currency on every company form.
+        # The form itself must remain locked for both roots and branches.
+        for field in arch.xpath('//sheet//field'):
+            expected = 'parent_id != False' if field.get('name') == 'currency_id' else '1'
+            self.assertEqual(field.get('readonly'), expected)
+        self.assertTrue(arch.xpath('//field[@name="parent_id" and @invisible="True"]'))
         self.assertNotEqual(companies.get_view(view_type='form')['id'], self.view.id)
 
     def _assert_denied(self, user):
