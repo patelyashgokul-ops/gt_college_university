@@ -17,6 +17,7 @@ def require(condition, message):
 
 class Record(models.AbstractModel):
     _name = 'gt.cu.record'
+    _inherit = 'gt.cu.scope'
     _description = 'College record'
     _check_company_auto = True
     _inputs = ''
@@ -26,8 +27,9 @@ class Record(models.AbstractModel):
     def _authorize(self, role):
         self.ensure_one()
         self.check_access('read')
-        if not self.env.su and (self.env.user.share or self.company_id not in self.env.companies
-                                or not self.env.user.has_group(PREFIX + role)):
+        grants = self.env['gt.cu.assignment']._current()
+        if not self.env.su and (role not in grants.mapped('role') or self.company_id != self.env.company
+                                or not self.sudo().filtered_domain(self._role_domain(role, grants))):
             raise AccessError('This operation requires the College %s role.' % role)
 
     def _lock(self):
@@ -130,7 +132,7 @@ class Master(models.AbstractModel):
             require(r.state == 'draft' or vals.keys() <= {'active'}, 'Activated configuration is frozen.')
 
     def action_activate(self):
-        self._authorize('manager')
+        self._authorize('registrar')
         self._lock()
         self._validate()
         require(self.active and self.state == 'draft', 'Choose an active draft.')
@@ -234,6 +236,7 @@ class Offering(models.Model):
     def _validate(self):
         super()._validate()
         for r in self:
-            require(r.faculty_id.active and r.faculty_id.sudo().has_group(PREFIX+'faculty'),
+            require(r.faculty_id.active and 'faculty' in self.env['gt.cu.assignment'].with_user(
+                r.faculty_id).with_context(allowed_company_ids=[r.company_id.id])._current().mapped('role'),
                     'Assign an active College Faculty user.')
 

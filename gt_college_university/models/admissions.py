@@ -165,6 +165,7 @@ class Enrollment(models.Model):
 
 class Wizard(models.AbstractModel):
     _name = 'gt.cu.wizard'
+    _inherit = 'gt.cu.scope'
     _description = 'College operation'
     _check_company_auto = True
     company_id = fields.Many2one('res.company', required=True, default=lambda s: s.env.company)

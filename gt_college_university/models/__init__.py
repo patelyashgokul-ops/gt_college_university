@@ -1,3 +1,4 @@
+from . import roles, scope
 from . import foundation
 from . import admissions
 from . import registration

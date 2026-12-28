@@ -78,7 +78,8 @@ class Exam(models.Model):
             term = r.offering_id.term_id
             require(r.offering_id.state == 'active' and term.start_date <= r.date <= term.end_date,
                     'Select an activated offering and a date in its term.')
-            require(r.reviewer_id != r.offering_id.faculty_id and r.reviewer_id.sudo().has_group(PREFIX+'examiner'),
+            require(r.reviewer_id != r.offering_id.faculty_id and term in self.env['gt.cu.assignment'].with_user(
+                r.reviewer_id).with_context(allowed_company_ids=[r.company_id.id])._current().term_id,
                     'Assign a different Examiner for review.')
 
     def action_schedule(self):
@@ -229,6 +230,7 @@ class Revision(models.Model):
         if self.state == 'published' and self.attempt_id.current_id == self:
             return
         attempt = self._review()
+        self.env['gt.cu.assignment']._approve_correction(self.author_id)
         attempt._eligible()
         self._put(state='published', approved_by=self.env.uid, published_at=fields.Datetime.now())
         attempt._put(current_id=self.id, pending_id=False, state='published')

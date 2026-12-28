@@ -7,7 +7,7 @@ class Intake(models.Model):
     curriculum_ids = fields.Many2many('gt.cu.curriculum.line', readonly=True, check_company=True)
 
     def action_activate(self):
-        self._authorize('manager')
+        self._authorize('registrar')
         self._lock()
         self.program_id._lock()
         lines = self.env['gt.cu.curriculum.line'].search([
@@ -29,7 +29,7 @@ class Line(models.Model):
     _inherit = 'gt.cu.curriculum.line'
 
     def action_activate(self):
-        self._authorize('manager')
+        self._authorize('registrar')
         self._lock()
         self.program_id._lock()
         require(not self.env['gt.cu.intake'].with_context(active_test=False).search_count([

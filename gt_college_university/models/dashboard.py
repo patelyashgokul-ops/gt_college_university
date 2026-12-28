@@ -1,5 +1,5 @@
 from odoo import api, models
-from .foundation import PREFIX
+from .roles import SCOPES
 
 
 class Department(models.Model):
@@ -14,8 +14,10 @@ class Department(models.Model):
             count = self.env['gt.cu.'+model].search_count(domain or [])
             items.append(dict(key=key, count=count, title=title, help=help_text))
 
+        grants = self.env['gt.cu.assignment']._current()
+
         def role(name):
-            return not user.share and user.has_group(PREFIX+name)
+            return any(r.role == name and (name not in SCOPES or r[SCOPES[name]].active) for r in grants)
 
         if role('admissions'):
             add('verify', 'application', 'Awaiting verification', 'Check application evidence and scores.',
@@ -38,9 +40,9 @@ class Department(models.Model):
             add('unpaid', 'fee', 'Outstanding invoices', 'Review posted charges with an open balance.',
                 [('invoice_id.state', '=', 'posted'), ('invoice_id.amount_residual', '>', 0)])
             add('fee', 'fee', 'Term charges', 'Open linked invoices and credit notes.')
-        if role('manager'):
+        if role('registrar'):
             add('department', 'department', 'Departments', 'Start here, then configure programs and subjects.')
             add('offering', 'offering', 'Offerings', 'Check faculty assignments and capacity.')
             add('intake', 'intake', 'Intakes', 'Open admissions for an activated curriculum.')
-        return dict(companies=', '.join(self.env.companies.mapped('name')), items=items)
+        return dict(companies=self.env.company.name, items=items)
 
