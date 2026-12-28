@@ -3,7 +3,7 @@ College & University Management System
 
 Golok Technology | Odoo 20.0 Community | OPL-1 | USD 449
 
-This development version adds a read-only institution overview to the
+This development version adds an editable institution profile to the
 released staff application. Existing tools cover admissions, registration,
 fees, examination attempts, credit awards and transcript issuance. See
 README.md for the original staff workflows and their limitations.
@@ -23,7 +23,9 @@ setup is required before billing.
    module in a staging copy first.
 #. As a system administrator open College & University > Configuration >
    Institution. Choose the active company using the Odoo company selector.
-   Maintain its logo, contact information and currency in standard Settings.
+   Set a unique code and institution type. Save the profile and use
+   Preview Document to check branding. Changes to the name, contact details,
+   address and logo update the Odoo company. Manage currency in Settings.
 
 Scope
 -----
