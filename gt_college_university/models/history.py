@@ -74,6 +74,8 @@ class HistorySource(models.AbstractModel):
         if not self.env['gt.cu.history'].search_count(domain, limit=1):
             raise UserError(self.env._("No activity history is available for this record."))
         action = self.env['ir.actions.actions']._for_xml_id('gt_college_university.action_history')
+        # A shared menu action ID restores the smart button's restricted breadcrumb.
+        action.pop('id', None)
         return dict(action, domain=domain)
 
     def _snapshot(self, keys=None):
@@ -285,4 +287,5 @@ class HistoryLine(models.Model):
     label = fields.Char('Field')
     previous = fields.Text('Previous Value')
     updated = fields.Text('Updated Value')
+
 

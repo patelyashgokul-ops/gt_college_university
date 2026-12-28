@@ -238,3 +238,22 @@ class TestHistory(TransactionCase):
             (first | self.latest(self.grant)).action_interval()
         with self.assertRaises(AccessError):
             (first | self.latest(self.b)).action_interval()
+
+    def test_p05_operation(self):
+        origin = self.latest(self.a)
+        values = dict(approval='DEC-1', operation='decision-1', automated=True, origin=origin, version='2')
+        first = self.a._record_event('approved', self.a._snapshot(), **values)
+        second = self.a._record_event('approved', self.a._snapshot(), **values)
+        self.assertEqual(first, second)
+        self.assertEqual((first.actor_id, first.origin_id, first.source), (self.admin, origin, 'automated'))
+        self.assertEqual((first.approval, first.version), ('DEC-1', '2'))
+
+    def test_p05_failed_replacement(self):
+        before = self.latest(self.grant)
+        wizard = self.a.env['gt.cu.replace'].create(dict(
+            assignment_id=self.grant.id, date_from=fields.Date.today(),
+            date_to=fields.Date.today() - timedelta(days=1), reason='Wrong dates'))
+        with self.assertRaises(ValidationError):
+            wizard.action_confirm()
+        self.assertEqual(self.latest(self.grant), before)
+        self.assertEqual(self.grant.status, 'active')
