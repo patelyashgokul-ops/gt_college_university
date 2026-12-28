@@ -1,5 +1,5 @@
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import ValidationError
 from odoo.fields import Domain
 
 from .foundation import link, require
@@ -244,8 +244,10 @@ class AdmissionSession(models.Model):
         for row in self:
             row.year_id.check_access('read')
             row.program_id.check_access('read')
-            require(row.year_id.active and row.year_id.status != 'closed',
-                    self.env._("Select an active draft or open academic year."))
+            if row.status == 'draft' and row.active:
+                row.year_id._lock()
+                require(row.year_id.active and row.year_id.status != 'closed',
+                        self.env._("Select an active draft or open academic year."))
             require(not row.opens_at or not row.closes_at or row.closes_at > row.opens_at,
                     self.env._("Application closing time must be later than opening time."))
 

@@ -16,6 +16,8 @@ CATEGORIES = [
     ('notification', 'Notification Management'),
 ]
 ACTIONS = [
+    ('opened', 'Opened'), ('closed', 'Closed'), ('reopened', 'Reopened'),
+    ('current', 'Current Academic Year Changed'), ('extended', 'Deadline Extended'),
     ('created', 'Created'), ('updated', 'Updated'), ('submitted', 'Submitted'),
     ('approved', 'Approved'), ('rejected', 'Rejected'), ('returned', 'Returned for Correction'),
     ('cancelled', 'Cancelled'), ('archived', 'Archived'), ('reactivated', 'Reactivated'),
@@ -34,6 +36,12 @@ GRANT = 'user_id role department_id intake_id term_id date_from date_to status'.
 MASK = set('phone alternate_phone email administrative_email examination_contact_id admission_contact_id '
            'contact_id document_contact registration_number'.split())
 POLICY = {'gt.cu.institution': ('institution', PROFILE), 'gt.cu.assignment': ('roles', GRANT)}
+POLICY.update({
+    'gt.cu.academic.year': ('academic', 'name code start_date end_date status is_current active description'.split()),
+    'gt.cu.admission.session': ('academic', (
+        'name code year_id program_id admission_type opens_at closes_at status active description instructions '
+        'opened_by opened_on closed_by closed_on closing_reason').split()),
+})
 
 
 def atomic(method):

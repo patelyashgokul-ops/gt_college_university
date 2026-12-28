@@ -40,6 +40,10 @@ class Scope(models.AbstractModel):
         if role == 'hod':
             path = {'department': 'id', 'program': 'department_id'}.get(name)
         elif role == 'admissions':
+            if name == 'admission.session':
+                return Domain('id', 'in', scope.session_id.ids)
+            if name == 'academic.year':
+                return Domain('id', 'in', scope.session_id.year_id.ids)
             if name == 'program':
                 return Domain('id', 'in', scope.program_id.ids)
             path = INTAKE.get(name)
