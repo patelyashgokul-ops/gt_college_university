@@ -1,0 +1,252 @@
+from uuid import uuid4
+
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.fields import Domain
+
+CATEGORIES = [
+    ('institution', 'Institution Configuration'), ('roles', 'User and Role Management'),
+    ('academic', 'Academic Configuration'), ('admission', 'Admission Management'),
+    ('student', 'Student Management'), ('subject', 'Subject Registration'),
+    ('fee', 'Fee Management'), ('internal', 'Internal Assessment'),
+    ('exam', 'Examination Management'), ('result', 'Result Management'),
+    ('backlog', 'Backlog Management'), ('credit', 'Credit Management'),
+    ('progression', 'Academic Progression'), ('document', 'Document Management'),
+    ('notification', 'Notification Management'),
+]
+ACTIONS = [
+    ('created', 'Created'), ('updated', 'Updated'), ('submitted', 'Submitted'),
+    ('approved', 'Approved'), ('rejected', 'Rejected'), ('returned', 'Returned for Correction'),
+    ('cancelled', 'Cancelled'), ('archived', 'Archived'), ('reactivated', 'Reactivated'),
+    ('published', 'Published'), ('locked', 'Locked'), ('corrected', 'Corrected'),
+    ('recalculated', 'Recalculated'), ('assigned', 'Role Assigned'), ('revoked', 'Role Revoked'),
+    ('changed', 'Assignment Changed'), ('issued', 'Document Issued'), ('reissued', 'Document Reissued'),
+    ('confirmed', 'Admission Confirmed'), ('paid', 'Payment Recorded'), ('backlog', 'Backlog Created'),
+    ('cleared', 'Backlog Cleared'), ('promoted', 'Semester Promoted'), ('graduated', 'Graduation Completed'),
+]
+PROFILE = ('name code institution_type short_name established_year affiliated_university affiliation_number '
+           'registration_number street street2 city district state_id country_id zip phone alternate_phone '
+           'email website administrative_email principal_id registrar_id examination_contact_id '
+           'admission_contact_id contact_id header_text footer_text signatory_name signatory_designation '
+           'document_contact logo status').split()
+GRANT = 'user_id role department_id intake_id term_id date_from date_to status'.split()
+MASK = set('phone alternate_phone email administrative_email examination_contact_id admission_contact_id '
+           'contact_id document_contact registration_number'.split())
+POLICY = {'gt.cu.institution': ('institution', PROFILE), 'gt.cu.assignment': ('roles', GRANT)}
+
+
+def required_reason(record, value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError(record.env._("Please enter a reason for this change."))
+    return value.strip()
+
+
+class HistorySource(models.AbstractModel):
+    _name = 'gt.cu.history.source'
+    _description = 'College activity tracking'
+
+    history_count = fields.Integer(compute='_compute_history_count', compute_sudo=False)
+
+    def _history_domain(self):
+        return [('model_name', '=', self._name), ('record_id', 'in', self.ids)]
+
+    @api.depends_context('uid', 'company')
+    def _compute_history_count(self):
+        events = self.env['gt.cu.history']
+        counts = dict(events._read_group(self._history_domain(), ['record_id'], ['__count'])) if (
+            self.ids and events.has_access('read')) else {}
+        for row in self:
+            row.history_count = counts.get(row.id, 0)
+
+    def action_history(self):
+        self.ensure_one()
+        self.check_access('read')
+        domain = self._history_domain()
+        if not self.env['gt.cu.history'].search_count(domain, limit=1):
+            raise UserError(self.env._("No activity history is available for this record."))
+        action = self.env['ir.actions.actions']._for_xml_id('gt_college_university.action_history')
+        return dict(action, domain=domain)
+
+    def _snapshot(self, keys=None):
+        """Keep comparison identities in memory. Only display strings reach the database."""
+        self.ensure_one()
+        row = self.with_context({}, lang='en_US', allowed_company_ids=[self.company_id.id])
+        result = {}
+        for key in POLICY[self._name][1]:
+            if keys is not None and key not in keys and key != 'status':
+                continue
+            field = row._fields[key]
+            value = row[key]
+            identity = value
+            if field.type == 'binary':
+                identity = value.content if value else False
+                display = 'File present' if value else ''
+            elif field.type == 'many2one':
+                identity = value.id
+                display = value.name if value and value._name in ('res.partner', 'res.users') else value.display_name
+            elif field.type == 'selection':
+                display = dict(field._description_selection(row.env)).get(value)
+            elif field.type == 'boolean':
+                display = 'Yes' if value else 'No'
+            elif field.type == 'monetary':
+                display = f'{value} {row[field.currency_field].name}'
+            else:
+                display = '' if value is False or value is None else str(value)
+                if field.type == 'datetime' and display:
+                    display += ' UTC'
+            if key in MASK:
+                display = 'Provided' if value else ''
+            result[key] = (identity, display or '')
+        return result
+
+    def _record_event(self, action, before, *, keys=None, reason=None, operation=None, origin=None,
+                      automated=False, approval=None, version=None, reference=None, role=None,
+                      mandatory=False, effective=None):
+        self.ensure_one()
+        if mandatory or action in ('revoked', 'changed', 'cancelled', 'corrected'):
+            reason = required_reason(self, reason)
+        category, allowed = POLICY[self._name]
+        after = self._snapshot(keys)
+        changes = []
+        for key, (identity, new) in after.items():
+            old_id, old = before.get(key, (False, ''))
+            if identity == old_id:
+                continue
+            if key in MASK or self._fields[key].type == 'binary':
+                new = ('Replaced' if old else 'Added') if identity else 'Removed'
+            elif old == new and self._fields[key].type == 'many2one':
+                old, new = f'{old} (#{old_id})', f'{new} (#{identity})'
+            changes.append(dict(field_name=key, label=self._fields[key].string, previous=old, updated=new))
+        if not changes and action == 'updated':
+            return
+        company = self.company_id
+        if origin:
+            origin.ensure_one()
+            if origin.company_id != company or origin.category != category:
+                raise ValidationError(self.env._("History links require the same institution and category."))
+        events = self.env['gt.cu.history'].sudo().with_context({}, allowed_company_ids=[company.id])
+        operation = operation or uuid4().hex
+        if existing := events.search(self._history_domain() + [('operation', '=', operation)], limit=1):
+            return existing
+        actor = self.env.user
+        values = dict(
+            name='ACT-' + uuid4().hex.upper(), company_id=company.id, institution_name=company.name,
+            category=category, action=action, operation=operation, actor_id=actor.id, actor_name=actor.name,
+            actor_role=role or ('System Administrator' if actor.has_group('base.group_system') else False),
+            source='automated' if automated else 'user', model_name=self._name, record_id=self.id,
+            record_name=self.user_id.name if category == 'roles' else self.display_name,
+            reference=reference, reason=reason, approval=approval, version=version,
+            origin_id=origin.id if origin else False, effective=effective,
+            previous_status=before.get('status', (None, None))[1], updated_status=after['status'][1],
+            description=dict(ACTIONS)[action] + ' · ' + dict(CATEGORIES)[category],
+        )
+        event = super(ProtectedHistory, events).create(values)
+        if changes:
+            lines = events.env['gt.cu.history.line']
+            super(ProtectedHistory, lines).create([dict(line, event_id=event.id) for line in changes])
+        return event
+
+
+class ProtectedHistory(models.AbstractModel):
+    _name = 'gt.cu.history.protected'
+    _description = 'Protected college history'
+
+    @api.model
+    def _access_domain(self, operation):
+        native = super()._access_domain(operation)
+        if self.env.su or native.is_false():
+            return native
+        prefix = 'event_id.' if self._name == 'gt.cu.history.line' else ''
+        categories = []
+        if self.env.user.has_group('base.group_system'):
+            categories.extend(['institution', 'roles'])
+        if 'registrar' in self.env['gt.cu.assignment']._current().mapped('role'):
+            categories.append('academic')
+        return (native & Domain(prefix + 'company_id', '=', self.env.company.id)
+                & Domain(prefix + 'category', 'in', categories))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        raise AccessError(self.env._("Only college workflows can record activity."))
+
+    def write(self, vals):
+        raise AccessError(self.env._("Activity history is read-only."))
+
+    @api.ondelete(at_uninstall=False)
+    def _preserve(self):
+        raise AccessError(self.env._("Activity history must be preserved."))
+
+
+class History(models.Model):
+    _name = 'gt.cu.history'
+    _inherit = 'gt.cu.history.protected'
+    _description = 'Activity History'
+    _order = 'create_date desc, id desc'
+
+    name = fields.Char('Event Reference', required=True, index=True)
+    category = fields.Selection(CATEGORIES, required=True, index=True)
+    action = fields.Selection(ACTIONS, required=True, index=True)
+    create_date = fields.Datetime(index=True)
+    company_id = fields.Many2one('res.company', required=True, index=True, ondelete='restrict')
+    institution_name = fields.Char('Institution at Event', required=True)
+    description = fields.Char()
+    actor_id = fields.Many2one('res.users', required=True, index=True, ondelete='restrict')
+    actor_name = fields.Char('Performed By', required=True)
+    actor_role = fields.Char('Application Role')
+    source = fields.Selection([('user', 'User'), ('automated', 'Automated')], required=True)
+    model_name = fields.Char('Business Model', required=True)
+    record_id = fields.Integer(required=True)
+    record_name = fields.Char('Related Record', required=True)
+    reference = fields.Char('Business Reference', index=True)
+    version = fields.Char('Source Version')
+    operation = fields.Char('Operation Reference', required=True)
+    previous_status = fields.Char()
+    updated_status = fields.Char()
+    effective = fields.Date('Effective Date')
+    reason = fields.Text()
+    approval = fields.Char('Approval Reference')
+    origin_id = fields.Many2one('gt.cu.history', string='Related Event', ondelete='restrict')
+    line_ids = fields.One2many('gt.cu.history.line', 'event_id', string='Changes')
+    available = fields.Boolean(compute='_availability', compute_sudo=False)
+    _operation = models.Constraint('UNIQUE(model_name, record_id, operation)', 'Operation already recorded.')
+    _reference = models.Constraint('UNIQUE(name)', 'Event reference must be unique.')
+
+    def _related(self):
+        self.ensure_one()
+        self.check_access('read')
+        if self.model_name in POLICY:
+            row = self.env[self.model_name].browse(self.record_id).exists()
+            if row and row.has_access('read') and row.company_id == self.company_id:
+                return row
+
+    @api.depends_context('uid', 'company')
+    def _availability(self):
+        for event in self:
+            event.available = bool(event._related())
+
+    def action_related(self):
+        row = self._related()
+        if not row:
+            raise UserError(self.env._("The original record is no longer available."))
+        return dict(type='ir.actions.act_window', res_model=row._name, res_id=row.id,
+                    views=[(False, 'form')], name=row._description)
+
+    def action_compare(self):
+        self.ensure_one()
+        self.check_access('read')
+        view = self.env.ref('gt_college_university.history_compare')
+        return dict(type='ir.actions.act_window', name=self.env._("Compare Changes"), target='new',
+                    views=[(view.id, 'form')], res_model=self._name, res_id=self.id)
+
+
+class HistoryLine(models.Model):
+    _name = 'gt.cu.history.line'
+    _inherit = 'gt.cu.history.protected'
+    _description = 'Activity Change'
+    _rec_name = 'label'
+
+    event_id = fields.Many2one('gt.cu.history', required=True, index=True, ondelete='restrict')
+    field_name = fields.Char()
+    label = fields.Char('Field')
+    previous = fields.Text('Previous Value')
+    updated = fields.Text('Updated Value')
