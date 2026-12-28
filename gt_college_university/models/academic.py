@@ -388,3 +388,40 @@ class Application(models.Model):
         sessions.year_id._lock()
         sessions._lock()
         return super().create(vals_list)
+
+
+class ScheduleWizard(models.TransientModel):
+    _name = 'gt.cu.schedule.wizard'
+    _description = 'Confirm Schedule Change'
+
+    operation = fields.Selection([('close', 'Close'), ('reopen', 'Reopen'), ('extend', 'Extend Deadline')],
+                                 required=True, readonly=True)
+    year_id = fields.Many2one('gt.cu.academic.year', readonly=True)
+    session_id = fields.Many2one('gt.cu.admission.session', readonly=True)
+    academic_year_id = fields.Many2one(related='session_id.year_id', compute_sudo=False)
+    company_id = fields.Many2one('res.company', string='Institution', default=lambda self: self.env.company,
+                                 required=True, readonly=True)
+    total = fields.Integer(related='year_id.session_count', compute_sudo=False)
+    opened = fields.Integer(related='year_id.open_count', compute_sudo=False)
+    closed = fields.Integer(related='year_id.closed_count', compute_sudo=False)
+    current = fields.Boolean(related='year_id.is_current', compute_sudo=False)
+    existing = fields.Datetime(related='session_id.closes_at', compute_sudo=False)
+    status = fields.Selection(related='session_id.status', compute_sudo=False)
+    deadline = fields.Datetime('New Closing Date and Time')
+    reason = fields.Text()
+
+    def action_confirm(self):
+        self.ensure_one()
+        self.check_access('read')
+        require(bool(self.year_id) != bool(self.session_id), self.env._("Choose one record."))
+        target = self.year_id or self.session_id
+        target._authorize('registrar')
+        require(target.company_id == self.company_id == self.env.company, self.env._("Check the active institution."))
+        if self.operation == 'extend':
+            require(self.session_id, self.env._("Select an admission session."))
+            target._extend(self.deadline, self.reason)
+        elif self.operation == 'reopen':
+            target._reopen(self.reason)
+        else:
+            target._close(self.reason)
+        return {'type': 'ir.actions.act_window_close'}
