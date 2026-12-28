@@ -31,7 +31,7 @@ class Assignment(models.Model):
     revoked_by = fields.Many2one('res.users', readonly=True, ondelete='restrict')
     revoked_on = fields.Datetime(readonly=True)
     reason = fields.Text('Revocation Reason', readonly=True)
-    status = fields.Selection(STATUS, compute='_status', compute_sql='_status_sql')
+    status = fields.Selection(STATUS, compute='_status', compute_sql='_status_sql', compute_sudo=False)
     _dates = models.Constraint('CHECK(date_from <= date_to)', 'Effective Until must be on or after Effective From.')
 
     @api.depends('date_from', 'date_to', 'revoked_on')
@@ -148,3 +148,4 @@ class Revoke(models.TransientModel):
         self.check_access('read')
         self.assignment_id._revoke(self.reason)
         return {'type': 'ir.actions.act_window_close'}
+
