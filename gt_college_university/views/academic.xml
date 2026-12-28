@@ -1,0 +1,282 @@
+<odoo>
+    <record id="year_list" model="ir.ui.view">
+        <field name="name">gt.cu.academic.year.list</field>
+        <field name="model">gt.cu.academic.year</field>
+        <field name="arch" type="xml">
+            <list decoration-bf="is_current" duplicate="0" delete="0">
+                <field name="name" string="Academic Year"/>
+                <field name="code"/>
+                
+                <field name="company_id"/>
+                <field name="start_date"/>
+                <field name="end_date"/>
+                <field name="duration"/><field name="is_current"/><field name="session_count" string="Sessions"/>
+                <field name="status" widget="badge" decoration-success="status == 'open'" decoration-muted="status == 'closed'" decoration-info="status == 'draft'"/>
+            </list>
+        </field>
+    </record>
+    <record id="year_calendar" model="ir.ui.view">
+        <field name="name">gt.cu.academic.year.calendar</field>
+        <field name="model">gt.cu.academic.year</field>
+        <field name="arch" type="xml">
+            <calendar string="Academic Years" date_start="start_date" date_stop="end_date" color="status" quick_create="0" create="0" edit="0" delete="0" mode="year">
+                <field name="name"/><field name="code"/><field name="status"/>
+                <field name="is_current"/>
+            </calendar>
+        </field>
+    </record>
+    <record id="year_search" model="ir.ui.view">
+        <field name="name">gt.cu.academic.year.search</field>
+        <field name="model">gt.cu.academic.year</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="code"/><field name="company_id"/>
+                <filter name="current" string="Current Academic Year" domain="[('is_current','=',True)]"/>
+                <separator/>
+                <filter name="draft" string="Draft" domain="[('status','=','draft')]"/>
+                <filter name="open" string="Open" domain="[('status','=','open')]"/>
+                <filter name="closed" string="Closed" domain="[('status','=','closed')]"/>
+                <separator/>
+                <filter name="archived" string="Archived" domain="[('active','=',False)]"/>
+                <separator/>
+                <filter name="mine" string="My Current Institution" domain="[('company_id','=',context.get('allowed_company_ids')[0])]"/>
+                <group>
+                    <filter name="by_company" string="Institution" context="{'group_by':'company_id'}"/>
+                    <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
+                    <filter name="by_start" string="Start Year" context="{'group_by':'start_date:year'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="year_form" model="ir.ui.view">
+        <field name="name">gt.cu.academic.year.form</field>
+        <field name="model">gt.cu.academic.year</field>
+        <field name="arch" type="xml">
+            <form duplicate="0" delete="0">
+                <header>
+                    <button name="action_open" type="object" string="Open Academic Year" class="btn-primary" groups="gt_college_university.group_registrar"
+                            invisible="not id or not active or status != 'draft'" confirm="Open this academic year?"/>
+                    <button name="action_close" type="object" string="Close Academic Year" groups="gt_college_university.group_registrar" invisible="status != 'open'"/>
+                    <button name="action_reopen" type="object" string="Reopen Academic Year" groups="gt_college_university.group_registrar" invisible="not active or status != 'closed'"/>
+                    <button name="action_current" type="object" string="Set as Current Year" groups="gt_college_university.group_registrar" class="btn-primary"
+                            invisible="status != 'open' or is_current" confirm="Replace this institution’s current year? Other years will stay open."/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <field name="active" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div name="button_box" class="oe_button_box">
+                        <button type="object" name="action_sessions" class="oe_stat_button" icon="fa-calendar">
+                            <field name="session_count" string="Admission Sessions" widget="statinfo"/>
+                        </button>
+                        <button type="object" name="action_open_sessions" class="oe_stat_button" icon="fa-calendar-check-o">
+                            <field name="open_count" string="Open Sessions" widget="statinfo"/>
+                        </button>
+                        <button type="object" name="action_history" class="oe_stat_button" icon="fa-history" invisible="not history_count" groups="gt_college_university.group_registrar">
+                            <field name="history_count" string="History" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <label for="name" string="Academic Year"/>
+                        <h1><field name="name" readonly="status != 'draft' or not active" placeholder="Academic Year Name"/></h1>
+                    </div>
+                    <group>
+                        <group string="General Information">
+                            <field name="code" readonly="status != 'draft' or not active"/>
+                            <field name="company_id" readonly="1" options="{'no_open':True}"/>
+                            <field name="is_current"/>
+                        </group>
+                        <group string="Academic Period">
+                            <field name="start_date" readonly="status != 'draft' or not active"/>
+                            <field name="end_date" readonly="status != 'draft' or not active"/>
+                            <field name="duration"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Admission Sessions">
+                            <field name="session_ids" readonly="1" context="{'active_test':False}">
+                                <list>
+                                    <field name="name"/><field name="program_id"/><field name="opens_at"/><field name="closes_at"/>
+                                    <field name="active"/><field name="status" widget="badge" decoration-success="status == 'open'" decoration-muted="status == 'closed'" decoration-info="status == 'draft'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Notes"><field name="description" readonly="status != 'draft' or not active"/></page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_year" model="ir.actions.act_window">
+        <field name="name">Academic Years</field>
+        <field name="res_model">gt.cu.academic.year</field>
+        <field name="view_mode">list,form,calendar</field>
+    </record>
+    <menuitem id="menu_year" name="Academic Years" parent="menu6" sequence="2" action="action_year"
+              groups="gt_college_university.group_registrar,gt_college_university.group_admissions"/>
+    <record id="session_list" model="ir.ui.view">
+        <field name="name">gt.cu.admission.session.list</field>
+        <field name="model">gt.cu.admission.session</field>
+        <field name="arch" type="xml">
+            <list  duplicate="0" delete="0">
+                <field name="name" string="Admission Session"/>
+                <field name="code"/>
+                <field name="year_id"/><field name="program_id"/><field name="admission_type"/>
+                <field name="company_id"/>
+                <field name="opens_at"/>
+                <field name="closes_at"/>
+                <field name="availability" widget="badge" decoration-success="availability == 'accepting'" decoration-warning="availability == 'expired'" decoration-info="availability == 'upcoming'"/>
+                <field name="status" widget="badge" decoration-success="status == 'open'" decoration-muted="status == 'closed'" decoration-info="status == 'draft'"/>
+            </list>
+        </field>
+    </record>
+    <record id="session_calendar" model="ir.ui.view">
+        <field name="name">gt.cu.admission.session.calendar</field>
+        <field name="model">gt.cu.admission.session</field>
+        <field name="arch" type="xml">
+            <calendar string="Admission Sessions" date_start="opens_at" date_stop="closes_at" color="program_id" quick_create="0" create="0" edit="0" delete="0" mode="month">
+                <field name="name"/><field name="code"/><field name="status"/>
+                <field name="year_id"/><field name="availability"/>
+            </calendar>
+        </field>
+    </record>
+    <record id="session_search" model="ir.ui.view">
+        <field name="name">gt.cu.admission.session.search</field>
+        <field name="model">gt.cu.admission.session</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="code"/><field name="company_id"/>
+                <field name="year_id"/><field name="program_id"/><field name="admission_type"/>
+                <filter name="upcoming" string="Upcoming" domain="[('availability','=','upcoming')]"/>
+                <filter name="accepting" string="Accepting Applications" domain="[('availability','=','accepting')]"/>
+                <filter name="expired" string="Deadline Passed" domain="[('availability','=','expired')]"/>
+                <separator/>
+                <filter name="draft" string="Draft" domain="[('status','=','draft')]"/>
+                <filter name="open" string="Open" domain="[('status','=','open')]"/>
+                <filter name="closed" string="Closed" domain="[('status','=','closed')]"/>
+                <separator/>
+                <filter name="archived" string="Archived" domain="[('active','=',False)]"/>
+                <separator/>
+                <filter name="mine" string="My Current Institution" domain="[('company_id','=',context.get('allowed_company_ids')[0])]"/>
+                <group>
+                    <filter name="by_company" string="Institution" context="{'group_by':'company_id'}"/>
+                    <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
+                    <filter name="by_year" string="Academic Year" context="{'group_by':'year_id'}"/>
+                    <filter name="by_type" string="Admission Type" context="{'group_by':'admission_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="session_form" model="ir.ui.view">
+        <field name="name">gt.cu.admission.session.form</field>
+        <field name="model">gt.cu.admission.session</field>
+        <field name="arch" type="xml">
+            <form duplicate="0" delete="0">
+                <header>
+                    <button name="action_open" type="object" string="Open Session" class="btn-primary" groups="gt_college_university.group_registrar"
+                            invisible="not id or not active or status != 'draft'" confirm="Open this session for the configured application window?"/>
+                    <button name="action_close" type="object" string="Close Session" groups="gt_college_university.group_registrar" invisible="status != 'open'"/>
+                    <button name="action_reopen" type="object" string="Reopen Session" groups="gt_college_university.group_registrar" invisible="not active or status != 'closed'"/>
+                    <button name="action_extend" type="object" string="Extend Deadline" groups="gt_college_university.group_registrar" invisible="not active or status == 'draft'"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <field name="active" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div name="button_box" class="oe_button_box">
+                        <button type="object" name="action_year" string="Academic Year" invisible="not id" class="oe_stat_button" icon="fa-calendar"/>
+                        <button type="object" name="action_history" class="oe_stat_button" icon="fa-history" invisible="not history_count" groups="gt_college_university.group_registrar">
+                            <field name="history_count" string="History" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <label for="name" string="Admission Session"/>
+                        <h1><field name="name" readonly="status != 'draft' or not active" placeholder="Admission Session Name"/></h1>
+                    </div>
+                    <group>
+                        <group string="General Information">
+                            <field name="code" readonly="status != 'draft' or not active"/>
+                            <field name="company_id" readonly="1" options="{'no_open':True}"/>
+                            <field name="year_id" readonly="id" domain="[('company_id','=',company_id),('status','!=','closed')]" options="{'no_create':True}"/>
+                            <field name="program_id" readonly="status != 'draft' or not active" domain="[('company_id','=',company_id)]" options="{'no_create':True}"/>
+                            <field name="admission_type" readonly="status != 'draft' or not active"/>
+                        </group>
+                        <group string="Application Period">
+                            <field name="opens_at" readonly="status != 'draft' or not active"/>
+                            <field name="closes_at" readonly="status != 'draft' or not active"/>
+                            <field name="availability" widget="badge" decoration-success="availability == 'accepting'" decoration-warning="availability == 'expired'" decoration-info="availability == 'upcoming'"/>
+                            <field name="remaining"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Applicant Instructions"><field name="instructions" readonly="status != 'draft' or not active"/></page>
+                        <page string="Administrative Information">
+                            <group><group><field name="opened_by"/><field name="opened_on"/></group>
+                                <group><field name="closed_by"/><field name="closed_on"/><field name="closing_reason"/></group>
+                            </group>
+                        </page>
+                        <page string="Notes"><field name="description" readonly="status != 'draft' or not active"/></page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_session" model="ir.actions.act_window">
+        <field name="name">Admission Sessions</field>
+        <field name="res_model">gt.cu.admission.session</field>
+        <field name="view_mode">list,form,calendar</field>
+    </record>
+    <menuitem id="menu_session" name="Admission Sessions" parent="menu6" sequence="3" action="action_session"
+              groups="gt_college_university.group_registrar,gt_college_university.group_admissions"/>
+    <record id="schedule_confirmation" model="ir.ui.view">
+        <field name="name">gt.cu.schedule.wizard.form</field>
+        <field name="model">gt.cu.schedule.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="operation" invisible="1"/>
+                <group>
+                    <field name="company_id" options="{'no_open':True}"/>
+                    <field name="year_id" string="Academic Year" invisible="not year_id"/>
+                    <field name="session_id" string="Admission Session" invisible="not session_id"/>
+                    <field name="academic_year_id" invisible="not session_id"/>
+                    <field name="status" invisible="not session_id"/>
+                </group>
+                <group string="Admission Sessions" invisible="not year_id or operation != 'close'">
+                    <field name="total" string="Total Including Archived"/>
+                    <field name="opened" string="Open Sessions"/>
+                    <field name="closed" string="Closed Sessions"/>
+                    <field name="current" invisible="1"/>
+                </group>
+                <div class="alert alert-warning" role="alert" invisible="not opened or operation != 'close'">
+                    Close the open admission sessions before closing this academic year.
+                </div>
+                <div class="alert alert-info" role="alert" invisible="not current or operation != 'close'">
+                    Closing this year clears the current year selection.
+                </div>
+                <group>
+                    <field name="existing" string="Existing Closing Date and Time" invisible="operation != 'extend'"/>
+                    <field name="deadline" invisible="operation != 'extend'" required="operation == 'extend'"/>
+                    <field name="reason" required="operation != 'close'"/>
+                </group>
+                <footer>
+                    <button type="object" name="action_confirm" string="Confirm Extension" class="btn-primary" invisible="operation != 'extend'"/>
+                    <button type="object" name="action_confirm" string="Confirm" class="btn-primary" invisible="operation == 'extend'"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="intake_session" model="ir.ui.view">
+        <field name="name">gt.cu.intake.session</field>
+        <field name="model">gt.cu.intake</field>
+        <field name="inherit_id" ref="view_intake_form"/>
+        <field name="arch" type="xml">
+            <field name="program_id" position="after">
+                <field name="session_id" readonly="state != 'draft'" options="{'no_create':True}"
+                       groups="gt_college_university.group_registrar,gt_college_university.group_admissions"
+                       domain="[('program_id','=',program_id),('status','=','open')]"
+                       help="When linked, the session timestamps control application acceptance instead of the legacy intake dates."/>
+            </field>
+        </field>
+    </record>
+</odoo>

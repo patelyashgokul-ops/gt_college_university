@@ -20,6 +20,7 @@
         'security/groups.xml', 'security/ir.access.csv',
         'views/college.xml', 'views/report.xml',
         'views/institution.xml', 'report/institution.xml', 'views/assignment.xml', 'views/history.xml',
+        'views/academic.xml',
     ],
     'assets': {
         'web.assets_backend': [
