@@ -51,8 +51,15 @@
                     <button name="action_revoke" type="object" string="Revoke Access" class="btn-primary"
                             invisible="not id or status not in ('active','scheduled')"/>
                     <field name="status" widget="badge" invisible="not id"/>
+                    <button name="action_replace" type="object" string="Change Assignment"
+                            invisible="not id or status not in ('active','scheduled')"/>
                 </header>
                 <sheet>
+                    <div name="button_box" class="oe_button_box">
+                        <button name="action_history" type="object" class="oe_stat_button" icon="fa-history" invisible="not id">
+                            <field name="history_count" widget="statinfo" string="History"/>
+                        </button>
+                    </div>
                     <h2>Role Assignment</h2>
                     <group>
                         <group string="Responsibility">
@@ -140,4 +147,26 @@
         </field>
     </record>
     <menuitem id="menu_assignments" parent="menu6" action="action_assignments" sequence="1" groups="base.group_system"/>
+    <record id="replace_form" model="ir.ui.view">
+        <field name="name">Change assignment</field>
+        <field name="model">gt.cu.replace</field>
+        <field name="arch" type="xml">
+            <form>
+                <p>Confirming revokes the current grant immediately and issues a new one for the selected dates and scope.</p>
+                <group>
+                    <field name="assignment_id" options="{'no_open': True}"/>
+                    <field name="role"/><field name="company_id"/>
+                    <field name="department_id" invisible="role != 'hod'" domain="[('company_id','=',company_id)]"/>
+                    <field name="intake_id" invisible="role != 'admissions'" domain="[('company_id','=',company_id)]"/>
+                    <field name="term_id" invisible="role != 'examiner'" domain="[('company_id','=',company_id)]"/>
+                    <field name="date_from"/><field name="date_to"/><field name="reason"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" class="btn-primary" string="Confirm"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
 </odoo>
+

@@ -105,7 +105,8 @@ class Menu(models.Model):
         keep = set()
         for menu in branch.filtered('action'):
             required = set(menu.group_ids.ids)
-            if required.intersection(groups.values()) and not required.intersection(active):
+            if (required.intersection(groups.values()) and not required.intersection(active)
+                    and not required.intersection(self.env.user._get_group_ids()).difference(groups.values())):
                 continue
             while menu and menu.id not in keep:
                 keep.add(menu.id)

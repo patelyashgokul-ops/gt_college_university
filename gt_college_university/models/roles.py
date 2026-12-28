@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from .history import atomic, required_reason
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tools import SQL
@@ -23,6 +24,7 @@ class Assignment(models.Model):
     _description = 'College Role Assignment'
     _rec_name = 'user_id'
     _order = 'create_date desc, id desc'
+    _inherit = 'gt.cu.history.source'
     _check_company_auto = True
 
     user_id = fields.Many2one('res.users', required=True, ondelete='restrict', index=True)
@@ -62,7 +64,11 @@ class Assignment(models.Model):
             raise AccessError(self.env._("Only system administrators can manage college access."))
 
     @api.model_create_multi
+    @atomic
     def create(self, vals_list):
+        return self._create_grants(vals_list)
+
+    def _create_grants(self, vals_list, replaced=None, reason=None):
         self._admin()
         allowed = {'user_id', 'company_id', 'role', 'date_from', 'date_to', *SCOPES.values()}
         if any(vals.keys() - allowed for vals in vals_list):
@@ -101,6 +107,21 @@ class Assignment(models.Model):
             group = self.env.ref(PREFIX + row.role)
             if group not in user.group_ids:
                 user.write({'group_ids': [fields.Command.link(group.id)]})
+        prior = clean.search([('user_id', 'in', rows.user_id.ids), ('company_id', 'in', rows.company_id.ids),
+                              ('role', 'in', rows.mapped('role')), ('revoked_on', '!=', False)], order='id')
+        def identity(row):
+            return (row.user_id.id, row.company_id.id, row.role, *(row[key].id for key in SCOPES.values()))
+
+        previous = {identity(row): row for row in prior}
+        for row in rows:
+            old = replaced or previous.get(identity(row))
+            action = 'changed' if replaced else 'reactivated' if old else 'assigned'
+            origin = old and self.env['gt.cu.history'].sudo().search(old._history_domain(), limit=1)
+            before = old._snapshot() if replaced else {}
+            if old and not replaced:
+                before['status'] = old._snapshot({'status'})['status']
+            row._record_event(action, before, origin=origin, reason=reason, effective=row.date_from,
+                              reference='GRANT-%s' % row.id, operation='grant')
         return rows.with_env(self.env)
 
     def write(self, vals):
@@ -110,6 +131,16 @@ class Assignment(models.Model):
     def _keep_history(self):
         raise AccessError(self.env._("Assignment history must be preserved."))
 
+    def action_replace(self):
+        self.ensure_one()
+        self._admin()
+        self.check_access('write')
+        defaults = {key: self[key].id for key in SCOPES.values()}
+        defaults.update(assignment_id=self.id, date_from=utc_today())
+        return dict(type='ir.actions.act_window', name=self.env._("Change Assignment"), target='new',
+                    res_model='gt.cu.replace', views=[(False, 'form')],
+                    context={'default_' + k: v for k, v in defaults.items()})
+
     def action_revoke(self):
         self.ensure_one()
         self._admin()
@@ -117,13 +148,19 @@ class Assignment(models.Model):
         return dict(type='ir.actions.act_window', name=self.env._("Revoke Access"), target='new',
                     res_model='gt.cu.revoke', views=[(False, 'form')], context={'default_assignment_id': self.id})
 
+    @atomic
     def _revoke(self, reason):
         self.ensure_one()
         self._admin()
         self.check_access('write')
-        if not (reason or '').strip() or self.status not in ('active', 'scheduled'):
+        reason = required_reason(self, reason)
+        if self.status not in ('active', 'scheduled'):
             raise ValidationError(self.env._("Enter a reason for an active or scheduled assignment."))
+        before = self._snapshot()
+        origin = self.env['gt.cu.history'].sudo().search(self._history_domain(), limit=1)
         super().write(dict(revoked_on=fields.Datetime.now(), revoked_by=self.env.uid, reason=reason.strip()))
+        self._record_event('revoked', before, reason=reason, origin=origin, effective=utc_today(),
+                           reference='GRANT-%s' % self.id, operation='revoke')
         # The ORM invalidates status and dependent fields on write. Role
         # resolution and scoped menu traversal are deliberately uncached.
 
@@ -163,3 +200,33 @@ class Revoke(models.TransientModel):
         self.assignment_id._revoke(self.reason)
         return {'type': 'ir.actions.act_window_close'}
 
+
+class Replace(models.TransientModel):
+    _name = 'gt.cu.replace'
+    _description = 'Change College Assignment'
+
+    assignment_id = fields.Many2one('gt.cu.assignment', required=True, readonly=True, ondelete='cascade')
+    role = fields.Selection(related='assignment_id.role')
+    company_id = fields.Many2one(related='assignment_id.company_id')
+    department_id = fields.Many2one('gt.cu.department')
+    intake_id = fields.Many2one('gt.cu.intake')
+    term_id = fields.Many2one('gt.cu.term')
+    date_from = fields.Date(required=True)
+    date_to = fields.Date()
+    reason = fields.Text(required=True)
+
+    @atomic
+    def action_confirm(self):
+        self.ensure_one()
+        self.check_access('read')
+        old = self.assignment_id
+        reason = required_reason(self, self.reason)
+        values = {key: self[key].id for key in SCOPES.values()}
+        values.update(date_from=self.date_from, date_to=self.date_to)
+        if all((old[key].id if key in SCOPES.values() else old[key]) == val for key, val in values.items()):
+            raise ValidationError(self.env._("Change the dates or responsibility scope first."))
+        old._revoke(reason)
+        values.update(user_id=old.user_id.id, company_id=old.company_id.id, role=old.role)
+        new = old._create_grants([values], replaced=old, reason=reason)
+        return dict(type='ir.actions.act_window', name=self.env._("Role Assignment"),
+                    res_model=new._name, views=[(False, 'form')], res_id=new.id)

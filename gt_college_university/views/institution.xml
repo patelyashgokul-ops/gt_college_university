@@ -11,6 +11,11 @@
                     <field name="status" widget="statusbar"/>
                 </header>
                 <sheet groups="base.group_system">
+                    <div name="button_box" class="oe_button_box">
+                        <button name="action_history" type="object" class="oe_stat_button" icon="fa-history" invisible="not id">
+                            <field name="history_count" widget="statinfo" string="History"/>
+                        </button>
+                    </div>
                     <div class="gt_cu_institution d-flex align-items-center gap-3 flex-wrap p-3 mb-3">
                         <field name="logo" widget="image" options="{'size': [88, 88], 'img_class': 'object-fit-contain'}"/>
                         <div class="flex-grow-1">

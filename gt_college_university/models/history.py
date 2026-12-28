@@ -1,3 +1,4 @@
+from functools import wraps
 from uuid import uuid4
 
 from odoo import api, fields, models
@@ -33,6 +34,14 @@ GRANT = 'user_id role department_id intake_id term_id date_from date_to status'.
 MASK = set('phone alternate_phone email administrative_email examination_contact_id admission_contact_id '
            'contact_id document_contact registration_number'.split())
 POLICY = {'gt.cu.institution': ('institution', PROFILE), 'gt.cu.assignment': ('roles', GRANT)}
+
+
+def atomic(method):
+    @wraps(method)
+    def protected(self, *args, **kwargs):
+        with self.env.cr.savepoint():
+            return method(self, *args, **kwargs)
+    return protected
 
 
 def required_reason(record, value):

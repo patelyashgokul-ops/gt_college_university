@@ -1,3 +1,4 @@
+from .history import atomic, PROFILE
 from odoo import api, fields, models, tools
 from odoo.exceptions import AccessError, ValidationError
 
@@ -26,6 +27,7 @@ class Institution(models.Model):
     """Private company extension. Standard company ACLs allow ERP managers across companies."""
     _name = 'gt.cu.institution'
     _description = 'Institution Profile'
+    _inherit = 'gt.cu.history.source'
     _check_company_auto = True
     _rec_name = 'company_id'
 
@@ -104,6 +106,7 @@ class Institution(models.Model):
         return vals
 
     @api.model_create_multi
+    @atomic
     def create(self, vals_list):
         self.check_access('create')
         prepared = []
@@ -118,14 +121,22 @@ class Institution(models.Model):
             if profile.status != 'empty' or vals.keys() & {'email', 'administrative_email', 'state_id',
                                                            'country_id', 'established_year'}:
                 profile._validate_profile()
+            keys = vals.keys() & set(PROFILE)
+            if keys:
+                profile._record_event('created', {}, keys=keys, reference=profile.code)
         return profiles
 
+    @atomic
     def write(self, vals):
         self.check_access('write')
         if 'company_id' in vals or self.filtered(lambda p: p.company_id != self.env.company):
             raise AccessError(self.env._("Only the active institution can be edited. Company ownership is fixed."))
+        keys = vals.keys() & set(PROFILE)
+        before = {row.id: row._snapshot(keys) for row in self}
         result = super().write(self._clean_values(vals))
         self._validate_profile()
+        for row in self:
+            row._record_event('updated', before[row.id], keys=keys, reference=row.code)
         return result
 
     def _validate_profile(self):
