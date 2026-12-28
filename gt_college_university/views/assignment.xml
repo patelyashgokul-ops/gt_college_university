@@ -35,7 +35,7 @@
                         <field name="company_id" class="text-wrap"/>
                         <div class="text-muted mt-1">
                             <field name="date_from"/>
-                            <span invisible="not date_to"> – <field name="date_to"/></span>
+                            <span invisible="not date_to"> - <field name="date_to"/></span>
                         </div>
                     </t>
                 </templates>
