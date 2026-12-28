@@ -89,6 +89,8 @@ class TestRoles(TransactionCase):
         row = self.grant(self.future, 'registrar', date_from=self.tomorrow)
         self.assertEqual(row.status, 'scheduled')
         self.assertFalse(self.roles(self.future))
+        self.assertNotIn(self.env.ref('gt_college_university.college').id,
+                         self.policy(self.future).env['ir.ui.menu'].load_menus(False))
 
     def test_p04_06_expired(self):
         row = self.grant(self.expired, 'registrar', date_from=self.yesterday, date_to=self.yesterday)
@@ -114,6 +116,8 @@ class TestRoles(TransactionCase):
         with self.assertRaises(AccessError):
             self.teacher.unlink()
         self.assertTrue(self.grant(self.kamal, 'faculty') != self.teacher)
+        with self.assertRaises(ValidationError):
+            self.head._revoke('   ')
 
     def test_p04_09_combination(self):
         self.assertEqual(self.roles(self.dual), {'faculty', 'hod'})
@@ -128,6 +132,27 @@ class TestRoles(TransactionCase):
         self.assertEqual(env['gt.cu.department'].search([]), self.dept)
         self.assertFalse(self.other.with_env(env).has_access('read'))
         self.assertFalse(env['gt.cu.subject'].search([]))
+        registrar = self.policy(self.users['registrar']).env
+        program = registrar['gt.cu.program'].create(dict(name='Arts', code='BA', department_id=self.dept.id))
+        program.department_id.action_activate()
+        program.action_activate()
+        subject = registrar['gt.cu.subject'].create(dict(name='History', code='HIS', credits=4))
+        subject.action_activate()
+        line = registrar['gt.cu.curriculum.line'].create(dict(
+            name='History I', code='HI', version='V1', program_id=program.id, subject_id=subject.id))
+        line.action_activate()
+        term = registrar['gt.cu.term'].create(dict(
+            name='First', code='T1', start_date=self.yesterday, end_date=self.tomorrow))
+        term.action_activate()
+        offer = registrar['gt.cu.offering'].create(dict(
+            name='Morning', code='AM', line_id=line.id, term_id=term.id, faculty_id=self.dual.id, capacity=20))
+        offer.action_activate()
+        self.assertEqual(env['gt.cu.subject'].search([]), subject)
+        self.assertFalse(self.policy(self.kamal).env['gt.cu.subject'].search([]))
+        self.assertFalse(offer.with_env(env).has_access('write'))
+        self.assertFalse(self.policy(self.users['examiner']).env['gt.cu.exam'].has_access('read'))
+        self.grant(self.reviewer, 'examiner', term_id=term.id)
+        self.assertTrue(self.policy(self.reviewer).env['gt.cu.exam'].has_access('create'))
 
     def test_p04_12_independent(self):
         self.assertEqual(self.roles(self.kamal, self.a.id), {'faculty'})
@@ -168,6 +193,8 @@ class TestRoles(TransactionCase):
 
     def test_p04_20_staff(self):
         self.deny(self.staff)
+        self.staff.write({'group_ids': [fields.Command.link(self.env.ref(PREFIX + 'registrar').id)]})
+        self.assertFalse(self.dept.with_env(self.policy(self.staff, self.a.id).env).has_access('read'))
 
     def test_p04_21_management(self):
         self.deny(self.users['management'])
