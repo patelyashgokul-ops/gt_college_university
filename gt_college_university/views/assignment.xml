@@ -1,0 +1,119 @@
+<odoo>
+    <record id="assignment_list" model="ir.ui.view">
+        <field name="name">College assignments</field>
+        <field name="model">gt.cu.assignment</field>
+        <field name="arch" type="xml">
+            <list delete="0" duplicate="0" decoration-muted="status in ('expired', 'revoked')">
+                <field name="user_id"/>
+                <field name="company_id"/>
+                <field name="role"/>
+                <field name="department_id" optional="hide"/>
+                <field name="intake_id" optional="hide"/>
+                <field name="term_id" optional="hide"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="status" widget="badge" decoration-success="status == 'active'"
+                       decoration-info="status == 'scheduled'" decoration-danger="status == 'revoked'"/>
+                <field name="create_uid" string="Assigned By"/>
+                <field name="create_date" string="Assigned On" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="assignment_form" model="ir.ui.view">
+        <field name="name">College assignment</field>
+        <field name="model">gt.cu.assignment</field>
+        <field name="arch" type="xml">
+            <form delete="0" duplicate="0">
+                <header>
+                    <button name="action_revoke" type="object" string="Revoke Access" class="btn-primary"
+                            invisible="not id or status not in ('active','scheduled')"/>
+                    <field name="status" widget="badge" invisible="not id"/>
+                </header>
+                <sheet>
+                    <h2>Role Assignment</h2>
+                    <group>
+                        <group string="Responsibility">
+                            <field name="company_id" readonly="id" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="user_id" readonly="id" domain="[('share','=',False),('active','=',True),('company_ids','in',[company_id])]" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="role" readonly="id"/>
+                            <field name="department_id" readonly="id" invisible="role != 'hod'" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="intake_id" readonly="id" invisible="role != 'admissions'" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="term_id" readonly="id" invisible="role != 'examiner'" options="{'no_create': True, 'no_open': True}"/>
+                        </group>
+                        <group string="Effective dates (UTC)">
+                            <field name="date_from" readonly="id"/>
+                            <field name="date_to" readonly="id"/>
+                        </group>
+                    </group>
+                    <p class="text-muted" invisible="role != 'faculty'">Only active teaching assignments grant access to classes and marks.</p>
+                    <p class="text-muted" invisible="role != 'hod' or department_id">No department assigned. Department records remain unavailable.</p>
+                    <p class="text-muted" invisible="role != 'admissions' or intake_id">No admission session assigned. Applications remain unavailable.</p>
+                    <p class="text-muted" invisible="role != 'examiner' or term_id">No examination term assigned. Examination records remain unavailable.</p>
+                    <p class="text-muted" invisible="role not in ('management','principal')">Summary access only. Individual records remain private.</p>
+                    <p class="text-muted" invisible="role != 'finance'">Billing only. Standard Odoo accounting permissions still apply.</p>
+                    <p class="text-muted" invisible="role != 'registrar'">Academic administration, admission decisions and publication. Independent review is required.</p>
+                    <group string="Assignment history" invisible="not id">
+                        <group>
+                            <field name="create_uid" string="Assigned By" readonly="1"/>
+                            <field name="create_date" string="Assigned On" readonly="1"/>
+                        </group>
+                        <group invisible="not revoked_on">
+                            <field name="revoked_by"/>
+                            <field name="revoked_on"/>
+                            <field name="reason"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="assignment_search" model="ir.ui.view">
+        <field name="name">Find assignments</field>
+        <field name="model">gt.cu.assignment</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="user_id"/>
+                <field name="company_id"/>
+                <field name="role"/>
+                <filter name="active" string="Active" domain="[('status','=','active')]"/>
+                <filter name="inactive" string="Inactive" domain="[('status','!=','active')]"/>
+                <filter name="revoked" string="Revoked" domain="[('status','=','revoked')]"/>
+                <filter name="scheduled" string="Scheduled" domain="[('status','=','scheduled')]"/>
+                <filter name="expired" string="Expired" domain="[('status','=','expired')]"/>
+                <separator/>
+                <filter name="current" string="My Current Institution" domain="[('company_id','=',context.get('allowed_company_ids')[0])]"/>
+                <group>
+                    <filter name="institution" string="Institution" context="{'group_by':'company_id'}"/>
+                    <filter name="responsibility" string="Role" context="{'group_by':'role'}"/>
+                    <filter name="state" string="Status" context="{'group_by':'status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="revoke_form" model="ir.ui.view">
+        <field name="name">Revoke college access</field>
+        <field name="model">gt.cu.revoke</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="assignment_id" options="{'no_open': True}"/>
+                    <field name="reason" placeholder="Why is access ending?" />
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" class="btn-primary" string="Revoke Access"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_assignments" model="ir.actions.act_window">
+        <field name="name">Access Rights</field>
+        <field name="res_model">gt.cu.assignment</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Assign a college role</p>
+            <p>Choose an internal user and an institution. Manage system administrators in Settings.</p>
+        </field>
+    </record>
+    <menuitem id="menu_assignments" parent="menu6" action="action_assignments" sequence="1" groups="base.group_system"/>
+</odoo>
