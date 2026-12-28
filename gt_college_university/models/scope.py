@@ -1,6 +1,7 @@
 from odoo import api, models
 from odoo.addons.base.models.ir_access import IN_SELECTION
 from odoo.fields import Domain
+from odoo.http import request
 
 from .roles import PREFIX, ROLES, SCOPES
 
@@ -110,6 +111,20 @@ class Menu(models.Model):
                 keep.add(menu.id)
                 menu = menu.parent_id
         return visible.difference(branch.ids).union(keep)
+
+    def load_web_menus(self, debug):
+        # The menu GET precedes RPC context setup. Match web/core/user.js,
+        # validating the cookie against membership before using its ordering.
+        menu = self
+        if request and self._college_groups():
+            raw = request.httprequest.cookies.get('cids', '')
+            try:
+                ids = [int(value) for value in raw.split('-') if value]
+            except ValueError:
+                ids = []
+            if ids and set(ids) <= set(self.env.user.company_ids.ids):
+                menu = self.with_context(allowed_company_ids=ids)
+        return super(Menu, menu).load_web_menus(debug)
 
     def load_menus(self, debug):
         if self._college_groups():
