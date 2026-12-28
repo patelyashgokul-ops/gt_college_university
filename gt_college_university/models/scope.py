@@ -1,0 +1,121 @@
+from odoo import api, models
+from odoo.addons.base.models.ir_access import IN_SELECTION
+from odoo.fields import Domain
+
+from .roles import PREFIX, ROLES, SCOPES
+
+# Relational paths from each existing business record to its authority.
+INTAKE = {'intake': 'id', 'application': 'intake_id', 'merit.run': 'intake_id',
+          'merit.line': 'run_id.intake_id', 'merit.wizard': 'intake_id'}
+TERM = {'term': 'id', 'registration': 'term_id', 'offering': 'term_id',
+        'selection': 'offering_id.term_id', 'exam': 'offering_id.term_id',
+        'attempt': 'exam_id.offering_id.term_id', 'result.revision': 'attempt_id.exam_id.offering_id.term_id',
+        'credit.award': 'registration_id.term_id', 'repeat.wizard': 'exam_id.offering_id.term_id'}
+TEACHING = {'offering': 'id', 'selection': 'offering_id', 'exam': 'offering_id',
+            'attempt': 'exam_id.offering_id', 'result.revision': 'attempt_id.exam_id.offering_id'}
+
+
+class Scope(models.AbstractModel):
+    _name = 'gt.cu.scope'
+    _description = 'College responsibility boundaries'
+
+    def _role_domain(self, role, grants):
+        name = self._name.removeprefix('gt.cu.')
+        company = self.env.company
+        if role == 'registrar' or role == 'finance':
+            return Domain.TRUE
+        if role == 'faculty':
+            offers = self.env['gt.cu.offering'].sudo().search([
+                ('company_id', '=', company.id), ('faculty_id', '=', self.env.uid), ('state', '=', 'active')])
+            if name in TEACHING:
+                return Domain(TEACHING[name], 'in', offers.ids)
+            related = {'term': 'term_id', 'curriculum.line': 'line_id', 'subject': 'line_id.subject_id'}
+            return Domain('id', 'in', offers.mapped(related[name]).ids) if name in related else Domain.FALSE
+        if role not in SCOPES:
+            return Domain.FALSE
+        scope = grants.mapped(SCOPES[role]).filtered('active')
+        if not scope:
+            return Domain.FALSE
+        if role == 'hod':
+            path = {'department': 'id', 'program': 'department_id'}.get(name)
+        elif role == 'admissions':
+            if name == 'program':
+                return Domain('id', 'in', scope.program_id.ids)
+            path = INTAKE.get(name)
+        else:
+            if name == 'enrollment':
+                return Domain('registration_ids.term_id', 'in', scope.ids)
+            if name in ('program', 'subject', 'curriculum.line', 'scale'):
+                if name == 'scale':
+                    return Domain('id', 'in', scope.scale_id.ids)
+                lines = self.env['gt.cu.offering'].sudo().search([
+                    ('company_id', '=', company.id), ('term_id', 'in', scope.ids)]).line_id
+                return Domain('id', 'in', {'program': lines.program_id, 'subject': lines.subject_id,
+                                           'curriculum.line': lines}[name].ids)
+            path = TERM.get(name)
+        return Domain(path, 'in', scope.ids) if path else Domain.FALSE
+
+    @api.model
+    def _access_domain(self, operation):
+        native = super()._access_domain(operation)
+        if self.env.su or native.is_false():
+            return native
+        grants = self.env['gt.cu.assignment']._current()
+        # Intersect each role with its own operation before taking the union.
+        # A Registrar read must never expand an Officer write to other intakes.
+        permitted = {a.group_id for a in self.env['ir.access']._get_all_access().get(self._name, ())
+                     if a.operation in IN_SELECTION[operation]}
+        domains = [self._role_domain(role, grants) for role in set(grants.mapped('role'))
+                   if self.env.ref(PREFIX + role).id in permitted]
+        if (operation == 'read' and self._name in ('gt.cu.term', 'gt.cu.department', 'gt.cu.intake')
+                and self.env.user.has_group('base.group_system')):
+            domains.append(Domain.TRUE)
+        return native & Domain('company_id', '=', self.env.company.id) & Domain.OR(domains)
+
+    def _has_field_access(self, field, operation):
+        if not super()._has_field_access(field, operation):
+            return False
+        if not self.env.su and field.groups and PREFIX in field.groups:
+            return any(PREFIX + role in field.groups.split(',')
+                       for role in self.env['gt.cu.assignment']._current().mapped('role'))
+        return True
+
+
+class Menu(models.Model):
+    _inherit = 'ir.ui.menu'
+
+    def _college_groups(self):
+        ids = set(self.env.user._get_group_ids())
+        return {role: group.id for role, _ in ROLES + [('manager', '')]
+                if (group := self.env.ref(PREFIX + role, raise_if_not_found=False)) and group.id in ids}
+
+    # Core caches these three methods by global groups or uid. Only bypass
+    # those wrappers for college staff, keeping the native menu traversal.
+    def _visible_menu_ids(self, debug=False):
+        groups = self._college_groups()
+        if not groups:
+            return super()._visible_menu_ids(debug)
+        visible = super()._visible_menu_ids.__wrapped__(self, debug)
+        grants = self.env['gt.cu.assignment']._current()
+        active = {groups[r.role] for r in grants if r.role not in SCOPES or r[SCOPES[r.role]].active}
+        root = self.env.ref('gt_college_university.college')
+        branch = self.sudo().search([('id', 'child_of', root.id), ('id', 'in', list(visible))])
+        keep = set()
+        for menu in branch.filtered('action'):
+            required = set(menu.group_ids.ids)
+            if required.intersection(groups.values()) and not required.intersection(active):
+                continue
+            while menu and menu.id not in keep:
+                keep.add(menu.id)
+                menu = menu.parent_id
+        return visible.difference(branch.ids).union(keep)
+
+    def load_menus(self, debug):
+        if self._college_groups():
+            return super().load_menus.__wrapped__(self, debug)
+        return super().load_menus(debug)
+
+    def load_menus_root(self):
+        if self._college_groups():
+            return super().load_menus_root.__wrapped__(self)
+        return super().load_menus_root()
