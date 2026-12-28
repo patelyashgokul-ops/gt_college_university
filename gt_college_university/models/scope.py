@@ -76,8 +76,9 @@ class Scope(models.AbstractModel):
         if not super()._has_field_access(field, operation):
             return False
         if not self.env.su and field.groups and PREFIX in field.groups:
-            return any(PREFIX + role in field.groups.split(',')
-                       for role in self.env['gt.cu.assignment']._current().mapped('role'))
+            return any(PREFIX + row.role in field.groups.split(',')
+                       and (row.role not in SCOPES or row[SCOPES[row.role]].active)
+                       for row in self.env['gt.cu.assignment']._current())
         return True
 
 

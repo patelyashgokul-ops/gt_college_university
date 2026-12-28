@@ -1255,7 +1255,7 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_publish" type="object" string="Publish" groups="gt_college_university.group_examiner" class="btn-primary" invisible="state not in ['submitted']"/>
+                    <button name="action_publish" type="object" string="Publish" groups="gt_college_university.group_examiner" class="btn-primary" invisible="not can_publish"/>
                     <button name="action_return" type="object" string="Return" groups="gt_college_university.group_examiner" class="btn-primary" invisible="state not in ['submitted']"/>
                     <field name="state" widget="statusbar" readonly="1"/>
                 </header>

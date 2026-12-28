@@ -23,6 +23,8 @@ class Enrollment(models.Model):
     def _totals(self):
         for student in self:
             regs = student.sudo().registration_ids
+            if not self.env.su:
+                regs = regs.with_env(self.env)._filtered_access('read')
             student.earned_credits = sum(regs.award_ids.filtered('earned').mapped('credits'))
             student.backlogs = len(regs.filtered('backlog'))
 

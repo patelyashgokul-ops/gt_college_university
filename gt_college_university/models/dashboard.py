@@ -28,7 +28,9 @@ class Department(models.Model):
             add('enrollment', 'enrollment', 'Enrollments', 'Check semester history and earned credits.')
             add('transcript', 'transcript', 'Issued transcripts', 'Find and reprint an original issue.')
         if role('faculty'):
-            add('marks', 'attempt', 'Unsubmitted marks', 'Complete marks for your assigned sittings.',
+            help_text = ('Complete marks for your assigned sittings.' if self.env['gt.cu.offering'].search_count([], limit=1)
+                         else self.env._("No subjects assigned."))
+            add('marks', 'attempt', 'Unsubmitted marks', help_text,
                 [('state', '=', 'draft'), ('exam_id.offering_id.faculty_id', '=', user.id)])
         if role('examiner'):
             add('reviews', 'result.revision', 'Awaiting review', 'Publish or return submissions assigned to you.',

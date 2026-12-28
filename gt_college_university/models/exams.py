@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import api, fields, models
 from .foundation import link, require, Master, PREFIX
 
 BANDS = 'F:0-39,D:40-49,C:50-59,B:60-69,A:70-100'
@@ -203,6 +203,17 @@ class Revision(models.Model):
         for row in self:
             row._authorize('examiner')
             require(row.state == 'submitted', 'Historical results are immutable.')
+
+    can_publish = fields.Boolean(compute='_compute_can_publish')
+
+    @api.depends_context('uid', 'company')
+    @api.depends('author_id', 'attempt_id.exam_id.reviewer_id', 'state')
+    def _compute_can_publish(self):
+        roles = set(self.env['gt.cu.assignment']._current().mapped('role'))
+        for row in self:
+            row.can_publish = (row.state == 'submitted' and {'registrar', 'examiner'} <= roles
+                               and row.author_id != self.env.user
+                               and row.attempt_id.exam_id.reviewer_id == self.env.user)
 
     def _review(self):
         self._authorize('examiner')

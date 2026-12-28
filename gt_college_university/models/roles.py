@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tools import SQL
@@ -10,6 +12,10 @@ ROLES = [
 ]
 SCOPES = {'admissions': 'intake_id', 'hod': 'department_id', 'examiner': 'term_id'}
 STATUS = [('scheduled', 'Scheduled'), ('active', 'Active'), ('expired', 'Expired'), ('revoked', 'Revoked')]
+
+
+def utc_today(*args):
+    return datetime.now(timezone.utc).date()
 
 
 class Assignment(models.Model):
@@ -26,7 +32,7 @@ class Assignment(models.Model):
     department_id = fields.Many2one('gt.cu.department', check_company=True, ondelete='restrict')
     intake_id = fields.Many2one('gt.cu.intake', check_company=True, ondelete='restrict')
     term_id = fields.Many2one('gt.cu.term', check_company=True, ondelete='restrict', string='Examination Term')
-    date_from = fields.Date('Effective From', required=True, default=fields.Date.today)
+    date_from = fields.Date('Effective From', required=True, default=utc_today)
     date_to = fields.Date('Effective Until')
     revoked_by = fields.Many2one('res.users', readonly=True, ondelete='restrict')
     revoked_on = fields.Datetime(readonly=True)
@@ -36,13 +42,13 @@ class Assignment(models.Model):
 
     @api.depends('date_from', 'date_to', 'revoked_on')
     def _status(self):
-        today = fields.Date.today()
+        today = utc_today()
         for row in self:
             row.status = ('revoked' if row.revoked_on else 'expired' if row.date_to and row.date_to < today
                           else 'scheduled' if row.date_from and row.date_from > today else 'active')
 
     def _status_sql(self, table):
-        today = fields.Date.today()
+        today = utc_today()
         return SQL("CASE WHEN %s IS NOT NULL THEN 'revoked' WHEN %s < %s THEN 'expired' "
                    "WHEN %s > %s THEN 'scheduled' ELSE 'active' END",
                    table.revoked_on, table.date_to, today, table.date_from, today)
@@ -62,7 +68,7 @@ class Assignment(models.Model):
         if any(vals.keys() - allowed for vals in vals_list):
             raise AccessError(self.env._("Assignment history is protected."))
         for vals in vals_list:
-            start = fields.Date.to_date(vals.get('date_from')) or fields.Date.today()
+            start = fields.Date.to_date(vals.get('date_from')) or utc_today()
             end = fields.Date.to_date(vals.get('date_to'))
             if end and end < start:
                 raise ValidationError(self.env._("Effective Until must be on or after Effective From."))
@@ -118,7 +124,8 @@ class Assignment(models.Model):
         if not (reason or '').strip() or self.status not in ('active', 'scheduled'):
             raise ValidationError(self.env._("Enter a reason for an active or scheduled assignment."))
         super().write(dict(revoked_on=fields.Datetime.now(), revoked_by=self.env.uid, reason=reason.strip()))
-        self.env.invalidate_all()
+        # The ORM invalidates status and dependent fields on write. Role
+        # resolution and scoped menu traversal are deliberately uncached.
 
     @api.model
     def _current(self):
@@ -130,9 +137,8 @@ class Assignment(models.Model):
                                    ('status', '=', 'active')])
         return rows.filtered(lambda r: user.has_group(PREFIX + r.role))
 
-    def _require(self, role, responsible=None):
-        if role not in self._current().mapped('role') or (
-                responsible is not None and (not responsible or responsible == self.env.user)):
+    def _require(self, role, responsible):
+        if (not responsible or responsible == self.env.user or role not in self._current().mapped('role')):
             raise AccessError(self.env._("This operation requires an authorized independent reviewer."))
 
     def _approve_marks(self, author, department):

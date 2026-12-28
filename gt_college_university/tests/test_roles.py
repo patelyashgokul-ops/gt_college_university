@@ -218,6 +218,8 @@ class TestRoles(TransactionCase):
         with self.assertRaises(AccessError):
             policy._approve_correction(self.reviewer)
         policy._approve_correction(self.dual)
+        with self.assertRaises(AccessError):
+            policy._approve_correction(None)
 
     def test_p04_31_no_academic(self):
         for actor in (self.admin, self.users['finance'], self.users['admissions']):
