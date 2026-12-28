@@ -5,12 +5,12 @@
         <field name="arch" type="xml">
             <list create="0" edit="0" delete="0" duplicate="0" limit="60">
                 <field name="create_date" string="Date and Time"/>
-                <field name="action" widget="badge"/>
+                <field name="action" widget="badge" width="145px"/>
                 <field name="record_name"/>
                 <field name="actor_name"/>
                 <field name="institution_name" optional="show"/>
                 <field name="category" optional="hide"/>
-                <field name="previous_status" optional="show"/>
+                <field name="previous_status" optional="hide"/>
                 <field name="updated_status" optional="show"/>
                 <field name="reason" optional="show"/>
                 <field name="name" optional="hide"/>
@@ -23,7 +23,7 @@
         <field name="arch" type="xml">
             <kanban create="0" edit="0" delete="0" records_draggable="0" group_create="0">
                 <templates><t t-name="card">
-                    <div class="d-flex justify-content-between"><field name="action" widget="badge"/><field name="create_date"/></div>
+                    <div class="d-flex justify-content-between"><field name="action" widget="badge" width="145px"/><field name="create_date"/></div>
                     <strong class="mt-2"><field name="record_name"/></strong>
                     <field name="actor_name"/><field name="reason" class="text-muted"/>
                 </t></templates>
@@ -102,9 +102,9 @@
             <search>
                 <field name="record_name"/><field name="reference"/><field name="name"/>
                 <field name="actor_name"/><field name="institution_name"/><field name="action"/><field name="category"/>
-                <filter name="today" string="Today" domain="[('create_date','&gt;=',datetime.datetime.combine(context_today(),datetime.time.min).to_utc())]"/>
-                <filter name="week" string="Last 7 Days" domain="[('create_date','&gt;=',datetime.datetime.combine(context_today()-relativedelta(days=6),datetime.time.min).to_utc())]"/>
-                <filter name="month" string="Last 30 Days" domain="[('create_date','&gt;=',datetime.datetime.combine(context_today()-relativedelta(days=29),datetime.time.min).to_utc())]"/>
+                <filter name="today" string="Today" domain="[('create_date','&gt;=','today')]"/>
+                <filter name="week" string="Last 7 Days" domain="[('create_date','&gt;=','today -6d')]"/>
+                <filter name="month" string="Last 30 Days" domain="[('create_date','&gt;=','today -29d')]"/>
                 <separator/>
                 <filter name="current" string="Current Institution" domain="[('company_id','=',allowed_company_ids[0])]"/>
                 <separator/>
@@ -136,3 +136,4 @@
     </record>
     <menuitem id="menu_history" parent="menu6" action="action_history" sequence="3" groups="base.group_system,group_registrar"/>
 </odoo>
+
