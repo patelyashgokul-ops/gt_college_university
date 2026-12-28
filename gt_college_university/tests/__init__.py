@@ -1,3 +1,4 @@
 from . import test_foundation
 from . import test_institution
 from . import test_roles
+from . import test_history

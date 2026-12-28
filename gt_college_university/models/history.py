@@ -114,7 +114,7 @@ class HistorySource(models.AbstractModel):
         self.ensure_one()
         if mandatory or action in ('revoked', 'changed', 'cancelled', 'corrected'):
             reason = required_reason(self, reason)
-        category, allowed = POLICY[self._name]
+        category, _ = POLICY[self._name]
         after = self._snapshot(keys)
         changes = []
         for key, (identity, new) in after.items():
@@ -153,6 +153,7 @@ class HistorySource(models.AbstractModel):
         if changes:
             lines = events.env['gt.cu.history.line']
             super(ProtectedHistory, lines).create([dict(line, event_id=event.id) for line in changes])
+        self.invalidate_recordset(['history_count'])
         return event
 
 
@@ -259,3 +260,4 @@ class HistoryLine(models.Model):
     label = fields.Char('Field')
     previous = fields.Text('Previous Value')
     updated = fields.Text('Updated Value')
+
