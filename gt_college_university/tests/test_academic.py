@@ -5,6 +5,7 @@ from psycopg2.errors import UniqueViolation
 
 from odoo import fields
 from odoo.exceptions import AccessError, ValidationError
+from odoo.tools.binary import BinaryBytes
 from odoo.tests.common import TransactionCase, new_test_user
 from odoo.tools import mute_logger
 
@@ -279,6 +280,19 @@ class TestAcademic(TransactionCase):
         self.assertEqual(assigned.search([]), assigned)
         with patch.object(fields.Datetime, 'now', return_value=self.session.opens_at):
             self.assertTrue(intake.with_user(self.officer)._is_open())
+        apps = assigned.env['gt.cu.application']
+        partners = self.env['res.partner'].create([{'name': 'Candidate A'}, {'name': 'Candidate B'}])
+        values = dict(name='TEST-A', intake_id=intake.id, partner_id=partners[0].id,
+                      evidence=BinaryBytes(b'test', 'test.txt'), score=80)
+        with patch.object(fields.Datetime, 'now', return_value=self.session.closes_at):
+            app = apps.create(values)
+        with patch.object(fields.Datetime, 'now', return_value=self.session.closes_at + timedelta(seconds=1)):
+            with self.assertRaises(ValidationError):
+                apps.create(dict(values, name='TEST-B', partner_id=partners[1].id))
+        self.session._close('Completed')
+        self.year._close()
+        self.assertEqual(app.intake_id.session_id.year_id, self.year)
+        self.assertEqual(app.state, 'submitted')
         for user in (self.officer, self.admin):
             with self.assertRaises(AccessError):
                 self.session.with_user(user)._extend(self.session.closes_at + timedelta(days=1), 'No')
