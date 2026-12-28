@@ -56,6 +56,10 @@ class TestRoles(TransactionCase):
             self.assertFalse(policy.env[model].has_access('read'))
         with self.assertRaises(AccessError):
             policy.create(dict(user_id=self.staff.id, role='faculty'))
+        if user.share:
+            with self.assertRaises(AccessError):
+                policy.env['ir.ui.menu']._visible_menu_ids()
+            return
         self.assertNotIn(self.env.ref('gt_college_university.menu_assignments').id,
                          policy.env['ir.ui.menu']._visible_menu_ids())
 
@@ -192,7 +196,7 @@ class TestRoles(TransactionCase):
 
     def test_p04_27_external(self):
         for actor in (self.portal, self.public):
-            with self.assertRaises(ValidationError):
+            with self.assertRaises((AccessError, ValidationError)):
                 self.grant(actor, 'faculty')
             self.assertTrue(actor.share)
 

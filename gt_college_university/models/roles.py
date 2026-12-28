@@ -61,6 +61,14 @@ class Assignment(models.Model):
         allowed = {'user_id', 'company_id', 'role', 'date_from', 'date_to', *SCOPES.values()}
         if any(vals.keys() - allowed for vals in vals_list):
             raise AccessError(self.env._("Assignment history is protected."))
+        for vals in vals_list:
+            start = fields.Date.to_date(vals.get('date_from')) or fields.Date.today()
+            end = fields.Date.to_date(vals.get('date_to'))
+            if end and end < start:
+                raise ValidationError(self.env._("Effective Until must be on or after Effective From."))
+            if not vals.get('user_id'):
+                raise ValidationError(self.env._("Select an internal user."))
+            self.env['res.users'].browse(vals['user_id']).check_access('read')
         clean = self.with_context({}, allowed_company_ids=self.env.companies.ids, lang=self.env.lang)
         # Serialize overlapping ranges even under repeatable read. A concurrent
         # writer must retry with a fresh snapshot before checking for conflicts.
