@@ -134,9 +134,16 @@ class HistorySource(models.AbstractModel):
             if origin.company_id != company or origin.category != category:
                 raise ValidationError(self.env._("History links require the same institution and category."))
         events = self.env['gt.cu.history'].sudo().with_context({}, allowed_company_ids=[company.id])
-        operation = operation or uuid4().hex
-        if existing := events.search(self._history_domain() + [('operation', '=', operation)], limit=1):
-            return existing
+        if operation:
+            existing = events.search(self._history_domain() + [('operation', '=', operation)], limit=1)
+            if existing:
+                return existing
+        else:
+            operation = uuid4().hex
+        if category == 'roles':
+            reference = ' · '.join(filter(None, [reference, after['role'][1], after['date_from'][1],
+                                                 after['date_to'][1], after['department_id'][1],
+                                                 after['intake_id'][1], after['term_id'][1]]))
         actor = self.env.user
         values = dict(
             name='ACT-' + uuid4().hex.upper(), company_id=company.id, institution_name=company.name,
@@ -241,6 +248,21 @@ class History(models.Model):
         return dict(type='ir.actions.act_window', res_model=row._name, res_id=row.id,
                     views=[(False, 'form')], name=row._description)
 
+    def action_interval(self):
+        self.check_access('read')
+        if len(set(self.ids)) != 2 or len({(e.company_id.id, e.model_name, e.record_id) for e in self}) != 1:
+            raise UserError(self.env._("Select two events for the same record and institution."))
+        first, last = sorted(self.ids)
+        event = self[0]
+        # Include intermediate deltas so changes later reversed remain visible.
+        domain = [('event_id.company_id', '=', event.company_id.id),
+                  ('event_id.model_name', '=', event.model_name),
+                  ('event_id.record_id', '=', event.record_id),
+                  ('event_id', '>', first), ('event_id', '<=', last)]
+        return dict(type='ir.actions.act_window', name=self.env._("Changes Between Events"),
+                    res_model='gt.cu.history.line', domain=domain,
+                    views=[(self.env.ref('gt_college_university.history_interval').id, 'list')])
+
     def action_compare(self):
         self.ensure_one()
         self.check_access('read')
@@ -256,6 +278,9 @@ class HistoryLine(models.Model):
     _rec_name = 'label'
 
     event_id = fields.Many2one('gt.cu.history', required=True, index=True, ondelete='restrict')
+    actor_name = fields.Char(related='event_id.actor_name', compute_sudo=False)
+    reason = fields.Text(related='event_id.reason', compute_sudo=False)
+    effective = fields.Date(related='event_id.effective', compute_sudo=False)
     field_name = fields.Char()
     label = fields.Char('Field')
     previous = fields.Text('Previous Value')

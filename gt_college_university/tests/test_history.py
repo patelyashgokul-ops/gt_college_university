@@ -216,3 +216,25 @@ class TestHistory(TransactionCase):
         self.assertEqual(self.latest(new).action, 'changed')
         self.assertEqual(self.latest(new).origin_id, self.latest(self.grant))
         self.assertIn('date_to', self.latest(new).line_ids.mapped('field_name'))
+
+    def test_p05_transfer(self):
+        wizard = self.a.env['gt.cu.replace'].create(dict(
+            assignment_id=self.grant.id, date_from=fields.Date.today(), company_id=self.b.company_id.id,
+            reason='Transfer'))
+        new = self.b.env['gt.cu.assignment'].browse(wizard.action_confirm()['res_id'])
+        self.assertEqual(self.latest(new).action, 'changed')
+        self.assertFalse(self.latest(new).origin_id)
+        self.assertEqual(self.latest(self.grant).action, 'revoked')
+        self.assertFalse(self.events.search(new._history_domain()))
+
+    def test_p05_interval(self):
+        first = self.latest(self.a)
+        self.a.write({'code': 'TEMP'})
+        self.a.write({'code': 'LAST'})
+        action = (first | self.latest(self.a)).action_interval()
+        lines = self.a.env[action['res_model']].search(action['domain'], order='id')
+        self.assertEqual(lines.mapped('updated'), ['TEMP', 'LAST'])
+        with self.assertRaises(UserError):
+            (first | self.latest(self.grant)).action_interval()
+        with self.assertRaises(AccessError):
+            (first | self.latest(self.b)).action_interval()

@@ -152,10 +152,10 @@
         <field name="model">gt.cu.replace</field>
         <field name="arch" type="xml">
             <form>
-                <p>Confirming revokes the current grant immediately and issues a new one for the selected dates and scope.</p>
+                <p>Confirming revokes the current grant immediately and issues a new one for the selected institution, dates and scope. Use a reason suitable for both institutions.</p>
                 <group>
                     <field name="assignment_id" options="{'no_open': True}"/>
-                    <field name="role"/><field name="company_id"/>
+                    <field name="role"/><field name="company_id" domain="[('id','in',allowed_company_ids)]" options="{'no_create': True}"/>
                     <field name="department_id" invisible="role != 'hod'" domain="[('company_id','=',company_id)]"/>
                     <field name="intake_id" invisible="role != 'admissions'" domain="[('company_id','=',company_id)]"/>
                     <field name="term_id" invisible="role != 'examiner'" domain="[('company_id','=',company_id)]"/>

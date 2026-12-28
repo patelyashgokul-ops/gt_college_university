@@ -107,17 +107,23 @@ class Assignment(models.Model):
             group = self.env.ref(PREFIX + row.role)
             if group not in user.group_ids:
                 user.write({'group_ids': [fields.Command.link(group.id)]})
-        prior = clean.search([('user_id', 'in', rows.user_id.ids), ('company_id', 'in', rows.company_id.ids),
-                              ('role', 'in', rows.mapped('role')), ('revoked_on', '!=', False)], order='id')
+        # Resolve only the latest earlier grant per responsibility in a batch.
+        domain = [('user_id', 'in', rows.user_id.ids), ('company_id', 'in', rows.company_id.ids),
+                  ('role', 'in', rows.mapped('role')), ('id', 'not in', rows.ids)]
+        latest = clean._read_group(domain, ['user_id', 'company_id', 'role', *SCOPES.values()], ['id:max'])
+        prior = clean.browse([item[-1] for item in latest]).filtered('revoked_on')
+
         def identity(row):
             return (row.user_id.id, row.company_id.id, row.role, *(row[key].id for key in SCOPES.values()))
 
         previous = {identity(row): row for row in prior}
         for row in rows:
-            old = replaced or previous.get(identity(row))
+            old = replaced if replaced else previous.get(identity(row))
+            if old and old.company_id != row.company_id:
+                old = None  # Never transfer a scope snapshot or event link between institutions.
             action = 'changed' if replaced else 'reactivated' if old else 'assigned'
             origin = old and self.env['gt.cu.history'].sudo().search(old._history_domain(), limit=1)
-            before = old._snapshot() if replaced else {}
+            before = old._snapshot() if old and replaced else {}
             if old and not replaced:
                 before['status'] = old._snapshot({'status'})['status']
             row._record_event(action, before, origin=origin, reason=reason, effective=row.date_from,
@@ -136,7 +142,8 @@ class Assignment(models.Model):
         self._admin()
         self.check_access('write')
         defaults = {key: self[key].id for key in SCOPES.values()}
-        defaults.update(assignment_id=self.id, date_from=utc_today())
+        defaults.update(assignment_id=self.id, company_id=self.company_id.id,
+                        date_from=self.date_from, date_to=self.date_to)
         return dict(type='ir.actions.act_window', name=self.env._("Change Assignment"), target='new',
                     res_model='gt.cu.replace', views=[(False, 'form')],
                     context={'default_' + k: v for k, v in defaults.items()})
@@ -207,13 +214,19 @@ class Replace(models.TransientModel):
 
     assignment_id = fields.Many2one('gt.cu.assignment', required=True, readonly=True, ondelete='cascade')
     role = fields.Selection(related='assignment_id.role')
-    company_id = fields.Many2one(related='assignment_id.company_id')
+    company_id = fields.Many2one('res.company', string='New Institution', required=True,
+                                 default=lambda self: self.env.company)
     department_id = fields.Many2one('gt.cu.department')
     intake_id = fields.Many2one('gt.cu.intake')
     term_id = fields.Many2one('gt.cu.term')
     date_from = fields.Date(required=True)
     date_to = fields.Date()
     reason = fields.Text(required=True)
+
+    @api.onchange('company_id')
+    def _reset_scope(self):
+        if self.assignment_id and self.company_id != self.assignment_id.company_id:
+            self.department_id = self.intake_id = self.term_id = False
 
     @atomic
     def action_confirm(self):
@@ -223,10 +236,13 @@ class Replace(models.TransientModel):
         reason = required_reason(self, self.reason)
         values = {key: self[key].id for key in SCOPES.values()}
         values.update(date_from=self.date_from, date_to=self.date_to)
-        if all((old[key].id if key in SCOPES.values() else old[key]) == val for key, val in values.items()):
-            raise ValidationError(self.env._("Change the dates or responsibility scope first."))
+        if self.company_id not in self.env.companies:
+            raise AccessError(self.env._("Select an enabled institution."))
+        if old.company_id == self.company_id and all(
+                (old[key].id if key in SCOPES.values() else old[key]) == val for key, val in values.items()):
+            raise ValidationError(self.env._("Change the institution, dates or responsibility scope first."))
         old._revoke(reason)
-        values.update(user_id=old.user_id.id, company_id=old.company_id.id, role=old.role)
+        values.update(user_id=old.user_id.id, company_id=self.company_id.id, role=old.role)
         new = old._create_grants([values], replaced=old, reason=reason)
         return dict(type='ir.actions.act_window', name=self.env._("Role Assignment"),
                     res_model=new._name, views=[(False, 'form')], res_id=new.id)
