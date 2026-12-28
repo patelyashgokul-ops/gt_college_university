@@ -6,3 +6,4 @@ from . import exams
 from . import awards
 from . import records
 from . import dashboard
+from . import res_company

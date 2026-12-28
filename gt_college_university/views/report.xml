@@ -3,7 +3,7 @@
         <field name="name">College overview</field>
         <field name="tag">gt_cu_dashboard</field>
     </record>
-    <menuitem id="overview" parent="college" action="dashboard" sequence="0" groups="group_manager,group_faculty,group_admissions,group_registrar,group_examiner,group_finance"/>
+    <menuitem id="overview" parent="menu0" action="dashboard" sequence="0" groups="group_manager,group_faculty,group_admissions,group_registrar,group_examiner,group_finance"/>
     <record id="paper_transcript" model="report.paperformat">
         <field name="name">College transcript A4</field>
         <field name="format">A4</field>

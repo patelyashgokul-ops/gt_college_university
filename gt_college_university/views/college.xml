@@ -1,12 +1,13 @@
 <odoo>
-    <menuitem id="college" name="College" sequence="20" web_icon="gt_college_university,static/description/icon.png"/>
-    <menuitem id="menu0" name="Work queues" parent="college" sequence="1"/>
+    <menuitem id="college" name="College &amp; University" sequence="20" web_icon="gt_college_university,static/description/icon.png"/>
+    <menuitem id="menu0" name="Dashboards" parent="college" sequence="1"/>
     <menuitem id="menu1" name="Admissions" parent="college" sequence="2"/>
     <menuitem id="menu2" name="Academics" parent="college" sequence="3"/>
-    <menuitem id="menu3" name="Billing" parent="college" sequence="4"/>
-    <menuitem id="menu4" name="Examinations" parent="college" sequence="5"/>
-    <menuitem id="menu5" name="Records" parent="college" sequence="6"/>
-    <menuitem id="menu6" name="Configuration" parent="college" sequence="7"/>
+    <menuitem id="menu_students" name="Students" parent="college" sequence="4"/>
+    <menuitem id="menu3" name="Fees" parent="college" sequence="5"/>
+    <menuitem id="menu4" name="Examinations" parent="college" sequence="6"/>
+    <menuitem id="menu5" name="Reports" parent="college" sequence="7"/>
+    <menuitem id="menu6" name="Configuration" parent="college" sequence="8"/>
     <record id="view_department_list" model="ir.ui.view">
         <field name="name">gt.cu.department.list</field>
         <field name="model">gt.cu.department</field>
@@ -765,7 +766,7 @@
         <field name="view_mode">list,form</field>
         <field name="target">current</field>
     </record>
-    <menuitem id="go_enrollment" name="Enrollments" parent="menu2" groups="gt_college_university.group_registrar,gt_college_university.group_finance,gt_college_university.group_examiner" action="act_enrollment" sequence="13"/>
+    <menuitem id="go_enrollment" name="Enrollments" parent="menu_students" groups="gt_college_university.group_registrar,gt_college_university.group_finance,gt_college_university.group_examiner" action="act_enrollment" sequence="13"/>
     <record id="act_verify" model="ir.actions.act_window">
         <field name="name">Awaiting verification</field>
         <field name="res_model">gt.cu.application</field>
