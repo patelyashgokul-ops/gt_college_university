@@ -195,7 +195,9 @@ class AcademicYear(models.Model):
 
     def _check_dependencies(self):
         if self.open_count:
-            raise ValidationError(self.env._("Please close all open admission sessions (%s) before closing this academic year.", self.open_count))
+            raise ValidationError(self.env._(
+                "Please close all open admission sessions (%s) before closing this academic year.",
+                self.open_count))
 
     @atomic
     def _close(self, reason=None):
@@ -226,6 +228,7 @@ class AdmissionSession(models.Model):
 
     year_id = link('academic.year', string='Academic Year', index=True,
                    default=lambda self: self.env['gt.cu.academic.year'].current_year())
+    year_status = fields.Selection(related='year_id.status', compute_sudo=False)
     program_id = link('program', index=True)
     admission_type = fields.Selection([
         ('regular', 'Regular Admission'), ('additional', 'Additional Intake'),
@@ -266,8 +269,10 @@ class AdmissionSession(models.Model):
 
     def _guard(self):
         self._authorize('registrar')
+        self.check_access('write')
+        # Serialize session transitions with year closure, always parent first.
         self.year_id._lock()
-        super()._guard()
+        self._lock()
 
     def _start(self, action, reason=None):
         require(self.year_id.active and self.year_id.status == 'open', self.env._("Open the academic year first."))
