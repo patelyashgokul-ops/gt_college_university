@@ -1,6 +1,6 @@
 <templates xml:space="preserve">
     <t t-name="gt_college_university.Institution">
-        <View type="'form'" resModel="'res.company'" viewId="this.institution.viewId" resId="this.institution.resId"
-              readonly="true" loadActionMenus="false"/>
+        <View type="'form'" resModel="'gt.cu.institution'" viewId="this.institution.viewId" resId="this.institution.resId"
+              loadActionMenus="false"/>
     </t>
 </templates>
