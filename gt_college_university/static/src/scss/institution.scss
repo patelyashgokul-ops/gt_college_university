@@ -1,8 +1,10 @@
 .gt_cu_institution {
-    background-color: #122E47;
+    background-color: #edf3f8;
     border-inline-start: 0.35rem solid #C29D56;
+    color: #122E47;
 
-    h2 {
-        color: #FAF8F1;
+    .flex-grow-1 {
+        min-width: 0;
+        flex-basis: 18rem;
     }
 }

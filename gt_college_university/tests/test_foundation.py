@@ -29,9 +29,13 @@ class TestFoundation(TransactionCase):
         cls.view = cls.env.ref(f'{MODULE}.view_institution_form')
 
     def _open(self, user, *companies):
-        return self.env['res.company'].with_user(user).with_context(
+        companies_model = self.env['res.company'].with_user(user).with_context(
             allowed_company_ids=[company.id for company in companies],
-        ).get_college_institution_view()
+        )
+        action = companies_model.get_college_institution_view()
+        profile = companies_model.env['gt.cu.institution'].browse(action['resId'])
+        self.assertEqual(profile.company_id, companies_model.env.company)
+        return action
 
     def test_installed_dependencies(self):
         module = self.env['ir.module.module'].search([('name', '=', MODULE)])
@@ -62,31 +66,23 @@ class TestFoundation(TransactionCase):
 
     def test_admin_form(self):
         target = self._open(self.admin, self.sunrise)
-        self.assertEqual(target, {'viewId': self.view.id, 'resId': self.sunrise.id})
+        self.assertEqual(target['viewId'], self.view.id)
         # An unbound Owl expression would silently open a blank company form.
         template = etree.parse(str(ROOT / 'static/src/xml/institution.xml'))
         embedded, = template.xpath('//t[@t-name="gt_college_university.Institution"]/View')
         for key in ('viewId', 'resId'):
             self.assertEqual(embedded.get(key), f'this.institution.{key}')
-        self.assertEqual(embedded.get('readonly'), 'true')
+        self.assertIsNone(embedded.get('readonly'))
         self.assertEqual(embedded.get('loadActionMenus'), 'false')
         companies = self.env['res.company'].with_user(self.admin).with_context(
             allowed_company_ids=[self.sunrise.id])
-        arch = etree.fromstring(companies.get_view(target['viewId'], 'form')['arch'])
-        for op in ('create', 'delete', 'edit', 'duplicate'):
+        arch = etree.fromstring(companies.env['gt.cu.institution'].get_view(target['viewId'], 'form')['arch'])
+        for op in ('create', 'delete', 'duplicate'):
             self.assertEqual(arch.get(op), '0')
-        self.assertEqual(set(arch.xpath('//sheet//field/@name')), {
-            'name', 'logo', 'street', 'street2', 'city', 'state_id', 'country_id',
-            'zip', 'phone', 'email', 'website', 'currency_id',
-        })
-        source = etree.fromstring(self.view.arch_db)
-        self.assertFalse(source.xpath('//field[not(@readonly="1")]'))
-        # Odoo rewrites root-delegated currency on every company form.
-        # The form itself must remain locked for both roots and branches.
-        for field in arch.xpath('//sheet//field'):
-            expected = 'parent_id != False' if field.get('name') == 'currency_id' else '1'
-            self.assertEqual(field.get('readonly'), expected)
-        self.assertTrue(arch.xpath('//field[@name="parent_id" and @invisible="True"]'))
+        self.assertNotEqual(arch.get('edit'), '0')
+        self.assertTrue({'name', 'logo', 'street', 'street2', 'city', 'state_id', 'country_id',
+                         'zip', 'phone', 'email', 'website', 'currency_id', 'code', 'status'}
+                        <= set(arch.xpath('//sheet//field/@name')))
         self.assertNotEqual(companies.get_view(view_type='form')['id'], self.view.id)
 
     def _assert_denied(self, user):
@@ -111,12 +107,12 @@ class TestFoundation(TransactionCase):
         self._assert_denied(self.env.ref('base.public_user'))
 
     def test_active_company(self):
-        self.assertEqual(self._open(self.admin)['resId'], self.sunrise.id)
-        self.assertEqual(self._open(self.admin, self.riverbank)['resId'], self.riverbank.id)
+        self._open(self.admin)
+        self._open(self.admin, self.riverbank)
 
     def test_switch_company(self):
         for first, second in ((self.sunrise, self.riverbank), (self.riverbank, self.sunrise)):
-            self.assertEqual(self._open(self.admin, first, second)['resId'], first.id)
+            self._open(self.admin, first, second)
 
     def test_unauthorized_company(self):
         foreign = self.env.ref('base.main_company')

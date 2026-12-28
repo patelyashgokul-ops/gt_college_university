@@ -1,38 +1,110 @@
 <odoo>
     <record id="view_institution_form" model="ir.ui.view">
-        <field name="name">res.company.form.college.institution</field>
-        <field name="model">res.company</field>
+        <field name="name">gt.cu.institution.form</field>
+        <field name="model">gt.cu.institution</field>
         <field name="priority">1000</field>
         <field name="group_ids" eval="[Command.link(ref('base.group_system'))]"/>
         <field name="arch" type="xml">
-            <form string="Institution" create="0" edit="0" delete="0" duplicate="0">
+            <form string="Institution" create="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_preview" type="object" string="Preview Document" class="btn-primary"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
                 <sheet groups="base.group_system">
-                    <div class="gt_cu_institution d-flex align-items-center gap-3 flex-wrap p-3 mb-4">
-                        <field name="logo" widget="image" invisible="not logo" readonly="1"
-                               options="{'size': [80, 80], 'img_class': 'object-fit-contain'}"/>
-                        <h2 class="mb-0 text-break"><field name="name" readonly="1"/></h2>
+                    <div class="gt_cu_institution d-flex align-items-center gap-3 flex-wrap p-3 mb-3">
+                        <field name="logo" widget="image" options="{'size': [88, 88], 'img_class': 'object-fit-contain'}"/>
+                        <div class="flex-grow-1">
+                            <label for="name"/>
+                            <h2><field name="name" required="1"/></h2>
+                        </div>
                     </div>
                     <group>
-                        <group string="Address">
-                            <field name="street" readonly="1"/>
-                            <field name="street2" readonly="1" invisible="not street2"/>
-                            <field name="city" readonly="1"/>
-                            <field name="state_id" readonly="1" options="{'no_open': True}"/>
-                            <field name="zip" readonly="1"/>
-                            <field name="country_id" readonly="1" options="{'no_open': True}"/>
-                        </group>
-                        <group string="Institution details">
-                            <field name="phone" readonly="1"/>
-                            <field name="email" readonly="1"/>
-                            <field name="website" readonly="1"/>
-                            <field name="currency_id" readonly="1" options="{'no_open': True}"/>
-                        </group>
+                        <group><field name="code" placeholder="Enter a unique code"/></group>
+                        <group><field name="institution_type"/></group>
                     </group>
+                    <div class="alert alert-info" role="alert" invisible="status == 'ready'">
+                        Enter the institution name, code and type to complete configuration.
+                    </div>
+                    <notebook>
+                        <page string="General Information" name="general">
+                            <group>
+                                <group string="Identity">
+                                    <field name="short_name"/>
+                                    <field name="established_year" placeholder="YYYY"/>
+                                </group>
+                                <group string="Affiliation and Registration">
+                                    <field name="affiliated_university"/>
+                                    <field name="affiliation_number"/>
+                                    <field name="registration_number"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Address &amp; Contact" name="address">
+                            <group>
+                                <group string="Official Address">
+                                    <field name="street"/>
+                                    <field name="street2"/>
+                                    <field name="city"/>
+                                    <field name="district"/>
+                                    <field name="country_id" options="{'no_create': True}"/>
+                                    <field name="state_id" domain="[('country_id', '=', country_id)]" options="{'no_create': True}"/>
+                                    <field name="zip"/>
+                                </group>
+                                <group string="Contact Details">
+                                    <field name="phone" widget="phone"/>
+                                    <field name="alternate_phone" widget="phone"/>
+                                    <field name="email" widget="email"/>
+                                    <field name="website" widget="url"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Administration" name="administration">
+                            <group>
+                                <group string="Leadership">
+                                    <field name="principal_id"/>
+                                    <field name="registrar_id"/>
+                                    <field name="contact_id"/>
+                                </group>
+                                <group string="Offices">
+                                    <field name="admission_contact_id"/>
+                                    <field name="examination_contact_id"/>
+                                    <field name="administrative_email" widget="email"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Document Branding" name="branding">
+                            <group>
+                                <group string="Academic Documents">
+                                    <field name="header_text"/>
+                                    <field name="footer_text"/>
+                                    <field name="document_contact"/>
+                                </group>
+                                <group string="Signatory">
+                                    <field name="signatory_name"/>
+                                    <field name="signatory_designation"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="System Information" name="system">
+                            <group>
+                                <group string="Company">
+                                    <field name="company_id" options="{'no_open': True}"/>
+                                    <field name="currency_id" options="{'no_open': True}"/>
+                                    <field name="status"/>
+                                </group>
+                                <group string="Profile History">
+                                    <field name="create_uid" string="Created By"/>
+                                    <field name="create_date" string="Created On"/>
+                                    <field name="write_uid" string="Last Updated By"/>
+                                    <field name="write_date" string="Last Updated On"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
     </record>
-
     <record id="action_institution" model="ir.actions.client">
         <field name="name">Institution</field>
         <field name="tag">gt_college_university.institution</field>
