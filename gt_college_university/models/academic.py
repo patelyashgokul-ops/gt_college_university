@@ -2,6 +2,7 @@ from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.fields import Domain
 
+from .admissions import Intake as LegacyIntake
 from .foundation import link, require
 from .history import atomic, required_reason
 
@@ -35,6 +36,11 @@ class Schedule(models.AbstractModel):
 
     def _normalize(self, values):
         vals = dict(values)
+        require(vals.get('company_id', self.env.company.id) == self.env.company.id,
+                self.env._("Select the active institution."))
+        for key in ('year_id', 'program_id'):
+            if key in self._fields and vals.get(key):
+                self.env[self._fields[key].comodel_name].browse(vals[key]).check_access('read')
         for key in ('name', 'code'):
             if key in vals:
                 value = (vals[key] or '').strip()
@@ -45,6 +51,7 @@ class Schedule(models.AbstractModel):
     @api.model_create_multi
     @atomic
     def create(self, vals_list):
+        self.check_access('create')
         rows = super().create([self._normalize(v) for v in vals_list])
         for row in rows:
             row._authorize('registrar')
@@ -65,6 +72,7 @@ class Schedule(models.AbstractModel):
 
     @atomic
     def write(self, values):
+        self.check_access('write')
         if not values:
             return True
         vals = self._normalize(values)
@@ -343,7 +351,7 @@ class AdmissionSession(models.Model):
 
 class Intake(models.Model):
     _inherit = 'gt.cu.intake'
-    _inputs = 'name code start_date end_date program_id cohort version capacity session_id'
+    _inputs = LegacyIntake._inputs + ' session_id'
     _editable = _inputs + ' active'
     session_id = link('admission.session', string='Admission Session', required=False, index=True)
 
@@ -359,10 +367,10 @@ class Intake(models.Model):
                         self.env._("Choose an open admission session."))
 
     def action_activate(self):
+        self._authorize('registrar')
         if not self.session_id:
             return super().action_activate()
         # The legacy master assumes every relation uses its 'active' lifecycle.
-        self._authorize('registrar')
         self._lock()
         self._validate()
         require(self.active and self.state == 'draft' and self.program_id.active and self.program_id.state == 'active',
