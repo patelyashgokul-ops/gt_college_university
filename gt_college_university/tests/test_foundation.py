@@ -68,15 +68,20 @@ class TestFoundation(TransactionCase):
         arch = etree.fromstring(companies.get_view(target['viewId'], 'form')['arch'])
         for op in ('create', 'delete', 'edit', 'duplicate'):
             self.assertEqual(arch.get(op), '0')
-        self.assertEqual(set(arch.xpath('//field/@name')), {
+        self.assertEqual(set(arch.xpath('//sheet//field/@name')), {
             'name', 'logo', 'street', 'street2', 'city', 'state_id', 'country_id',
             'zip', 'phone', 'email', 'website', 'currency_id',
         })
-        self.assertFalse(arch.xpath('//field[not(@readonly="1")]'))
+        self.assertFalse(arch.xpath('//sheet//field[not(@readonly="1")]'))
         self.assertNotEqual(companies.get_view(view_type='form')['id'], self.view.id)
 
     def _assert_denied(self, user):
-        self.assertNotIn(self.menu.id, self.menu.with_user(user)._visible_menu_ids())
+        menus = self.menu.with_user(user)
+        if user.share:
+            with self.assertRaises(AccessError):
+                menus._visible_menu_ids()
+        else:
+            self.assertNotIn(self.menu.id, menus._visible_menu_ids())
         with self.assertRaises(AccessError):
             self._open(user)
         with self.assertRaises(AccessError):
