@@ -228,7 +228,7 @@ class AdmissionSession(models.Model):
 
     year_id = link('academic.year', string='Academic Year', index=True,
                    default=lambda self: self.env['gt.cu.academic.year'].current_year())
-    year_status = fields.Selection(related='year_id.status', compute_sudo=False)
+    year_status = fields.Selection(related='year_id.status', string='Academic Year Status', compute_sudo=False)
     program_id = link('program', index=True)
     admission_type = fields.Selection([
         ('regular', 'Regular Admission'), ('additional', 'Additional Intake'),
