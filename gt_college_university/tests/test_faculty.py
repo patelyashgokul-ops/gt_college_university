@@ -217,3 +217,143 @@ class TestFaculty(ProgramCase):
         self.wizard()
         self.assertFalse(self.teaching.search([]))
 
+
+    def test_p10_29(self):
+        row = self.assign()
+        action = row.action_end()
+        self.change(action)
+        self.assertEqual((row.status, row.ended_by, row.end_reason), ('ended', self.head, 'Teaching rotation'))
+        with self.assertRaises(ValidationError):
+            self.change(action)
+        self.grant._revoke('Assignment finished')
+        self.assertFalse(row.with_user(self.k.user_id).search([]))
+
+    def test_p10_30(self):
+        with self.assertRaises(ValidationError):
+            self.change(self.assign().action_end(), reason='  ')
+
+    def test_p10_31(self):
+        row = self.assign()
+        self.change(row.action_end())
+        with self.assertRaises(AccessError):
+            row.unlink()
+        with self.assertRaises(ValidationError):
+            self.k.department_id = self.com
+        self.assertEqual(row.user_id, self.k.user_id)
+
+    def replace(self):
+        row = self.assign()
+        action = self.change(row.action_replace(), replacement_id=self.n.id, effective='2026-10-01')
+        return row, row.browse(action['res_id'])
+
+    def test_p10_32(self):
+        old, new = self.replace()
+        self.assertEqual((new.previous_id, old.faculty_id, new.faculty_id), (old, self.k, self.n))
+
+    def test_p10_33(self):
+        old, new = self.replace()
+        self.assertEqual((old.date_to, new.date_from), (date(2026, 9, 30), date(2026, 10, 1)))
+        self.assertEqual((old.status, new.status), ('active', 'scheduled'))
+
+    def test_p10_34(self):
+        self.assign(self.n)
+        row = self.assign()
+        with self.assertRaises(ValidationError):
+            self.change(row.action_replace(), replacement_id=self.n.id, effective='2026-10-01')
+        self.assertEqual(row.date_to, date(2026, 12, 31))
+        self.assertFalse(row.ended_on)
+        self.assertEqual(row.history_count, 1)
+
+    def test_p10_35(self):
+        other = self.assign(batch=self.second)
+        self.replace()
+        self.assertEqual((other.status, other.date_to), ('active', date(2026, 12, 31)))
+
+    def test_p10_36(self):
+        rows = self.profiles.with_user(self.head).search([])
+        self.assertEqual(rows, self.k | self.n | self.arjun)
+        self.assertEqual(self.first.with_user(self.head).action_assign_faculty()['context']['default_batch_id'], self.batch.id)
+
+    def test_p10_37(self):
+        with self.assertRaises((AccessError, ValidationError)):
+            self.assign(self.rina, self.other_batch)
+
+    def test_p10_38(self):
+        with self.assertRaises(AccessError):
+            self.wizard().with_user(self.k.user_id).action_confirm()
+        head = self.draft(user_id=self.head.id)
+        head.action_activate()
+        with self.assertRaises(ValidationError):
+            self.assign(head)
+
+    def test_p10_39(self):
+        mine = self.assign()
+        self.assign(self.n)
+        self.assign(batch=self.second, date_from='2026-12-01')
+        self.assertEqual(mine.with_user(self.k.user_id).search([]), mine)
+        self.assertEqual(self.profiles.with_user(self.k.user_id).search([]), self.k)
+        self.assertFalse(self.second.with_user(self.k.user_id).has_access('read'))
+
+    def test_p10_40(self):
+        self.assertFalse(self.profiles.with_user(self.portal).has_access('create'))
+
+    def test_p10_41(self):
+        self.assertFalse(self.teaching.with_user(self.env.ref('base.public_user')).has_access('read'))
+
+    def test_p10_42(self):
+        with self.assertRaises((AccessError, ValidationError)):
+            self.assign(self.rahul)
+        self.assertFalse(self.teaching.search([]))
+
+    def test_p10_43(self):
+        self.assertEqual(self.profiles.with_company(self.b).search([]), self.rahul)
+        self.assertEqual(self.profiles.search_count([]), 5)
+
+    def both(self):
+        self.grants.create(dict(user_id=self.k.user_id.id, role='faculty', company_id=self.b.id))
+        partner = self.rahul.create(dict(name=self.k.name, department_id=self.river.id, user_id=self.k.user_id.id))
+        partner.action_activate()
+        return self.assign(), self.assign(partner, self.rb)
+
+    def test_p10_44(self):
+        a, b = self.both()
+        mine = a.with_user(self.k.user_id)
+        self.assertEqual(mine.search([]), a)
+        self.assertEqual(mine.with_company(self.b).search([]), b)
+
+    def test_p10_45(self):
+        a, b = self.both()
+        self.change(a.action_end())
+        self.assertEqual((a.status, b.status), ('ended', 'active'))
+
+    def test_p10_46(self):
+        a, b = self.replace()
+        history = a.env['gt.cu.history']
+        self.assertEqual(set(history.search(a._history_domain()).mapped('action')), {'teaching_created', 'replaced'})
+        event = history.search(b._history_domain())
+        self.assertEqual((event.actor_id, event.origin_id.record_id), (self.head, a.id))
+        self.assertFalse(history.search(self.k._history_domain()))
+
+    def test_p10_47(self):
+        self.assign()
+        self.assign(self.n)
+        self.assign(batch=self.second)
+        self.assertEqual((self.cs.faculty_count, self.cs.teaching_count), (2, 3))
+        self.assertEqual(self.batch.faculty_count, 2)
+        self.assertEqual(self.profiles.search([('current_count', '>', 0)]), self.k | self.n)
+
+    def test_p10_48(self):
+        row = self.assign(term=self.first)
+        with self.assertRaises(ValidationError):
+            self.first.action_complete()
+        self.change(row.action_end())
+        for term in (self.first, self.next_term):
+            term.action_complete()
+            term.action_close()
+        self.year._close('Year complete')
+        year = self.year.create(dict(name='2027-28', code='AY27', start_date='2027-07-01', end_date='2028-06-30'))
+        year.action_open()
+        new = self.assign(self.n, year_id=year.id, date_from='2027-07-01', date_to='2027-12-31')
+        self.assertEqual((row.year_id, row.semester_id, row.faculty_id), (self.year, self.first, self.k))
+        self.assertEqual((new.year_id, new.faculty_id), (year, self.n))
+
