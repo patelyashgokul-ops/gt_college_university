@@ -138,21 +138,24 @@ class AdmissionApplication(models.Model):
             value = self[key]
             if not value:
                 continue
-            label = self._fields[key].string
-            require(value.size <= 5 * 1024 * 1024, self.env._("%s must be at most 5 MB.", label))
-            try:
-                if key != 'photo' and value.content.startswith(b'%PDF-'):
-                    pdf = PdfReader(BytesIO(value.content), strict=False)
-                    valid = not pdf.is_encrypted and bool(len(pdf.pages))
-                else:
-                    with Image.open(BytesIO(value.content), formats=['JPEG', 'PNG']) as picture:
-                        valid = picture.width * picture.height <= 16000000
-                        if valid:
-                            picture.load()
-            except Exception:
-                valid = False
-            formats = 'JPEG or PNG' if key == 'photo' else 'JPEG, PNG or PDF'
-            require(valid, self.env._("%s must be a readable %s file.", label, formats))
+            self._check_file(key, value)
+
+    def _check_file(self, key, value):
+        label = self._fields[key].string
+        require(value.size <= 5 * 1024 * 1024, self.env._("%s must be at most 5 MB.", label))
+        try:
+            if key != 'photo' and value.content.startswith(b'%PDF-'):
+                pdf = PdfReader(BytesIO(value.content), strict=False)
+                valid = not pdf.is_encrypted and bool(len(pdf.pages))
+            else:
+                with Image.open(BytesIO(value.content), formats=['JPEG', 'PNG']) as picture:
+                    valid = picture.width * picture.height <= 16000000
+                    if valid:
+                        picture.load()
+        except Exception:
+            valid = False
+        formats = 'JPEG or PNG' if key == 'photo' else 'JPEG, PNG or PDF'
+        require(valid, self.env._("%s must be a readable %s file.", label, formats))
 
     def action_save_draft(self):
         self._authorize('admissions')
@@ -207,3 +210,4 @@ class ApplicationReport(models.AbstractModel):
         doc = self.env['gt.cu.application'].browse(docids)
         doc._check_print()
         return dict(docs=doc, doc_ids=doc.ids, doc_model=doc._name)
+
