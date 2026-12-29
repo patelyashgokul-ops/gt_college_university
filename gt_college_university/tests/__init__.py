@@ -9,3 +9,4 @@ from . import test_faculty
 from . import test_subject, test_allocation
 from . import test_credit
 from . import test_exam_rules
+from . import test_grading
