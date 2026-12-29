@@ -112,9 +112,13 @@ class Menu(models.Model):
         active = {groups[r.role] for r in grants if r.role not in SCOPES or r._scoped()}
         root = self.env.ref('gt_college_university.college')
         branch = self.sudo().search([('id', 'child_of', root.id), ('id', 'in', list(visible))])
+        department_menu = self.env.ref('gt_college_university.go_department')
         keep = set()
         for menu in branch.filtered('action'):
             required = set(menu.group_ids.ids)
+            if (menu == department_menu and required.intersection(active) == {groups.get('faculty')}
+                    and not self.env['gt.cu.department'].search_count([], limit=1)):
+                continue
             if (required.intersection(groups.values()) and not required.intersection(active)
                     and not required.intersection(self.env.user._get_group_ids()).difference(groups.values())):
                 continue

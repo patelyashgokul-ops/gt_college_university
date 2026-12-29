@@ -1,4 +1,5 @@
 from datetime import timedelta
+from uuid import uuid4
 
 from odoo import api, fields, models, tools
 from odoo.exceptions import AccessError, ValidationError
@@ -148,6 +149,8 @@ class Department(models.Model):
         for row in self.sorted('id'):
             row._authorize('registrar')
             row._lock()
+            if 'company_id' in vals:
+                raise AccessError(self.env._("Departments cannot be transferred between institutions."))
             row._check_code(vals)
             before = row._snapshot()
             super(Department, row).write(vals)
@@ -349,7 +352,6 @@ class AppointmentWizard(models.TransientModel):
             old._put(date_to=old.date_to if cancel else last, cancelled=cancel, ended_by=self.env.uid,
                      ended_on=fields.Datetime.now(), end_reason=reason)
         if self.mode in ('assign', 'change'):
-            from uuid import uuid4
             new = dept._new('hod', name='HOD-' + uuid4().hex[:16].upper(), department_id=dept.id,
                             grant_id=grant.id, user_id=self.user_id.id, date_from=start, date_to=end,
                             notes=self.notes, previous_id=old.id)
