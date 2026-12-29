@@ -87,6 +87,8 @@ class Department(models.Model):
         for key in ('name', 'code', 'email', 'established_year'):
             if key in vals:
                 vals[key] = str(vals[key] or '').strip()
+        if 'established_year' in values and values['established_year'] == 0 and values['established_year'] is not False:
+            raise ValidationError(self.env._("Enter a valid four-digit established year."))
         if 'code' in vals:
             vals['code'] = vals['code'].upper()
         for key in ('name', 'code'):
@@ -182,11 +184,13 @@ class Department(models.Model):
 
     def _wizard(self, mode, appointment=None):
         self._authorize('registrar')
-        self._operational()
+        if mode != 'correct':
+            self._operational()
         if mode in ('change', 'end') and not appointment:
             appointment = self.env[HOD].search([('department_id', '=', self.id), ('status', '=', 'active')])
             require(appointment, self.env._("Select a current appointment."))
-        titles = dict(assign=self.env._("Assign Head of Department"), change=self.env._("Change HOD"),
+        titles = dict(correct=self.env._("Record Assignment Correction"),
+                      assign=self.env._("Assign Head of Department"), change=self.env._("Change HOD"),
                       end=self.env._("End HOD Assignment"), cancel=self.env._("Cancel Scheduled Appointment"))
         return dict(type='ir.actions.act_window', target='new', name=titles[mode], res_model='gt.cu.hod.wizard',
                     views=[(False, 'form')], context=dict(default_department_id=self.id, default_mode=mode,
@@ -261,6 +265,11 @@ class Appointment(models.Model):
                           else 'scheduled' if row.date_from > today else 'active' if row.sudo().grant_id.id in eligible
                           else 'suspended')
 
+    def action_correct(self):
+        self.ensure_one()
+        self.check_access('read')
+        return self.department_id._wizard('correct', self)
+
     def action_cancel(self):
         self.ensure_one()
         self.check_access('read')
@@ -276,7 +285,7 @@ class AppointmentWizard(models.TransientModel):
     _name = 'gt.cu.hod.wizard'
     _description = 'Assign Head of Department'
 
-    mode = fields.Selection([('assign', 'Assign'), ('change', 'Change'), ('end', 'End'), ('cancel', 'Cancel')],
+    mode = fields.Selection([('assign', 'Assign'), ('change', 'Change'), ('end', 'End'), ('cancel', 'Cancel'), ('correct', 'Correct')],
                             required=True, default='assign')
     department_id = fields.Many2one('gt.cu.department', required=True, readonly=True)
     company_id = fields.Many2one(related='department_id.company_id', compute_sudo=False)
@@ -305,6 +314,15 @@ class AppointmentWizard(models.TransientModel):
         dept, old = self.department_id, self.appointment_id
         dept._authorize('registrar')
         dept._lock()
+        if self.mode == 'correct':
+            require(old and old.department_id == dept, self.env._("Select the original appointment."))
+            # Append an attributed erratum without changing the underlying decision.
+            correction = required_reason(self, self.notes)
+            reason = required_reason(self, self.reason)
+            dept._record_event('corrected', dept._snapshot(), role='Registrar', reference=old.name,
+                               reason=reason, effective=roles.utc_today(), correction=correction,
+                               operation='hod-correction-%s' % self.id)
+            return {'type': 'ir.actions.act_window_close'}
         dept._operational()
         today = roles.utc_today()
         appointments = self.env[HOD]
@@ -319,10 +337,11 @@ class AppointmentWizard(models.TransientModel):
         start, end = self.date_from, self.date_to
         new = appointments
         if self.mode in ('assign', 'change'):
+            require(self.user_id != self.env.user, self.env._("Another Registrar must appoint you."))
             require(start and (not end or end >= start), self.env._("Select a valid appointment period."))
             require(not end or end >= today, self.env._("The appointment has already expired."))
             if old:
-                require(start >= today and self.user_id != old.user_id and (not old.date_to or start <= old.date_to + DAY),
+                require(start >= today and self.user_id != old.user_id and (not old.date_to or start - DAY <= old.date_to),
                         self.env._("Choose a different HOD and a replacement date within the current term or immediately after it."))
             grants = appointments._grants(dept).filtered(lambda g: g.user_id == self.user_id and g.date_from <= start
                                                        and (not g.date_to or g.date_to >= start))

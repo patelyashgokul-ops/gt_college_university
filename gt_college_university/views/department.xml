@@ -142,6 +142,7 @@
         <field name="arch" type="xml">
             <form create="0" edit="0" delete="0">
                 <header>
+                    <button type="object" name="action_correct" string="Record Correction" groups="gt_college_university.group_registrar"/>
                     <button type="object" name="action_cancel" string="Cancel Scheduled Appointment" invisible="status != 'scheduled'" groups="gt_college_university.group_registrar"/>
                     <button type="object" name="action_end" string="End HOD Assignment" invisible="status not in ('active','suspended')" groups="gt_college_university.group_registrar"/>
                 </header>
@@ -188,12 +189,13 @@
                     <field name="appointment_id" invisible="mode == 'assign'"/>
                     <field name="old_start" invisible="mode == 'assign'"/>
                     <field name="user_id" domain="[('id','in',eligible_ids)]" options="{'no_create':True,'no_open':True}"
-                           invisible="mode in ('end','cancel')" required="mode in ('assign','change')"/>
-                    <field name="date_from" invisible="mode in ('end','cancel')" required="mode in ('assign','change')"/>
-                    <field name="date_to" invisible="mode == 'cancel'" required="mode == 'end'"/>
+                           invisible="mode in ('end','cancel','correct')" required="mode in ('assign','change')"/>
+                    <field name="date_from" invisible="mode in ('end','cancel','correct')" required="mode in ('assign','change')"/>
+                    <field name="date_to" invisible="mode in ('cancel','correct')" required="mode == 'end'"/>
                     <field name="reason" invisible="mode == 'assign'" required="mode != 'assign'"/>
-                    <field name="notes" invisible="mode in ('end','cancel')"/>
+                    <field name="notes" invisible="mode in ('end','cancel')" required="mode == 'correct'"/>
                 </group>
+                <p invisible="mode != 'correct'">Enter the correction in Assignment Notes. It will appear in Activity History. The original appointment and its authority remain unchanged.</p>
                 <p invisible="mode != 'end'">Authority ends after the selected UTC day. The appointment stays in history. Other roles remain unchanged.</p>
                 <p invisible="mode != 'change'">The previous appointment ends the day before the new start date. A same-day replacement cancels the original appointment.</p>
                 <p invisible="mode not in ('assign','change')">Only eligible staff appear. Ask an administrator to configure missing HOD roles.</p>
@@ -202,6 +204,7 @@
                     <button name="action_confirm" type="object" string="Confirm Change" class="btn-primary" invisible="mode != 'change'"/>
                     <button name="action_confirm" type="object" string="Confirm End" class="btn-primary" invisible="mode != 'end'"/>
                     <button name="action_confirm" type="object" string="Confirm Cancellation" class="btn-primary" invisible="mode != 'cancel'"/>
+                    <button name="action_confirm" type="object" string="Record Correction" class="btn-primary" invisible="mode != 'correct'"/>
                     <button special="cancel" string="Cancel" class="btn-secondary"/>
                 </footer>
             </form>

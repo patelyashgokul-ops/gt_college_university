@@ -195,6 +195,11 @@ class TestDepartment(TransactionCase):
     def test_p07_22_history(self):
         old = self.cs.appointment_ids
         self.replace()
+        action = old.action_correct()
+        old.env[action['res_model']].with_context(**action['context']).create(
+            dict(reason='Minutes amended', notes='The original meeting was held in June.')).action_confirm()
+        event = old.env['gt.cu.history'].search(self.cs._history_domain(), limit=1)
+        self.assertEqual((event.action, event.reference), ('corrected', old.name))
         self.assertEqual(old.user_id, self.anita)
         self.assertEqual(old.date_to, TODAY - timedelta(days=1))
         self.assertEqual((self.cs.appointment_ids - old).previous_id, old)
@@ -276,6 +281,10 @@ class TestDepartment(TransactionCase):
         with self.assertRaises(ValidationError):
             self.cs.action_archive()
         self.test_p07_27_end()
+        year = self.cs.env['gt.cu.academic.year'].create(dict(
+            name='2025', code='AY25', start_date='2025-01-01', end_date='2025-12-31'))
+        year.action_open()
+        year._close('Completed')
         self.cs.action_archive()
         self.assertEqual(self.cs.appointment_ids.user_id, self.anita)
         with self.assertRaises(ValidationError):

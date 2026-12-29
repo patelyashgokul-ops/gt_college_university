@@ -124,7 +124,7 @@ class HistorySource(models.AbstractModel):
 
     def _record_event(self, action, before, *, keys=None, reason=None, operation=None, origin=None,
                       automated=False, approval=None, version=None, reference=None, role=None,
-                      mandatory=False, effective=None, leadership=None):
+                      mandatory=False, effective=None, leadership=None, correction=None):
         self.ensure_one()
         if mandatory or action in ('revoked', 'changed', 'cancelled', 'corrected'):
             reason = required_reason(self, reason)
@@ -140,6 +140,8 @@ class HistorySource(models.AbstractModel):
             elif old == new and self._fields[key].type == 'many2one':
                 old, new = f'{old} (#{old_id})', f'{new} (#{identity})'
             changes.append(dict(field_name=key, label=self._fields[key].string, previous=old, updated=new))
+        if correction:
+            changes.append(dict(field_name='appointment_ids', label='Assignment correction', updated=correction))
         if leadership:
             old, new = leadership
             changes.append(dict(field_name='hod_id', label='Head of Department',
