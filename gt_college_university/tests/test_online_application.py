@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from odoo import fields
 from odoo.exceptions import AccessError, ValidationError
-from odoo.tests.common import new_test_user
+from odoo.tests.common import HttpCase, new_test_user
 from odoo.tools.binary import BinaryBytes
 
 from .test_academic import AcademicCase, application_data
@@ -76,6 +76,9 @@ class TestOnlineApplication(AcademicCase):
         self.assertFalse(self.apps._owned_applications(self.site))
         with self.assertRaises(ValidationError):
             self.guest._apply_online(self.site, self.intake.id, vals, submit=False, guest_key='two')
+        other = dict(vals, full_name='Another Applicant')
+        self.guest._apply_online(self.site, self.intake.id, other, submit=True, guest_key='unique')
+        self.assertEqual(self.env['gt.cu.application'].search_count([('intake_id', '=', self.intake.id)]), 2)
 
     def test_scope(self):
         rid = self.apply()
@@ -128,3 +131,12 @@ class TestOnlineApplication(AcademicCase):
             self.apply()
         self.assertFalse(self.apps._owned_applications(self.site))
         self.assertEqual(app.state, 'draft')
+
+
+class TestApplyPage(HttpCase):
+    def test_closed_page(self):
+        page = self.url_open('/apply')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Applications are closed', page.text)
+        self.assertNotIn('APP-000', page.text)
+        self.assertIn('no-store', page.headers['Cache-Control'])

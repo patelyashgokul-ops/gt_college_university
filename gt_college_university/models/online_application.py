@@ -1,3 +1,6 @@
+from hashlib import sha256
+import json
+
 from odoo import api, fields, models
 from odoo.exceptions import AccessError
 
@@ -81,9 +84,14 @@ class OnlineApplication(models.Model):
                 self.env._("This intake is closed or unavailable."))
         vals = dict(inputs)
         name = vals.pop('full_name', '')
+        existing = model.browse()
         domain = [('company_id', '=', model.env.company.id), ('intake_id', '=', intake.id)]
         if guest:
             require(submit and guest_key, self.env._("Refresh the application form and try again."))
+            # A shared browser may be used by multiple applicants for the same intake.
+            identity = [guest_key, site.id, name.strip().casefold(), str(vals.get('birth_date')),
+                        (vals.get('email') or '').strip().casefold()]
+            guest_key = sha256(json.dumps(identity).encode()).hexdigest()
             if model.search_count(domain + [('guest_key', '=', guest_key)], limit=1):
                 return False
             require(name.strip(), self.env._("Enter your full name."))
@@ -102,7 +110,7 @@ class OnlineApplication(models.Model):
             # Never resolve public input to an existing person or account.
             partner = model.env['res.partner'].create(dict(name=name.strip(), company_id=model.env.company.id,
                                                          phone=vals.get('phone'), email=vals.get('email')))
-        if not guest and existing:
+        if existing:
             app = existing
             app.write(vals)
         else:
