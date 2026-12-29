@@ -2,7 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError
 from odoo.fields import Domain
 
 from . import roles
@@ -563,7 +563,7 @@ class AllocationLine(models.Model):
         periods = self.env['gt.cu.responsibility']
         if 'faculty' not in self.env['gt.cu.assignment']._current().mapped('role'):
             return False
-        period = periods.search([('line_id', '=', self.id), *periods._personal()], limit=1)
+        period = periods.search([('line_id', '=', self.id), ('id', 'in', periods._personal_ids())], limit=1)
         if not period:
             return False
         a = period.sudo().allocation_id
@@ -596,6 +596,10 @@ class Responsibility(models.Model):
     changed_by = fields.Many2one('res.users', ondelete='restrict')
     _unique = models.Constraint('UNIQUE(line_id,date_from)', 'This teaching period already exists.')
     _dates = models.Constraint('CHECK(date_from <= date_to)', 'Check the responsibility dates.')
+
+    @api.model
+    def _personal_ids(self):
+        return self.sudo().search([('company_id', '=', self.env.company.id), *self._personal()]).ids
 
     @api.model
     def _personal(self):

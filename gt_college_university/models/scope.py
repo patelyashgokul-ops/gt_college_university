@@ -32,7 +32,7 @@ class Scope(models.AbstractModel):
             if role in ('management', 'principal'):
                 return Domain(path + 'status', 'in', ['confirmed', 'superseded'])
             if role == 'faculty' and name == 'responsibility':
-                return Domain('id', 'in', self.sudo().search(self._personal()).ids)
+                return Domain('id', 'in', self._personal_ids())
             return Domain.FALSE
         if name in ('subject', 'subject.revision'):
             if role == 'hod':

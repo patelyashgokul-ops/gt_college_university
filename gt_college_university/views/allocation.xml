@@ -1,0 +1,256 @@
+<odoo>
+    <record id="allocation_list" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_list</field>
+        <field name="model">gt.cu.allocation</field>
+        <field name="arch" type="xml">
+            <list delete="0" decoration-muted="status in ('superseded','cancelled')">
+                <field name="name" decoration-bf="1"/>
+                <field name="year_id"/><field name="department_id"/><field name="program_id"/><field name="batch_id"/><field name="semester_id"/><field name="required_count"/><field name="compulsory_credits"/><field name="minimum"/><field name="maximum"/><field name="assigned"/><field name="hod_id"/>
+                <field name="status" widget="badge" decoration-success="status == 'confirmed'" decoration-warning="status == 'draft'"/>
+            </list>
+        </field>
+    </record>
+    <record id="allocation_search" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_search</field>
+        <field name="model">gt.cu.allocation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Reference or Subject" filter_domain="['|','|',('name','ilike',self),('line_ids.name','ilike',self),('line_ids.code','ilike',self)]"/>
+                <field name="hod_id" string="Faculty" filter_domain="[('period_ids.assignment_id.user_id','=',self)]" groups="gt_college_university.group_hod,gt_college_university.group_registrar"/>
+                <field name="department_id"/><field name="program_id"/><field name="batch_id"/><field name="semester_id"/><field name="year_id"/>
+                <filter name="mine" string="My Department" domain="[('my_department','=',True)]"/>
+                <separator/>
+                <filter name="current" string="Current Academic Year" domain="[('year_id.is_current','=',True)]" groups="gt_college_university.group_hod,gt_college_university.group_registrar"/>
+                <separator/>
+                <filter name="draft" string="Draft" domain="[('status','=','draft')]"/>
+                <filter name="confirmed" string="Confirmed" domain="[('status','=','confirmed')]"/>
+                <filter name="superseded" string="Superseded" domain="[('status','=','superseded')]"/>
+                <filter name="cancelled" string="Cancelled" domain="[('status','=','cancelled')]"/>
+                <separator/>
+                <filter name="missing" string="Missing Faculty" domain="[('missing','>',0)]"/>
+                <separator/>
+                <filter name="with_groups" string="With Elective Groups" domain="[('groups_count','>',0)]"/>
+                <filter name="without_groups" string="Without Elective Groups" domain="[('groups_count','=',0)]"/>
+                <group>
+                    <filter name="by_company_id" string="Institution" context="{'group_by':'company_id'}"/>
+                    <filter name="by_year_id" string="Academic Year" context="{'group_by':'year_id'}"/>
+                    <filter name="by_department_id" string="Department" context="{'group_by':'department_id'}"/>
+                    <filter name="by_program_id" string="Program" context="{'group_by':'program_id'}"/>
+                    <filter name="by_batch_id" string="Batch" context="{'group_by':'batch_id'}"/>
+                    <filter name="by_semester_id" string="Semester" context="{'group_by':'semester_id'}"/>
+                    <filter name="by_hod_id" string="Responsible HOD" context="{'group_by':'hod_id'}"/>
+                    <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="allocation_form" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_form</field>
+        <field name="model">gt.cu.allocation</field>
+        <field name="arch" type="xml">
+            <form duplicate="0" delete="0" class="gt_cu_curriculum">
+                <header>
+                    <button type="object" name="action_validate" string="Validate Allocation" groups="gt_college_university.group_hod" invisible="not id or status != 'draft'"/>
+                    <button type="object" name="action_confirm" string="Confirm Allocation" groups="gt_college_university.group_hod" invisible="not id or status != 'draft'" class="btn-primary" confirm="Confirm and lock this curriculum?"/>
+                    <button type="object" name="action_change" string="Change Faculty" groups="gt_college_university.group_hod" invisible="not id or status != 'confirmed'"/>
+                    <button type="object" name="action_revision" string="Create Revision" groups="gt_college_university.group_hod" invisible="not id or status != 'confirmed'"/>
+                    <button type="object" name="action_cancel" string="Cancel Allocation" groups="gt_college_university.group_hod" invisible="not id or status not in ('draft','confirmed')"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h2><field name="name" placeholder="New subject allocation"/></h2>
+                    <group>
+                        <group>
+                            <field name="semester_id" readonly="id" domain="[('status','=','open'),('active','=',True)]" options="{'no_create':True}"/>
+                            <field name="company_id" readonly="1" string="Institution"/>
+                            <field name="department_id"/><field name="program_id"/><field name="batch_id"/>
+                        </group>
+                        <group>
+                            <field name="year_id" options="{'no_open':True}"/>
+                            <field name="version"/><field name="hod_id"/>
+                            <field name="date_from" readonly="status != 'draft'"/>
+                            <field name="date_to" readonly="status != 'draft'"/>
+                        </group>
+                    </group>
+                    <group col="6" class="gt_cu_totals">
+                        <field name="offered"/><field name="required_count"/><field name="compulsory"/><field name="groups_count"/><field name="assigned"/><field name="missing"/><field name="compulsory_credits"/><field name="minimum"/><field name="maximum"/>
+                    </group>
+                    <notebook>
+                        <page string="Subject Allocation">
+                            <p invisible="status != 'draft'">Save the semester first. Create and save elective groups before adding their subjects.</p>
+                            <p invisible="line_ids">No subjects have been allocated to this semester. Add eligible subjects and assign faculty members to prepare the curriculum.</p>
+                            <field name="line_ids" readonly="not id or status != 'draft'" context="{'default_date_from':date_from,'default_date_to':date_to}">
+                                <list editable="bottom">
+                                    <control><create string="Assign Subjects"/></control>
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="subject_id" domain="[('state','=','active'),('active','=',True),('department_id','=',parent.department_id),('year_id','in',[False,parent.year_id])]" options="{'no_create':True,'no_open':True}"/>
+                                    <field name="version"/><field name="subject_type"/><field name="credits"/><field name="requirement"/>
+                                    <field name="group_id" domain="[('allocation_id','=',parent.id)]" required="requirement == 'elective'" options="{'no_create':True}"/>
+                                    <field name="eligible_ids" column_invisible="True"/>
+                                    <field name="assignment_id" domain="[('id','in',eligible_ids)]" context="{'allocation_choice': True}" options="{'no_create':True,'no_open':True}"/>
+                                    <field name="date_from"/><field name="date_to"/>
+                                    <field name="remarks" optional="hide"/>
+                                </list>
+                            </field>
+                            <field name="remarks" readonly="status != 'draft'" placeholder="Curriculum remarks"/>
+                        </page>
+                        <page string="Elective Groups">
+                            <field name="group_ids" readonly="not id or status != 'draft'">
+                                <list editable="bottom" decoration-warning="available &lt; required_count">
+                                    <control><create string="Add Elective Group"/></control>
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="code"/><field name="name"/><field name="rule"/><field name="required_count"/><field name="available"/><field name="minimum"/><field name="maximum"/><field name="description"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Faculty Mapping">
+                            <field name="line_ids" readonly="1">
+                                <list><field name="code"/><field name="name"/><field name="faculty_id"/><field name="assignment_id"/><field name="date_from"/><field name="date_to"/></list>
+                            </field>
+                            <separator string="Teaching history"/>
+                            <field name="period_ids" readonly="1"><list create="0" edit="0" delete="0">
+                <field name="code"/><field name="name"/><field name="program"/><field name="batch"/><field name="semester"/><field name="year"/><field name="credits"/><field name="faculty_id"/><field name="date_from"/><field name="date_to"/>
+                <field name="status" widget="badge"/>
+                <field name="reason" groups="gt_college_university.group_hod,gt_college_university.group_registrar" optional="hide"/>
+            </list></field>
+                        </page>
+                        <page string="Credit Summary">
+                            <group><field name="compulsory"/><field name="electives"/><field name="required_electives"/><field name="offered_credits"/><field name="compulsory_credits"/><field name="minimum"/><field name="maximum"/></group>
+                        </page>
+                        <page string="Revision History">
+                            <group><field name="previous_id"/><field name="revision_reason"/><field name="cancel_reason"/><field name="create_uid"/><field name="create_date"/><field name="confirmed_by"/><field name="confirmed_on"/></group>
+                            <field name="revision_ids"><list><field name="name"/><field name="version"/><field name="date_from"/><field name="date_to"/><field name="revision_reason"/><field name="status"/></list></field>
+                        </page>
+                        <page string="Activity History" groups="gt_college_university.group_hod,gt_college_university.group_registrar">
+                            <button name="action_history" type="object" string="View Activity History" icon="fa-history" invisible="not history_count"/>
+                            <field name="history_count"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="allocation_change_form" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_change_form</field>
+        <field name="model">gt.cu.allocation.change</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="operation" readonly="1" force_save="1"/>
+                    <field name="allocation_id" readonly="1" force_save="1"/>
+                    <field name="effective" invisible="operation == 'cancel'" required="operation != 'cancel'"/>
+                    <group invisible="operation != 'faculty'" colspan="2">
+                        <field name="line_id" domain="[('allocation_id','=',allocation_id)]" required="operation == 'faculty'" options="{'no_create':True}"/>
+                        <field name="existing_id"/>
+                        <field name="eligible_ids" invisible="1"/>
+                        <field name="assignment_id" required="operation == 'faculty'" domain="[('id','in',eligible_ids)]" context="{'allocation_choice': True}" options="{'no_create':True,'no_open':True}"/>
+                    </group>
+                    <field name="reason"/>
+                </group>
+                <footer><button type="object" name="action_apply" string="Apply" class="btn-primary"/><button special="cancel" string="Close"/></footer>
+            </form>
+        </field>
+    </record>
+    <record id="responsibility_list" model="ir.ui.view">
+        <field name="name">gt.cu.responsibility_list</field>
+        <field name="model">gt.cu.responsibility</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="code"/><field name="name"/><field name="program"/><field name="batch"/><field name="semester"/><field name="year"/><field name="credits"/><field name="faculty_id"/><field name="date_from"/><field name="date_to"/>
+                <field name="status" widget="badge"/>
+                <field name="reason" groups="gt_college_university.group_hod,gt_college_university.group_registrar" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="act_allocation" model="ir.actions.act_window">
+        <field name="name">Subject Allocation</field>
+        <field name="res_model">gt.cu.allocation</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Select an open semester to prepare a curriculum.</p></field>
+    </record>
+    <menuitem id="go_allocation" parent="menu2" action="act_allocation" sequence="8" groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_management,gt_college_university.group_principal"/>
+    <record id="allocation_department" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_department</field>
+        <field name="model">gt.cu.department</field>
+        <field name="inherit_id" ref="view_department_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_allocations" type="object" icon="fa-book" class="oe_stat_button" invisible="not allocation_count" groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_management,gt_college_university.group_principal">
+                    <field name="allocation_count" widget="statinfo" string="Allocations"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+    <record id="allocation_program" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_program</field>
+        <field name="model">gt.cu.program</field>
+        <field name="inherit_id" ref="view_program_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_allocations" type="object" icon="fa-book" class="oe_stat_button" invisible="not allocation_count" groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_management,gt_college_university.group_principal">
+                    <field name="allocation_count" widget="statinfo" string="Allocations"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+    <record id="allocation_batch" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_batch</field>
+        <field name="model">gt.cu.batch</field>
+        <field name="inherit_id" ref="batch_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_allocations" type="object" icon="fa-book" class="oe_stat_button" invisible="not allocation_count" groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_management,gt_college_university.group_principal">
+                    <field name="allocation_count" widget="statinfo" string="Allocations"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+    <record id="allocation_semester" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_semester</field>
+        <field name="model">gt.cu.semester</field>
+        <field name="inherit_id" ref="semester_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_allocations" type="object" icon="fa-book" class="oe_stat_button" invisible="not allocation_count" groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_management,gt_college_university.group_principal">
+                    <field name="allocation_count" widget="statinfo" string="Allocations"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+    <record id="allocation_subject" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_subject</field>
+        <field name="model">gt.cu.subject</field>
+        <field name="inherit_id" ref="view_subject_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_allocations" type="object" icon="fa-book" class="oe_stat_button" invisible="not allocation_count" groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_management,gt_college_university.group_principal">
+                    <field name="allocation_count" widget="statinfo" string="Allocations"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+    <record id="allocation_faculty" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_faculty</field>
+        <field name="model">gt.cu.faculty</field>
+        <field name="inherit_id" ref="faculty_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_allocations" type="object" icon="fa-book" class="oe_stat_button" invisible="not allocation_count" groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_management,gt_college_university.group_principal,gt_college_university.group_faculty">
+                    <field name="allocation_count" widget="statinfo" string="Teaching Periods"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+    <record id="allocation_teaching" model="ir.ui.view">
+        <field name="name">gt.cu.allocation_teaching</field>
+        <field name="model">gt.cu.teaching</field>
+        <field name="inherit_id" ref="teaching_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_allocations" type="object" icon="fa-book" class="oe_stat_button" invisible="not allocation_count" groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_management,gt_college_university.group_principal,gt_college_university.group_faculty">
+                    <field name="allocation_count" widget="statinfo" string="Teaching Periods"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

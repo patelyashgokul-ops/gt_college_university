@@ -21,10 +21,12 @@
         'views/college.xml', 'views/report.xml',
         'views/institution.xml', 'report/institution.xml', 'views/assignment.xml', 'views/history.xml',
         'views/academic.xml', 'views/department.xml', 'views/batch.xml', 'views/faculty.xml', 'views/subject.xml',
+        'views/allocation.xml',
     ],
     'demo': ['demo/allocation.xml'],
     'assets': {
         'web.assets_backend': [
+            'gt_college_university/static/src/scss/allocation.scss',
             'gt_college_university/static/src/js/institution.js',
             'gt_college_university/static/src/xml/institution.xml',
             'gt_college_university/static/src/scss/institution.scss',

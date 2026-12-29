@@ -92,7 +92,8 @@ class TestAllocation(FacultyCase):
     def test_p12_13_14_15_16_17(self):
         self.assertEqual(self.add().faculty_id, self.k)
         wrong = self.assign(self.n, batch=self.second)
-        expired = self.assign(self.n, date_to='2026-08-31')
+        with patch('odoo.addons.gt_college_university.models.roles.utc_today', return_value=date(2026, 8, 1)):
+            expired = self.assign(self.n, date_to='2026-08-31')
         for t in (wrong, expired):
             with self.assertRaises(ValidationError):
                 self.add('CS101', assignment_id=t.id)
@@ -193,7 +194,8 @@ class TestAllocation(FacultyCase):
         self.a1.action_confirm()
         self.grant._revoke('Contract ended')
         self.assertFalse(l.with_user(self.k.user_id)._can_teach())
-        self.assertFalse(self.env['gt.cu.responsibility'].with_user(self.k.user_id).search([]))
+        with self.assertRaises(AccessError):
+            self.env['gt.cu.responsibility'].with_user(self.k.user_id).search([])
 
     def test_p12_38(self):
         a = self.curriculum()
@@ -202,3 +204,26 @@ class TestAllocation(FacultyCase):
                 a._selected_credits(ids)
         self.assertEqual(a._selected_credits((a._mandatory() | a.group_ids.line_ids[:1]).ids), 20)
 
+
+    def test_p12_40(self):
+        line = self.add()
+        self.a1.action_confirm()
+        for record in (self.cs, self.bca, self.batch, self.first, line.subject_id, self.k, self.ta):
+            action = record.action_allocations()
+            count = record.env[action['res_model']].search_count(action['domain'])
+            self.assertEqual((record.allocation_count, count), (1, 1))
+        self.assertEqual(self.ta.with_user(self.k.user_id).allocation_count, 1)
+        self.assertEqual(self.k.with_user(self.n.user_id).allocation_count, 0)
+        with self.assertRaises(AccessError):
+            self.k.with_user(self.n.user_id).action_allocations()
+
+    def test_cancel_and_access(self):
+        line = self.add()
+        self.a1.action_confirm()
+        self.assertTrue(self.a1.with_user(self.principal).has_access('read'))
+        self.assertFalse(self.a1.with_user(self.k.user_id).has_access('read'))
+        with self.assertRaises(ValidationError):
+            self.a1._cancel(' ')
+        self.a1._cancel('Semester postponed')
+        self.assertFalse(line.with_user(self.k.user_id)._can_teach())
+        self.assertFalse(self.a1.with_user(self.principal).has_access('read'))
