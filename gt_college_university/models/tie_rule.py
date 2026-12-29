@@ -1,7 +1,7 @@
 import re
 from decimal import Decimal
 
-from odoo import Command, fields, models
+from odoo import Command, api, fields, models
 
 from .foundation import link, require
 from .history import atomic, required_reason
@@ -17,6 +17,13 @@ class TieRule(models.Model):
     evidence_by = fields.Many2one('res.users', string='Values Approved By', ondelete='restrict', readonly=True)
     evidence_at = fields.Datetime('Values Approved On', readonly=True)
     evidence_note = fields.Text('Evidence Reference', readonly=True)
+
+    has_equal_scores = fields.Boolean(compute='_compute_equal_scores')
+
+    @api.depends('line_ids.primary_tie')
+    def _compute_equal_scores(self):
+        for run in self:
+            run.has_equal_scores = any(run.line_ids.mapped('primary_tie'))
 
     def _tie_snapshot(self, change):
         if change:

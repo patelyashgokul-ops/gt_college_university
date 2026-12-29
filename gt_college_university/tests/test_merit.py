@@ -3,7 +3,7 @@ from odoo.exceptions import AccessError, ValidationError
 from .test_duplicate_review import IdentityCase
 
 
-class TestMerit(IdentityCase):
+class MeritCase(IdentityCase):
     def setUp(self):
         super().setUp()
         self.intake.write({'minimum_percentage': '35'})
@@ -20,6 +20,8 @@ class TestMerit(IdentityCase):
     def generate(self):
         return self.runs.browse(self.pool.action_generate_merit()['res_id'])
 
+
+class TestMerit(MeritCase):
     def test_t03_unrounded(self):
         lower = self.approved(1, '8199.99', '10000')
         higher = self.approved(2)
