@@ -13,9 +13,8 @@ class TestFaculty(ProgramCase):
 
     @classmethod
     def setUpClass(cls):
-        clock = patch.object(roles, 'datetime')
-        clock.start().now.return_value = datetime(2026, 9, 15)
-        cls.addClassCleanup(clock.stop)
+        clock = cls.enterClassContext(patch.object(roles, 'datetime'))
+        clock.now.return_value = datetime(2026, 9, 15)
         super().setUpClass()
         for program in (cls.bca, cls.mca, cls.bcom):
             program.action_activate()
@@ -129,6 +128,11 @@ class TestFaculty(ProgramCase):
 
     def test_p10_11(self):
         self.assertEqual(self.k.partner_id, self.grant.user_id.partner_id)
+        self.assertEqual(self.k.history_count, 2)
+        self.k.write(dict(name=self.k.name))
+        self.assertEqual(self.k.history_count, 2)
+        self.k.write(dict(qualification='MCA (Honours)'))
+        self.assertEqual(self.k.history_count, 3)
 
     def test_p10_12(self):
         with self.assertRaises(ValidationError):
@@ -214,6 +218,12 @@ class TestFaculty(ProgramCase):
         self.n.action_inactive()
         with self.assertRaises(ValidationError):
             self.assign(self.n)
+        self.arjun.joining_date = '2026-12-25'
+        with self.assertRaises(ValidationError):
+            self.assign(self.arjun)
+        self.k.user_id.sudo().active = False
+        with self.assertRaises(ValidationError):
+            self.assign(self.k)
 
     def test_p10_28(self):
         self.wizard()
@@ -297,6 +307,11 @@ class TestFaculty(ProgramCase):
         self.assertEqual(mine.with_user(self.k.user_id).search([]), mine)
         self.assertEqual(self.profiles.with_user(self.k.user_id).search([]), self.k)
         self.assertFalse(self.second.with_user(self.k.user_id).has_access('read'))
+        self.assertFalse(mine.with_user(self.reg).can_change)
+        self.assertEqual(self.cs.with_user(self.principal).faculty_count, 2)
+        self.assertFalse(self.k.with_user(self.principal).has_access('read'))
+        with self.assertRaises(AccessError):
+            self.k.with_user(self.head).read(['administrative_notes'])
 
     def test_p10_40(self):
         self.assertFalse(self.profiles.with_user(self.portal).has_access('create'))
