@@ -11,3 +11,4 @@ from . import res_company
 from . import academic, department, program, batch, faculty, subject, allocation, allocation_demo, allocation_links
 from . import credit, policy
 from . import exam_rules, grading, policy_activation
+from . import application

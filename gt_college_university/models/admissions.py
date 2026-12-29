@@ -42,39 +42,38 @@ class Application(models.Model):
     _name = 'gt.cu.application'
     _inherit = 'gt.cu.record'
     _description = 'Admission application'
-    _inputs = 'name intake_id partner_id evidence score'
-    _editable = 'score evidence reason'
+    _editable = 'prior_exam marks maximum photo identity_proof evidence email phone birth_date reason'
+    _inputs = 'name intake_id partner_id score ' + _editable
     name = fields.Char('Reference', required=True)
     intake_id = link('intake')
     partner_id = fields.Many2one('res.partner', required=True, ondelete='restrict', check_company=True)
-    submitted_at = fields.Datetime(default=fields.Datetime.now, readonly=True)
-    evidence = fields.Binary(required=True, attachment=False)
-    score = fields.Float(required=True, digits=(6, 2))
+    submitted_at = fields.Datetime(readonly=True)
+    evidence = fields.Binary('Marksheet', attachment=False)
+    score = fields.Float('Score (%)', required=True, digits=(6, 2), readonly=True)
     rank = fields.Integer(readonly=True)
     run_id = link('merit.run', required=False, readonly=True)
     reason = fields.Char()
     state = fields.Selection([(v, v.title()) for v in (
-        'submitted', 'verified', 'waitlisted', 'offered', 'admitted', 'rejected', 'withdrawn')],
-        default='submitted', readonly=True)
+        'draft', 'submitted', 'verified', 'waitlisted', 'offered', 'admitted', 'rejected', 'withdrawn')],
+        default='draft', readonly=True)
     _student = models.Constraint('UNIQUE(intake_id,partner_id)', 'Already applied for this intake.')
     _ref = models.Constraint('UNIQUE(company_id,name)', 'Reference already used.')
 
     def _validate(self):
         super()._validate()
         for r in self:
-            require(r.name.strip() and r.evidence and 0 <= r.score <= 100, 'Supply evidence and a score from 0 to 100.')
-            if r.state == 'submitted' and not r.reason:
-                require(r.intake_id._is_open(), 'This intake is closed.')
+            if r.state == 'draft':
+                r._check_draft()
 
     def _before_edit(self, vals):
         for r in self:
-            require(r.state == 'submitted' or vals.keys() <= {'reason'}, 'Verified inputs are frozen.')
+            require(r.state == 'draft' or vals.keys() <= {'reason'}, 'Submitted inputs are frozen.')
             if 'reason' in vals:
                 r._authorize('registrar')
-                require(r.state not in ('admitted', 'withdrawn', 'rejected'), 'Decision is final.')
+                require(r.state in ('submitted', 'verified', 'waitlisted', 'offered'), 'Select a pending submission.')
             if vals.keys() - {'reason'}:
                 r._authorize('admissions')
-                require(r.intake_id._is_open(), 'This intake is closed.')
+                r._check_window()
 
     def _decision(self, role, allowed):
         self._authorize(role)

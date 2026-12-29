@@ -162,6 +162,7 @@ class ReportLayout(models.Model):
 
     def _get_layout(self):
         # This report is self-contained, including when the HTTP worker is offline.
-        if len(self) == 1 and self.report_name == 'gt_college_university.transcript_pdf':
+        if len(self) == 1 and self.report_name in ('gt_college_university.transcript_pdf',
+                                                   'gt_college_university.application_pdf'):
             return self.env.ref('gt_college_university.transcript_layout')
         return super()._get_layout()

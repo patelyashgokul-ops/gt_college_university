@@ -410,22 +410,6 @@ class Intake(models.Model):
         return self.active and self.state == 'active' and self.session_id.application_availability()['allowed']
 
 
-class Application(models.Model):
-    _inherit = 'gt.cu.application'
-
-    @api.model_create_multi
-    @atomic
-    def create(self, vals_list):
-        self.check_access('create')
-        intakes = self.env['gt.cu.intake'].browse([v['intake_id'] for v in vals_list if v.get('intake_id')])
-        intakes.check_access('read')
-        sessions = intakes.session_id
-        sessions.check_access('read')
-        sessions.year_id._lock()
-        sessions._lock()
-        return super().create(vals_list)
-
-
 class ScheduleWizard(models.TransientModel):
     _name = 'gt.cu.schedule.wizard'
     _description = 'Confirm Schedule Change'

@@ -1,0 +1,49 @@
+<odoo>
+    <record id="application_report" model="ir.actions.report">
+        <field name="name">Application Form</field>
+        <field name="model">gt.cu.application</field>
+        <field name="report_type">qweb-pdf-wkhtmltopdf</field>
+        <field name="paperformat_id" ref="paper_transcript"/>
+        <field name="report_name">gt_college_university.application_pdf</field>
+        <field name="group_ids" eval="[Command.link(ref('group_admissions'))]"/>
+    </record>
+    <template id="application_pdf">
+        <html><head><meta charset="utf-8"/></head><body><main>
+            <div t-foreach="docs" t-as="doc" class="article" data-oe-model="gt.cu.application" t-att-data-oe-id="doc.id">
+                <style>
+                    .receipt {font:16px Arial,sans-serif;color:#153453;line-height:1.55;word-wrap:break-word}
+                    .receipt h1 {font-size:32px;margin:8px 0}
+                    .receipt h2 {font-size:18px;color:#14685e;border-bottom:2px solid #14685e;margin-top:32px}
+                    .receipt table {width:100%;border-collapse:collapse;table-layout:fixed}
+                    .receipt td {padding:8px 0;border-bottom:1px solid #dbe3ea}
+                    .receipt td:first-child {width:32%;color:#475c73}
+                </style>
+                <div class="receipt">
+                    <strong t-out="doc.company_id.name"/>
+                    <h1>Application Form</h1>
+                    <div style="background:#edf4f7;padding:12px">
+                        <b t-out="doc.name"/> · Submitted <span t-field="doc.submitted_at"/>
+                    </div>
+                    <h2>Applicant</h2>
+                    <table>
+                        <tr><td>Name</td><td t-out="doc.applicant_name"/></tr>
+                        <tr><td>Date of birth</td><td t-field="doc.birth_date"/></tr>
+                        <tr><td>Email</td><td t-out="doc.email"/></tr>
+                        <tr><td>Phone</td><td t-out="doc.phone"/></tr>
+                    </table>
+                    <h2>Admission and academic record</h2>
+                    <table>
+                        <tr><td>Session</td><td t-out="doc.session_name"/></tr>
+                        <tr><td>Program</td><td t-out="doc.program_name"/></tr>
+                        <tr><td>Previous examination</td><td t-out="doc.prior_exam"/></tr>
+                        <tr><td>Marks obtained</td><td><span t-out="doc.marks"/>/<span t-out="doc.maximum"/></td></tr>
+                        <tr><td>Percentage</td><td><b t-field="doc.score"/>%</td></tr>
+                    </table>
+                    <h2>Documents received</h2>
+                    <p>Applicant photo · Identity proof · Marksheet</p>
+                    <p style="margin-top:40px;color:#475c73">Keep this receipt for your records. Admission requires separate approval.</p>
+                </div>
+            </div>
+        </main></body></html>
+    </template>
+</odoo>
