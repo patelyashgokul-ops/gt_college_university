@@ -84,6 +84,6 @@ class TestMerit(IdentityCase):
             run.write({'number': 99})
         with self.assertRaises(AccessError):
             run.unlink()
-        self.grant._put(active=False)
+        self.grant._revoke('Officer changed')
         with self.assertRaises(AccessError):
             self.pool.action_generate_merit()
