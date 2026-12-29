@@ -1,0 +1,456 @@
+<odoo>
+  <record id="faculty_list" model="ir.ui.view">
+    <field name="name">gt.cu.faculty_list</field>
+    <field name="model">gt.cu.faculty</field>
+    
+    <field name="arch" type="xml">
+      <list delete="0" duplicate="0">
+          <field name="code"/>
+          <field name="name"/>
+          <field name="designation"/>
+          <field name="faculty_type"/>
+          <field name="department_id"/>
+          <field name="company_id"/>
+          <field name="email"/>
+          <field name="current_count"/>
+          <field name="status" widget="badge" decoration-success="status == 'active'" decoration-info="status in ('draft','scheduled')" decoration-warning="status == 'suspended'" decoration-muted="status in ('ended','inactive','cancelled')"/>
+      </list>
+    </field>
+  </record>
+  <record id="faculty_kanban" model="ir.ui.view">
+    <field name="name">gt.cu.faculty_kanban</field>
+    <field name="model">gt.cu.faculty</field>
+    
+    <field name="arch" type="xml">
+      <kanban quick_create="0" records_draggable="0">
+        <templates>
+          <t t-name="card">
+            <div class="d-flex gap-3 align-items-center p-2 rounded" style="background:#FAF8F1;border-left:4px solid #C29D56;color:#122E47">
+              <field name="portrait" widget="image" options="{'size':[64,64],'img_class':'rounded-circle'}"/>
+              <div class="text-break">
+                <strong class="fs-5"><field name="name"/></strong>
+                <div><field name="code"/> · <field name="designation"/></div>
+                <div><field name="department_id"/></div>
+              </div>
+            </div>
+            <field name="email" widget="email" class="my-2 text-break"/>
+            <div class="d-flex justify-content-between"><span>Active Assignments · <strong><field name="current_count"/></strong></span><field name="status" widget="badge" decoration-success="status == 'active'" decoration-info="status in ('draft','scheduled')" decoration-warning="status == 'suspended'" decoration-muted="status in ('ended','inactive','cancelled')"/></div>
+          </t>
+        </templates>
+      </kanban>
+    </field>
+  </record>
+  <record id="faculty_form" model="ir.ui.view">
+    <field name="name">gt.cu.faculty_form</field>
+    <field name="model">gt.cu.faculty</field>
+    
+    <field name="arch" type="xml">
+      <form duplicate="0" delete="0">
+        <header>
+          <button name="action_activate" string="Activate Faculty" type="object" class="btn-primary" invisible="not active or not can_manage or status != 'draft'"/>
+          <button name="action_assign_faculty" string="Assign Faculty" type="object" class="btn-primary" invisible="not can_assign"/>
+          <button name="action_inactive" string="Mark Inactive" type="object" invisible="not can_manage or status != 'active'"/>
+          <button name="action_activate" string="Reactivate Faculty" type="object" invisible="not can_manage or not active or status != 'inactive'"/>
+          <field name="status" widget="statusbar"/>
+        </header>
+        <sheet>
+          <field name="active" invisible="1"/>
+          <widget name="web_ribbon" title="Archived" invisible="active"/>
+          <div class="oe_button_box" name="button_box">
+            <button name="action_current_assignments" type="object" class="oe_stat_button" icon="fa-calendar" invisible="False">
+              <field name="current_count" widget="statinfo" string="Current Assignments"/>
+            </button>
+            <button name="action_assignments" type="object" class="oe_stat_button" icon="fa-list" invisible="False">
+              <span class="o_stat_text">Assignment History</span>
+            </button>
+            <button name="action_history" type="object" class="oe_stat_button" icon="fa-history" invisible="not history_count">
+              <field name="history_count" widget="statinfo" string="Activity History"/>
+            </button>
+            <button name="action_department" type="object" class="oe_stat_button" icon="fa-building" invisible="not can_department">
+              <span class="o_stat_text">Department</span>
+            </button>
+          </div>
+          <field name="portrait" widget="image" class="oe_avatar" invisible="not portrait"/>
+          <div class="oe_title"><h1><field name="name" placeholder="Faculty Name"/></h1><field name="code"/></div>
+          <group>
+            <group>
+              <field name="company_id" readonly="1"/>
+              <field name="user_id" readonly="status == 'active' or assignment_ids" domain="[('share','=',False),('company_ids','in',[company_id])]" options="{'no_create':True}"/>
+              <field name="partner_id" options="{'no_open':True}"/>
+              <field name="department_id" readonly="status == 'active' or assignment_ids" domain="[('company_id','=',company_id),('state','=','active')]" options="{'no_create':True}"/>
+            </group>
+            <group>
+              <field name="designation"/>
+          <field name="faculty_type"/>
+          <field name="joining_date"/>
+              <field name="photo" widget="image" options="{'size':[64,64]}" groups="gt_college_university.group_registrar"/>
+            </group>
+          </group>
+          <notebook>
+            <page string="Professional Information"><group><field name="qualification"/>
+          <field name="specialization"/>
+          <field name="experience"/>
+          <field name="qualifications"/>
+          <field name="description"/></group></page>
+            <page string="Official Contact"><group><field name="email"/>
+          <field name="phone"/>
+          <field name="office"/>
+          <field name="consultation"/></group></page>
+            <page string="Current Assignments">
+              <field name="current_ids" readonly="1"><list><field name="department_id"/>
+          <field name="program_id"/>
+          <field name="year_id"/>
+          <field name="batch_id"/>
+          <field name="semester_id"/>
+          <field name="date_from"/>
+          <field name="date_to"/><field name="status" widget="badge" decoration-success="status == 'active'" decoration-info="status in ('draft','scheduled')" decoration-warning="status == 'suspended'" decoration-muted="status in ('ended','inactive','cancelled')"/></list></field>
+            </page>
+            <page string="Assignment History">
+              <group><field name="scheduled_count"/>
+          <field name="historical_count"/></group>
+              <field name="assignment_ids" readonly="1"><list><field name="name"/>
+          <field name="department_id"/>
+          <field name="program_id"/>
+          <field name="year_id"/>
+          <field name="batch_id"/>
+          <field name="semester_id"/>
+          <field name="date_from"/>
+          <field name="date_to"/><field name="status" widget="badge" decoration-success="status == 'active'" decoration-info="status in ('draft','scheduled')" decoration-warning="status == 'suspended'" decoration-muted="status in ('ended','inactive','cancelled')"/></list></field>
+            </page>
+            <page string="Administration" groups="gt_college_university.group_registrar" invisible="not can_manage"><group><field name="administrative_notes"/>
+          <field name="create_uid"/>
+          <field name="create_date"/>
+          <field name="write_uid"/>
+          <field name="write_date"/></group></page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="faculty_search" model="ir.ui.view">
+    <field name="name">gt.cu.faculty_search</field>
+    <field name="model">gt.cu.faculty</field>
+    
+    <field name="arch" type="xml">
+      <search>
+          <field name="name"/>
+          <field name="code"/>
+          <field name="user_id"/>
+          <field name="email"/>
+          <field name="department_id"/>
+          <field name="designation"/>
+          <field name="specialization"/>
+          <filter name="active" string="Active Faculty" domain="[('status','=','active')]"/>
+          <filter name="draft" string="Draft Faculty" domain="[('status','=','draft')]"/>
+          <filter name="inactive" string="Inactive Faculty" domain="[('status','=','inactive')]"/>
+          <separator/>
+          <filter name="archived" string="Archived Faculty" domain="[('active','=',False)]"/>
+          <separator/>
+          <filter name="full" string="Full Time" domain="[('faculty_type','=','full')]"/>
+          <filter name="part" string="Part Time" domain="[('faculty_type','=','part')]"/>
+          <filter name="visiting" string="Visiting Faculty" domain="[('faculty_type','=','visiting')]"/>
+          <separator/>
+          <filter name="with" string="With Active Assignments" domain="[('current_count','&gt;',0)]"/>
+          <filter name="without" string="Without Active Assignments" domain="[('current_count','&lt;=',0)]"/>
+          <separator/>
+          <filter name="heads" string="My Departments" domain="[('department_id.hod_id','=',uid)]"/>
+          <filter name="institution" string="Current Institution" domain="[('company_id','=',allowed_company_ids[0])]"/>
+          <group>
+            <filter name="by_company_id" string="Institution" context="{'group_by':'company_id'}"/>
+            <filter name="by_department_id" string="Department" context="{'group_by':'department_id'}"/>
+            <filter name="by_designation" string="Designation" context="{'group_by':'designation'}"/>
+            <filter name="by_faculty_type" string="Faculty Type" context="{'group_by':'faculty_type'}"/>
+            <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
+          </group>
+      </search>
+    </field>
+  </record>
+  <record id="act_faculty" model="ir.actions.act_window">
+    <field name="name">Faculty</field>
+    <field name="res_model">gt.cu.faculty</field>
+    <field name="view_mode">list,kanban,form</field>
+    <field name="domain">[]</field>
+    <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No faculty profiles are available.</p></field>
+  </record>
+  <menuitem id="go_faculty" parent="menu2" action="act_faculty" sequence="5" groups="gt_college_university.group_registrar,gt_college_university.group_hod"/>
+  <record id="teaching_list" model="ir.ui.view">
+    <field name="name">gt.cu.teaching_list</field>
+    <field name="model">gt.cu.teaching</field>
+    
+    <field name="arch" type="xml">
+      <list create="0" edit="0" delete="0">
+          <field name="name"/>
+          <field name="faculty_id"/>
+          <field name="department_id"/>
+          <field name="program_id"/>
+          <field name="year_id"/>
+          <field name="batch_id"/>
+          <field name="semester_id"/>
+          <field name="date_from"/>
+          <field name="date_to"/>
+          <field name="status" widget="badge" decoration-success="status == 'active'" decoration-info="status in ('draft','scheduled')" decoration-warning="status == 'suspended'" decoration-muted="status in ('ended','inactive','cancelled')"/>
+      </list>
+    </field>
+  </record>
+  <record id="teaching_calendar" model="ir.ui.view">
+    <field name="name">gt.cu.teaching_calendar</field>
+    <field name="model">gt.cu.teaching</field>
+    
+    <field name="arch" type="xml">
+      <calendar string="Teaching Periods" date_start="date_from" date_stop="date_to" color="faculty_id" mode="month" quick_create="0" create="0" edit="0" delete="0">
+          <field name="faculty_id"/>
+          <field name="department_id"/>
+          <field name="program_id"/>
+          <field name="year_id"/>
+          <field name="batch_id"/>
+          <field name="semester_id"/>
+          <field name="status"/>
+      </calendar>
+    </field>
+  </record>
+  <record id="teaching_form" model="ir.ui.view">
+    <field name="name">gt.cu.teaching_form</field>
+    <field name="model">gt.cu.teaching</field>
+    
+    <field name="arch" type="xml">
+      <form create="0" edit="0" delete="0">
+        <header>
+          <button name="action_end" string="End Assignment" type="object" invisible="not can_change or status == 'scheduled'"/>
+          <button name="action_replace" string="Replace Faculty" type="object" class="btn-primary" invisible="not can_change or status != 'active'"/>
+          <button name="action_cancel" string="Cancel Scheduled Assignment" type="object" invisible="not can_change or status != 'scheduled'"/>
+          <field name="status" widget="statusbar"/>
+        </header>
+        <sheet>
+          <div class="oe_button_box" name="button_box">
+            <button name="action_faculty" type="object" class="oe_stat_button" icon="fa-user" invisible="False">
+              <span class="o_stat_text">View Faculty</span>
+            </button>
+            <button name="action_batch" type="object" class="oe_stat_button" icon="fa-graduation-cap" invisible="not can_batch">
+              <span class="o_stat_text">View Batch</span>
+            </button>
+            <button name="action_history" type="object" class="oe_stat_button" icon="fa-history" invisible="not history_count">
+              <field name="history_count" widget="statinfo" string="Activity History"/>
+            </button>
+          </div>
+          <h1><field name="name"/></h1>
+          <group>
+            <group><field name="faculty_id" options="{'no_open':True}"/>
+          <field name="company_id" options="{'no_open':True}"/>
+          <field name="user_id" options="{'no_open':True}"/>
+          <field name="date_from" options="{'no_open':True}"/>
+          <field name="date_to" options="{'no_open':True}"/></group>
+            <group><field name="department_id" options="{'no_open':True}"/>
+          <field name="program_id" options="{'no_open':True}"/>
+          <field name="year_id" options="{'no_open':True}"/>
+          <field name="batch_id" options="{'no_open':True}"/>
+          <field name="semester_id" options="{'no_open':True}"/></group>
+          </group>
+          <group string="Administration" groups="gt_college_university.group_registrar,gt_college_university.group_hod">
+            <group><field name="assigned_by"/>
+          <field name="assigned_on"/>
+          <field name="notes"/>
+          <field name="previous_id"/></group>
+            <group><field name="ended_by"/>
+          <field name="ended_on"/>
+          <field name="end_reason"/>
+          <field name="write_uid"/>
+          <field name="write_date"/></group>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="teaching_search" model="ir.ui.view">
+    <field name="name">gt.cu.teaching_search</field>
+    <field name="model">gt.cu.teaching</field>
+    
+    <field name="arch" type="xml">
+      <search>
+          <field name="faculty_id"/>
+          <field name="department_id"/>
+          <field name="program_id"/>
+          <field name="year_id"/>
+          <field name="batch_id"/>
+          <field name="semester_id"/>
+          <filter name="mine" string="My Assignments" domain="[('user_id','=',uid)]"/>
+          <separator/>
+          <filter name="active" string="Active Assignments" domain="[('status','=','active')]"/>
+          <filter name="scheduled" string="Scheduled Assignments" domain="[('status','=','scheduled')]"/>
+          <filter name="ended" string="Ended Assignments" domain="[('status','=','ended')]"/>
+          <filter name="cancelled" string="Cancelled Assignments" domain="[('status','=','cancelled')]"/>
+          <filter name="suspended" string="Suspended Assignments" domain="[('status','=','suspended')]"/>
+          <separator/>
+          <filter name="current" string="Current Academic Year" domain="[('year_id.is_current','=',True)]"/>
+          <separator/>
+          <filter name="heads" string="My Departments" domain="[('department_id.hod_id','=',uid)]"/>
+          <filter name="institution" string="Current Institution" domain="[('company_id','=',allowed_company_ids[0])]"/>
+          <group>
+            <filter name="by_company_id" string="Institution" context="{'group_by':'company_id'}"/>
+            <filter name="by_faculty_id" string="Faculty" context="{'group_by':'faculty_id'}"/>
+            <filter name="by_department_id" string="Department" context="{'group_by':'department_id'}"/>
+            <filter name="by_program_id" string="Program" context="{'group_by':'program_id'}"/>
+            <filter name="by_year_id" string="Academic Year" context="{'group_by':'year_id'}"/>
+            <filter name="by_batch_id" string="Batch" context="{'group_by':'batch_id'}"/>
+            <filter name="by_semester_id" string="Semester" context="{'group_by':'semester_id'}"/>
+            <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
+          </group>
+      </search>
+    </field>
+  </record>
+  <record id="act_teaching" model="ir.actions.act_window">
+    <field name="name">Faculty Assignments</field>
+    <field name="res_model">gt.cu.teaching</field>
+    <field name="view_mode">list,calendar,form</field>
+    <field name="domain">[]</field>
+    <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No faculty members have been assigned.</p></field>
+  </record>
+  <menuitem id="go_teaching" parent="menu2" action="act_teaching" sequence="6" groups="gt_college_university.group_registrar,gt_college_university.group_hod"/>
+  <record id="act_my_teaching" model="ir.actions.act_window">
+    <field name="name">My Teaching</field>
+    <field name="res_model">gt.cu.teaching</field>
+    <field name="view_mode">list,calendar,form</field>
+    <field name="domain">[('user_id','=',uid),('status','=','active')]</field>
+    <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No active teaching assignments have been assigned to you. Please contact your institution administrator to complete your faculty profile.</p></field>
+  </record>
+  <menuitem id="go_my_teaching" parent="menu2" action="act_my_teaching" sequence="7" groups="gt_college_university.group_faculty"/>
+  <record id="teaching_wizard_form" model="ir.ui.view">
+    <field name="name">gt.cu.teaching_wizard_form</field>
+    <field name="model">gt.cu.teaching.wizard</field>
+    
+    <field name="arch" type="xml">
+      <form>
+        <field name="operation" invisible="1"/>
+        <field name="assignment_id" invisible="1"/>
+        <field name="department_ids" invisible="1"/>
+        <field name="eligible_ids" invisible="1"/>
+        <group>
+          <group>
+            <field name="company_id" readonly="1"/>
+            <field name="department_id" domain="[('id','in',department_ids)]" readonly="operation != 'assign'" options="{'no_create':True}"/>
+            <field name="faculty_id" domain="[('id','in',eligible_ids)]" readonly="operation != 'assign'" options="{'no_create':True}"/>
+            <field name="program_id" domain="[('department_id','=',department_id),('state','=','active')]" readonly="operation != 'assign'" options="{'no_create':True}"/>
+            <field name="batch_id" domain="[('program_id','=',program_id),('status','=','active')]" readonly="operation != 'assign'" options="{'no_create':True}"/>
+          </group>
+          <group>
+            <field name="semester_id" domain="[('batch_id','=',batch_id),('status','=','open')]" readonly="operation != 'assign'" options="{'no_create':True}"/>
+            <field name="year_id" domain="[('company_id','=',company_id),('status','=','open')]" readonly="operation != 'assign' or semester_id" force_save="1" options="{'no_create':True}"/>
+            <field name="date_from" readonly="operation != 'assign'"/>
+          <field name="date_to" readonly="operation != 'assign'"/>
+          </group>
+        </group>
+        <group>
+          <field name="notes" invisible="operation != 'assign'"/>
+          <field name="replacement_id" invisible="operation != 'replace'" required="operation == 'replace'" domain="[('id','in',eligible_ids),('id','!=',faculty_id)]" options="{'no_create':True}"/>
+          <field name="effective" string="Replacement Effective Date" invisible="operation != 'replace'" required="operation == 'replace'"/>
+          <field name="effective" string="New Effective End Date" invisible="operation != 'end'" required="operation == 'end'"/>
+          <field name="reason" invisible="operation == 'assign'" required="operation != 'assign'"/>
+        </group>
+        <p invisible="operation != 'end'">The selected date is the last day of teaching. Other assignments stay unchanged.</p>
+        <p invisible="operation != 'replace'">The original responsibility ends the day before the replacement starts.</p>
+        <footer>
+          <button type="object" name="action_confirm" class="btn-primary" string="Confirm Assignment" invisible="operation != 'assign'"/>
+          <button type="object" name="action_confirm" class="btn-primary" string="Confirm End Assignment" invisible="operation != 'end'"/>
+          <button type="object" name="action_confirm" class="btn-primary" string="Confirm Cancellation" invisible="operation != 'cancel'"/>
+          <button type="object" name="action_confirm" class="btn-primary" string="Confirm Replacement" invisible="operation != 'replace'"/>
+          <button string="Cancel" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="department_teaching_links" model="ir.ui.view">
+    <field name="name">gt.cu.department_teaching_links</field>
+    <field name="model">gt.cu.department</field>
+    <field name="inherit_id" ref="view_department_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//header" position="inside">
+        <button name="action_assign_faculty" type="object" string="Assign Faculty" invisible="not may_assign" groups="gt_college_university.group_hod"/>
+      </xpath>
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button name="action_faculty" type="object" class="oe_stat_button" icon="fa-users" invisible="not may_review">
+              <field name="faculty_count" widget="statinfo" string="Faculty"/>
+            </button>
+        <button name="action_teaching" type="object" class="oe_stat_button" icon="fa-calendar" invisible="not may_review">
+              <field name="teaching_count" widget="statinfo" string="Faculty Assignments"/>
+            </button>
+      </xpath>
+      <xpath expr="//sheet" position="inside">
+        <group string="Current Teaching" invisible="not may_summarize">
+          <field name="faculty_count" string="Distinct Faculty"/>
+          <field name="teaching_count" string="Assignments"/>
+        </group>
+      </xpath>
+    </field>
+  </record>
+  <record id="program_teaching_links" model="ir.ui.view">
+    <field name="name">gt.cu.program_teaching_links</field>
+    <field name="model">gt.cu.program</field>
+    <field name="inherit_id" ref="view_program_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//header" position="inside">
+        <button name="action_assign_faculty" type="object" string="Assign Faculty" invisible="not may_assign" groups="gt_college_university.group_hod"/>
+      </xpath>
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button name="action_faculty" type="object" class="oe_stat_button" icon="fa-users" invisible="not may_review">
+              <field name="faculty_count" widget="statinfo" string="Faculty"/>
+            </button>
+        <button name="action_teaching" type="object" class="oe_stat_button" icon="fa-calendar" invisible="not may_review">
+              <field name="teaching_count" widget="statinfo" string="Faculty Assignments"/>
+            </button>
+      </xpath>
+      <xpath expr="//sheet" position="inside">
+        <group string="Current Teaching" invisible="not may_summarize">
+          <field name="faculty_count" string="Distinct Faculty"/>
+          <field name="teaching_count" string="Assignments"/>
+        </group>
+      </xpath>
+    </field>
+  </record>
+  <record id="batch_teaching_links" model="ir.ui.view">
+    <field name="name">gt.cu.batch_teaching_links</field>
+    <field name="model">gt.cu.batch</field>
+    <field name="inherit_id" ref="batch_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//header" position="inside">
+        <button name="action_assign_faculty" type="object" string="Assign Faculty" invisible="not may_assign" groups="gt_college_university.group_hod"/>
+      </xpath>
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button name="action_faculty" type="object" class="oe_stat_button" icon="fa-users" invisible="not may_review">
+              <field name="faculty_count" widget="statinfo" string="Assigned Faculty"/>
+            </button>
+        <button name="action_teaching" type="object" class="oe_stat_button" icon="fa-calendar" invisible="not may_review">
+              <field name="teaching_count" widget="statinfo" string="Faculty Assignments"/>
+            </button>
+      </xpath>
+      <xpath expr="//sheet" position="inside">
+        <group string="Current Teaching" invisible="not may_summarize">
+          <field name="faculty_count" string="Distinct Faculty"/>
+          <field name="teaching_count" string="Assignments"/>
+        </group>
+      </xpath>
+    </field>
+  </record>
+  <record id="semester_teaching_links" model="ir.ui.view">
+    <field name="name">gt.cu.semester_teaching_links</field>
+    <field name="model">gt.cu.semester</field>
+    <field name="inherit_id" ref="semester_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//header" position="inside">
+        <button name="action_assign_faculty" type="object" string="Assign Faculty" invisible="not may_assign" groups="gt_college_university.group_hod"/>
+      </xpath>
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button name="action_faculty" type="object" class="oe_stat_button" icon="fa-users" invisible="not may_review">
+              <field name="faculty_count" widget="statinfo" string="Faculty"/>
+            </button>
+        <button name="action_teaching" type="object" class="oe_stat_button" icon="fa-calendar" invisible="not may_review">
+              <field name="teaching_count" widget="statinfo" string="Faculty Assignments"/>
+            </button>
+      </xpath>
+      <xpath expr="//sheet" position="inside">
+        <group string="Current Teaching" invisible="not may_summarize">
+          <field name="faculty_count" string="Distinct Faculty"/>
+          <field name="teaching_count" string="Assignments"/>
+        </group>
+      </xpath>
+    </field>
+  </record>
+</odoo>
