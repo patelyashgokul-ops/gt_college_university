@@ -17,6 +17,13 @@ class MeritCase(IdentityCase):
         app.action_approve()
         return app
 
+    def publish(self, run):
+        seats = self.env['gt.cu.seat.list'].with_user(self.reg).browse(run.action_allocate_seats()['res_id'])
+        seats.action_review()
+        seats.action_approve()
+        seats.action_publish()
+        return seats
+
     def generate(self):
         return self.runs.browse(self.pool.action_generate_merit()['res_id'])
 
@@ -32,6 +39,7 @@ class TestMerit(MeritCase):
         self.assertFalse(run.tie_count)
         with self.assertRaises(ValidationError):
             lower.with_user(self.reg).action_offer()
+        self.publish(run)
         higher.with_user(self.reg).action_offer()
         revised = self.generate()
         self.assertEqual((revised.ranked_count, revised.free_seats, revised.inside), (1, 0, 0))
@@ -81,6 +89,7 @@ class TestMerit(MeritCase):
         first = self.approved(1).with_user(self.reg)
         second = self.approved(2, '400')
         run = self.generate()
+        self.publish(run)
         first.action_offer()
         first.write({'reason': 'Release reserved seat'})
         first.action_withdraw()

@@ -44,6 +44,7 @@ class TestTieRule(MeritCase):
         self.assertFalse(result._can_offer())
         with self.assertRaises(ValidationError):
             self.a.with_user(self.reg).action_offer()
+        self.publish(again)
         self.b.with_user(self.reg).action_offer()
 
     def test_ordered_values_and_change(self):

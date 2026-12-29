@@ -30,6 +30,7 @@ class TestSeatList(MeritCase):
         last = self.approved(3, '360')
         run = self.generate()
         original = self.allocate(run)
+        self.publish(run)
         first.action_offer()
         self.assertFalse(original.current)
         full = self.allocate(run)

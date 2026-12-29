@@ -19,3 +19,4 @@ from . import test_processing
 from . import test_merit
 from . import test_tie_rule
 from . import test_seat_list
+from . import test_merit_publication
