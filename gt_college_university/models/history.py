@@ -16,6 +16,9 @@ CATEGORIES = [
     ('notification', 'Notification Management'),
 ]
 ACTIONS = [
+    ('faculty_active', 'Faculty Activated'), ('inactive', 'Faculty Marked Inactive'), ('restored', 'Faculty Restored'),
+    ('teaching_created', 'Faculty Assigned'), ('teaching_scheduled', 'Faculty Assignment Scheduled'),
+    ('teaching_ended', 'Faculty Assignment Ended'), ('replaced', 'Faculty Replaced'),
     ('batch_activated', 'Batch Activated and Requirements Preserved'),
     ('generated', 'Semesters Generated'), ('completed', 'Completed'),
     ('program_activated', 'Program Activated'),
@@ -41,7 +44,14 @@ GRANT = 'user_id role department_id intake_id term_id date_from date_to status'.
 MASK = set('administrative_notes phone alternate_phone email administrative_email examination_contact_id admission_contact_id '
            'contact_id document_contact registration_number'.split())
 POLICY = {'gt.cu.institution': ('institution', PROFILE), 'gt.cu.assignment': ('roles', GRANT)}
+MASK.update(('consultation', 'qualifications', 'notes', 'photo'))
 POLICY.update({
+    'gt.cu.faculty': ('academic', (
+        'name code user_id department_id designation faculty_type joining_date qualification specialization '
+        'experience qualifications description email phone office consultation administrative_notes photo active status').split()),
+    'gt.cu.teaching': ('academic', (
+        'name faculty_id user_id department_id program_id year_id batch_id semester_id date_from date_to '
+        'notes ended_by ended_on end_reason previous_id cancelled status').split()),
     'gt.cu.batch': ('academic', (
         'name code program_id department_id year_id session_id start_date end_date coordinator_id description '
         'administrative_notes status active program_name program_code degree_title level approved_months '
@@ -216,8 +226,13 @@ class ProtectedHistory(models.AbstractModel):
             categories.extend(['institution', 'roles'])
         if 'registrar' in self.env['gt.cu.assignment']._current().mapped('role'):
             categories.append('academic')
-        return (native & Domain(prefix + 'company_id', '=', self.env.company.id)
-                & Domain(prefix + 'category', 'in', categories))
+        visible = Domain(prefix + 'category', 'in', categories)
+        heads = self.env['gt.cu.assignment']._current()._headed()
+        if heads and 'academic' not in categories:
+            teaching = self.env['gt.cu.teaching'].sudo().search([('department_id', 'in', heads.ids)])
+            visible |= (Domain(prefix + 'model_name', '=', 'gt.cu.teaching')
+                        & Domain(prefix + 'record_id', 'in', teaching.ids))
+        return native & Domain(prefix + 'company_id', '=', self.env.company.id) & visible
 
     @api.model_create_multi
     def create(self, vals_list):

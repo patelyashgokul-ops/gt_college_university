@@ -23,6 +23,17 @@ class Scope(models.AbstractModel):
     def _role_domain(self, role, grants):
         name = self._name.removeprefix('gt.cu.')
         company = self.env.company
+        if name in ('faculty', 'teaching'):
+            if role == 'registrar':
+                return Domain.TRUE
+            if role == 'hod':
+                scope = Domain('department_id', 'in', grants._headed().ids)
+                return scope & Domain('status', '!=', 'draft') if name == 'faculty' else scope
+            if role == 'faculty':
+                return Domain('user_id', '=', self.env.uid) & Domain('status', '=', 'active')
+            return Domain.FALSE
+        if role == 'hod' and name == 'academic.year':
+            return Domain('status', '=', 'open') if grants._headed() else Domain.FALSE
         if role == 'registrar' or role == 'finance':
             return Domain.TRUE
         if name in ('department', 'program', 'batch', 'semester') and role in ('principal', 'management'):

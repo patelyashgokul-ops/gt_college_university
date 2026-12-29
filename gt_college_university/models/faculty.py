@@ -525,3 +525,110 @@ class TeachingWizard(models.TransientModel):
             return self._appoint(self.replacement_id, self.effective, self.date_to, row, event)._open()
         return row._open()
 
+
+class TeachingLinks(models.AbstractModel):
+    _name = 'gt.cu.teaching.links'
+    _description = 'Teaching responsibilities'
+
+    faculty_count = fields.Integer(compute='_faculty_counts')
+    teaching_count = fields.Integer(compute='_faculty_counts')
+    may_assign = fields.Boolean(compute='_faculty_counts')
+    may_review = fields.Boolean(compute='_faculty_counts')
+    may_summarize = fields.Boolean(compute='_faculty_counts')
+
+    def _teaching_defaults(self):
+        values = {PERIODS[self._name]: self.id}
+        for key in ('department_id', 'program_id', 'batch_id', 'year_id'):
+            if key in self._fields:
+                values[key] = self[key].id
+        return values
+
+    @api.depends_context('company', 'uid')
+    def _faculty_counts(self):
+        grants = self.env['gt.cu.assignment']._current()
+        heads = grants._headed()
+        roles_now = set(grants.mapped('role'))
+        summary = bool(roles_now & {'principal', 'management'})
+        key = PERIODS[self._name]
+        rows = self.env[TEACHING]
+        if summary:
+            rows = rows.sudo()
+        grouped = {}
+        if self.ids and rows.has_access('read'):
+            grouped = {obj.id: (count, total) for obj, count, total in rows._read_group(
+                [(key, 'in', self.ids), ('company_id', '=', self.env.company.id), ('status', '=', 'active')],
+                [key], ['faculty_id:count_distinct', '__count'])}
+        for row in self:
+            row.faculty_count, row.teaching_count = grouped.get(row.id, (0, 0))
+            dept = row if key == 'department_id' else row.department_id
+            row.may_review = dept in heads or 'registrar' in roles_now
+            row.may_summarize = summary and not row.may_review
+            state = row.status if key in ('batch_id', 'semester_id') else row.state
+            row.may_assign = dept in heads and row.active and state in ('active', 'open')
+
+    def action_assign_faculty(self):
+        self.ensure_one()
+        return dialog(self, self.env._("Assign Faculty"), **self._teaching_defaults())
+
+    def _current_domain(self):
+        self.ensure_one()
+        self.check_access('read')
+        return [(PERIODS[self._name], '=', self.id), ('status', '=', 'active')]
+
+    def action_faculty(self):
+        ids = self.env[TEACHING].search(self._current_domain()).faculty_id.ids
+        return dict(window(FACULTY, self.env._("Assigned Faculty"), [('id', 'in', ids)]), context={'create': False})
+
+    def action_teaching(self):
+        return window(TEACHING, self.env._("Faculty Assignments"), self._current_domain())
+
+
+class Department(models.Model):
+    _name = 'gt.cu.department'
+    _inherit = [_name, 'gt.cu.teaching.links']
+
+    def _archive_dependencies(self):
+        review(self, 'department_id')
+        super()._archive_dependencies()
+
+
+class Program(models.Model):
+    _name = 'gt.cu.program'
+    _inherit = [_name, 'gt.cu.teaching.links']
+
+    def _archive_dependencies(self):
+        review(self, 'program_id')
+        super()._archive_dependencies()
+
+
+class Batch(models.Model):
+    _name = 'gt.cu.batch'
+    _inherit = [_name, 'gt.cu.teaching.links']
+
+    def _check_completion(self):
+        review(self, 'batch_id')
+        super()._check_completion()
+
+
+class Semester(models.Model):
+    _name = 'gt.cu.semester'
+    _inherit = [_name, 'gt.cu.teaching.links']
+
+    def _check_completion(self):
+        review(self, 'semester_id')
+        super()._check_completion()
+
+    def _before_edit(self, vals):
+        if vals.keys() & {'start_date', 'end_date', 'year_id', 'teaching_start', 'teaching_end'}:
+            require(not self.env[TEACHING].sudo().search_count([('semester_id', '=', self.id)], limit=1),
+                    self.env._("Preserve the academic calendar referenced by teaching history."))
+        super()._before_edit(vals)
+
+
+class Year(models.Model):
+    _inherit = 'gt.cu.academic.year'
+
+    def _check_dependencies(self):
+        review(self, 'year_id')
+        super()._check_dependencies()
+

@@ -2,7 +2,7 @@
     'name': 'College & University',
     'description': 'College & University Management System',
     'summary': 'Manage admissions, semester credits, fees, examinations, re-exams and academic transcripts.',
-    'version': '20.0.1.10.0',
+    'version': '20.0.1.11.0',
     'images': [
         'static/description/banner.png',
         'static/description/overview.png',
