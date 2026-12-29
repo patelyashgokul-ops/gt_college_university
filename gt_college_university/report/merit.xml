@@ -61,7 +61,7 @@
                     <div class="foot">
                         <span class="right">Page <span t-out="rows_index + 1"/> of <span t-out="len(pages)"/></span>
                         <strong t-out="total"/> <span t-out="'waiting' if waiting else 'selected'"/> ·
-                        <span t-out="doc.capacity"/> seats · <span t-out="doc.run_id.name"/>
+                        <span t-out="doc.capacity"/> <span t-out="'seat' if doc.capacity == 1 else 'seats'"/> · <span t-out="doc.run_id.name"/>
                     </div>
                 </div>
             </div>
