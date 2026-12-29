@@ -232,3 +232,31 @@ class TestAllocation(FacultyCase):
         self.a1._cancel('Semester postponed')
         self.assertFalse(line.with_user(self.k.user_id)._can_teach())
         self.assertFalse(self.a1.with_user(self.principal).has_access('read'))
+
+    def test_change_wizard_and_approval(self):
+        line = self.add()
+        other = self.assign(self.n)
+        with self.assertRaises(AccessError):
+            line.write(dict(credits=10))
+        self.a1.action_confirm()
+        self.assertEqual(self.a1.with_user(self.principal).assigned, 1)
+        action = self.a1.action_change()
+        wizard = self.teaching.env[action['res_model']].with_context(**action['context']).create(dict(
+            line_id=line.id, assignment_id=other.id, effective='2026-09-16', reason='Staff rotation'))
+        self.assertIn(other, wizard.eligible_ids)
+        self.assertEqual(wizard.actor_id, self.head)
+        wizard.action_apply()
+        self.assertEqual(line.assignment_id, other)
+        self.assertEqual(line.faculty_id, self.k)
+        self.assertEqual(len(line.period_ids), 2)
+
+    def test_multiple_groups(self):
+        a = self.curriculum()
+        g = self.group(code='ELEC02')
+        option = a.group_ids.line_ids[:1]
+        option.write(dict(group_id=g.id))
+        self.assertEqual((a.groups_count, a.required_electives, a.minimum, a.maximum), (2, 2, 23, 23))
+        with self.assertRaises(ValidationError):
+            a._selected_credits((a.line_ids - option).ids)
+        self.assertEqual(a._selected_credits(a.line_ids.ids), 23)
+        a.action_confirm()

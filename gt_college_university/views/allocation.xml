@@ -72,10 +72,10 @@
                             <field name="date_to" readonly="status != 'draft'"/>
                         </group>
                     </group>
-                    <group col="6" class="gt_cu_totals">
+                    <group col="3" class="gt_cu_totals">
                         <group><field name="offered"/><field name="required_count"/><field name="compulsory"/></group>
                         <group><field name="groups_count"/><field name="assigned"/><field name="missing"/></group>
-                        <group><field name="compulsory_credits"/><field name="minimum"/><field name="maximum"/></group>
+                        <group><field name="compulsory_credits"/><field name="minimum" string="Minimum Credits"/><field name="maximum" string="Maximum Credits"/></group>
                     </group>
                     <notebook>
                         <page string="Subject Allocation">
