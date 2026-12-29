@@ -32,6 +32,8 @@ class Line(models.Model):
         self._authorize('registrar')
         self._lock()
         self.program_id._lock()
+        require(self.semester <= self.program_id.total_semesters,
+                self.env._("The semester exceeds this program's total semesters."))
         require(not self.env['gt.cu.intake'].with_context(active_test=False).search_count([
             ('program_id', '=', self.program_id.id), ('version', '=', self.version), ('state', '=', 'active')]),
             'This curriculum has an activated intake. Create a new version.')

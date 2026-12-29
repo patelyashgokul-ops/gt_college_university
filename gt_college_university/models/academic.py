@@ -86,7 +86,9 @@ class Schedule(models.AbstractModel):
                     continue
                 event = 'reactivated' if vals['active'] else 'archived'
             else:
-                require(row.active and row.status == 'draft', self.env._("Only active drafts can be edited."))
+                repair = (set(vals) == {'program_id'} and vals['program_id'] and not row.program_id
+                          and row._name == 'gt.cu.admission.session')
+                require(row.active and (row.status == 'draft' or repair), self.env._("Only active drafts can be edited."))
             before = row._snapshot()
             super(Schedule, row).write(vals)
             row._event(event, before)
@@ -229,7 +231,16 @@ class AdmissionSession(models.Model):
     year_id = link('academic.year', string='Academic Year', index=True,
                    default=lambda self: self.env['gt.cu.academic.year'].current_year())
     year_status = fields.Selection(related='year_id.status', string='Academic Year Status', compute_sudo=False)
-    program_id = link('program', index=True)
+    program_id = link('program', index=True, required=False)
+    department_id = fields.Many2one(related='program_id.department_id', string='Department')
+
+    def _check_program(self):
+        program = self.program_id
+        require(program, self.env._("Please select an academic program before accepting new applications."))
+        program.check_access('read')
+        program._lock()
+        require(program.company_id == self.company_id and program.admissions_ready,
+                self.env._("Select an active program available for admissions in this institution."))
     admission_type = fields.Selection([
         ('regular', 'Regular Admission'), ('additional', 'Additional Intake'),
         ('late', 'Late Admission'), ('special', 'Special Admission')], default='regular', required=True)
@@ -248,13 +259,15 @@ class AdmissionSession(models.Model):
                               'Admission session code already exists for this academic year.')
 
     def _reference(self):
-        return f'{self.year_id.code} / {self.code}'
+        return f'{self.year_id.code} / {self.code}' + (
+            f' / {self.department_id.code} / {self.program_id.code}' if self.program_id else '')
 
     def _validate(self):
         super()._validate()
         for row in self:
             row.year_id.check_access('read')
-            row.program_id.check_access('read')
+            if row.program_id and row.active:
+                row._check_program()
             if row.status == 'draft' and row.active:
                 row.year_id._lock()
                 require(row.year_id.active and row.year_id.status != 'closed',
@@ -263,7 +276,7 @@ class AdmissionSession(models.Model):
                     self.env._("Application closing time must be later than opening time."))
 
     def _before_edit(self, vals):
-        if 'program_id' in vals and self.env['gt.cu.intake'].with_context(active_test=False).search_count(
+        if 'program_id' in vals and vals['program_id'] != self.program_id.id and self.env['gt.cu.intake'].with_context(active_test=False).search_count(
                 [('session_id', '=', self.id)], limit=1):
             raise ValidationError(self.env._("This session already has a linked intake."))
 
@@ -276,7 +289,8 @@ class AdmissionSession(models.Model):
 
     def _start(self, action, reason=None):
         require(self.year_id.active and self.year_id.status == 'open', self.env._("Open the academic year first."))
-        require(self.opens_at and self.closes_at and self.program_id.active and self.program_id.state == 'active'
+        self._check_program()
+        require(self.opens_at and self.closes_at
                 and self.company_id.active, self.env._("Activate the program and configure both application timestamps."))
         self._change(action, reason, status='open', opened_by=self.env.uid, opened_on=fields.Datetime.now())
 
@@ -310,8 +324,10 @@ class AdmissionSession(models.Model):
             return 'closed'
         if not self.year_id.active or self.year_id.status == 'closed':
             return 'year_closed'
-        if (self.status != 'open' or self.year_id.status != 'open' or not self.program_id.active
-                or self.program_id.state != 'active' or not self.opens_at or not self.closes_at):
+        program = self.program_id.sudo()
+        if (self.status != 'open' or self.year_id.status != 'open' or not program.admissions_ready
+                or program.company_id != self.company_id or self.company_id != self.env.company
+                or not self.opens_at or not self.closes_at):
             return 'unconfigured'
         return 'upcoming' if now < self.opens_at else 'expired' if now > self.closes_at else 'accepting'
 
@@ -322,8 +338,9 @@ class AdmissionSession(models.Model):
         labels = dict(self._fields['availability']._description_selection(self.env))
         return dict(allowed=code == 'accepting', code=code, message=labels[code])
 
+    @api.depends_context('company')
     @api.depends('opens_at', 'closes_at', 'status', 'active', 'company_id.active',
-                 'year_id.status', 'year_id.active', 'program_id.active', 'program_id.state')
+                 'year_id.status', 'year_id.active', 'program_id.admissions_ready')
     def _availability(self):
         now = fields.Datetime.now()
         for row in self:
@@ -341,7 +358,8 @@ class AdmissionSession(models.Model):
         closed = Domain('active', '=', False) | Domain('company_id.active', '=', False) | Domain('status', '=', 'closed')
         year = Domain('year_id.active', '=', False) | Domain('year_id.status', '=', 'closed')
         ready = Domain([('status', '=', 'open'), ('year_id.status', '=', 'open'),
-                        ('program_id.active', '=', True), ('program_id.state', '=', 'active'),
+                        ('program_id.admissions_ready', '=', True), ('program_id.company_id', '=', self.env.company.id),
+                        ('company_id', '=', self.env.company.id),
                         ('opens_at', '!=', False), ('closes_at', '!=', False)])
         eligible = ~closed & ~year & ready
         domains = {

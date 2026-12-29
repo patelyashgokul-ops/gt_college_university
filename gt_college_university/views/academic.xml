@@ -121,7 +121,7 @@
             <list  duplicate="0" delete="0">
                 <field name="name" string="Admission Session"/>
                 <field name="code"/>
-                <field name="year_id"/><field name="program_id"/><field name="admission_type"/>
+                <field name="year_id"/><field name="program_id"/><field name="department_id"/><field name="admission_type"/>
                 <field name="company_id"/>
                 <field name="opens_at"/>
                 <field name="closes_at"/>
@@ -146,7 +146,7 @@
         <field name="arch" type="xml">
             <search>
                 <field name="name"/><field name="code"/><field name="company_id"/>
-                <field name="year_id"/><field name="program_id"/><field name="admission_type"/>
+                <field name="year_id"/><field name="program_id"/><field name="department_id"/><field name="admission_type"/>
                 <filter name="upcoming" string="Upcoming" domain="[('availability','=','upcoming')]"/>
                 <filter name="accepting" string="Accepting Applications" domain="[('availability','=','accepting')]"/>
                 <filter name="expired" string="Deadline Passed" domain="[('availability','=','expired')]"/>
@@ -199,7 +199,12 @@
                             <field name="code" readonly="status != 'draft' or not active"/>
                             <field name="company_id" readonly="1" options="{'no_open':True}"/>
                             <field name="year_id" readonly="id" domain="[('company_id','=',company_id),('status','!=','closed')]" options="{'no_create':True}"/>
-                            <field name="program_id" readonly="status != 'draft' or not active" domain="[('company_id','=',company_id)]" options="{'no_create':True}"/>
+                            <div class="alert alert-warning" role="alert" colspan="2" invisible="program_id">
+                                Please select an academic program before accepting new applications.
+                            </div>
+                            <field name="program_id" readonly="not active or (status != 'draft' and program_id)"
+                                   domain="[('company_id','=',company_id),('admissions_ready','=',True)]" options="{'no_create':True}"/>
+                            <field name="department_id" options="{'no_open':True}"/>
                             <field name="admission_type" readonly="status != 'draft' or not active"/>
                         </group>
                         <group string="Application Period">
