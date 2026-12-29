@@ -18,13 +18,13 @@ class AcademicPolicy(models.Model):
     _editable = 'minimum maximum date_from date_to remarks'
     _inputs = _editable + ' semester_id name version previous_id revision_reason'
 
-    name = fields.Char('Policy Reference', required=True, readonly=True)
+    name = fields.Char('Policy Reference', required=True, readonly=True, default=lambda self: self.env._("New"))
     semester_id = link('semester', index=True)
     year_id = fields.Many2one(related='semester_id.year_id', store=True, index=True, string='Academic Year')
     department_id = fields.Many2one(related='semester_id.department_id', store=True, index=True)
     program_id = fields.Many2one(related='semester_id.program_id', store=True, index=True)
     batch_id = fields.Many2one(related='semester_id.batch_id', store=True, index=True)
-    version = fields.Integer('Policy Version', required=True, readonly=True)
+    version = fields.Integer('Policy Version', required=True, readonly=True, default=1)
     previous_id = link('policy', required=False, readonly=True)
     revision_reason = fields.Text(readonly=True)
     date_from = fields.Date('Effective From', required=True, index=True)
