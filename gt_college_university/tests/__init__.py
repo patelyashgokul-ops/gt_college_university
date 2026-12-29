@@ -13,3 +13,4 @@ from . import test_grading
 from . import test_policy_activation
 from . import test_application
 from . import test_online_application
+from . import test_document_review
