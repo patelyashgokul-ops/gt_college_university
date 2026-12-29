@@ -1,4 +1,5 @@
 from datetime import timedelta
+from uuid import uuid4
 
 from odoo import api, fields, models, tools
 from odoo.exceptions import AccessError, ValidationError
@@ -155,8 +156,8 @@ class Faculty(models.Model):
             require(row.experience >= 0, self.env._("Teaching experience cannot be negative."))
             require(not row.email or tools.email_normalize(row.email), self.env._("Enter a valid official email."))
             user = row.user_id.sudo()
-            if user and row.active and row.status != 'inactive':
-                require(user.active and not user.share and user.has_group('base.group_user')
+            if user:
+                require(row.status == 'inactive' or user.active and not user.share and user.has_group('base.group_user')
                         and row.company_id in user.company_ids, self.env._("Select an active internal user authorized for this institution."))
                 require(not self.sudo().with_context(active_test=False).search_count([
                     ('id', '!=', row.id), ('company_id', '=', row.company_id.id), ('user_id', '=', user.id)]),
@@ -171,7 +172,11 @@ class Faculty(models.Model):
         if not sequence:
             self.env.cr.execute('UPDATE res_company SET write_date=write_date WHERE id=%s', [company.id])
             sequence = seq.create(dict(name='Faculty', code=FACULTY, prefix='FAC-', padding=4, company_id=company.id))
-        return sequence.next_by_id()
+        code = sequence.next_by_id()
+        require(not self.sudo().with_context(active_test=False).search_count([
+            ('company_id', '=', company.id), ('code', '=', code)], limit=1),
+            self.env._("This faculty code already exists in the selected institution. Check the sequence."))
+        return code
 
     @api.model_create_multi
     @atomic
@@ -208,7 +213,7 @@ class Faculty(models.Model):
             else:
                 require(row.active, self.env._("Restore the profile before editing."))
                 if any(k in vals and vals[k] != row[k].id for k in ('user_id', 'department_id')):
-                    require(row.status != 'active' and not row.assignment_ids,
+                    require(row.status == 'draft' and not row.assignment_ids,
                             self.env._("User and department cannot change on active profiles or after teaching history."))
                 if 'joining_date' in vals and row.assignment_ids:
                     require(fields.Date.to_date(vals['joining_date']) == row.joining_date,
@@ -361,8 +366,14 @@ class Teaching(models.Model):
         ref = ' / '.join(filter(None, [self.faculty_id.code, self.department_id.code, self.program_id.code,
                                       self.year_id.code, self.batch_id.code, self.semester_id.code,
                                       str(self.date_from), str(self.date_to)]))
+        self._invalidate_counts()
         return self._record_event(action, before, reference=ref, role='Head of Department',
                                   reason=reason, effective=effective or self.date_from, origin=origin)
+
+    def _invalidate_counts(self):
+        self.faculty_id.invalidate_recordset(['current_ids', 'current_count', 'historical_count', 'scheduled_count'])
+        for key in ('department_id', 'program_id', 'batch_id', 'semester_id'):
+            self[key].invalidate_recordset(['faculty_count', 'teaching_count'])
 
     def _dialog(self, operation, title):
         self.check_access('read')
@@ -457,8 +468,6 @@ class TeachingWizard(models.TransientModel):
                                term.teaching_end or term.end_date or self.year_id.end_date)
 
     def _appoint(self, faculty, start, end, previous=None, origin=None):
-        from uuid import uuid4
-
         batch, year, term = self.batch_id, self.year_id, self.semester_id
         for obj in (faculty, self.department_id, self.program_id, batch, term, year):
             if obj:
