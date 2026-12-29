@@ -1,0 +1,130 @@
+<odoo>
+    <record id="view_department_list" model="ir.ui.view">
+        <field name="name">gt.cu.department.list</field>
+        <field name="model">gt.cu.department</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="not active">
+                <field name="code"/><field name="name"/><field name="company_id"/>
+                <field name="hod_id"/><field name="hod_status" widget="badge" decoration-warning="hod_status == 'vacant'"/>
+                <field name="email" widget="email"/><field name="phone" widget="phone"/>
+                <field name="state" widget="badge" decoration-success="state == 'active' and active"/>
+                <field name="active" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_department_search" model="ir.ui.view">
+        <field name="name">gt.cu.department.search</field>
+        <field name="model">gt.cu.department</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="code"/><field name="company_id"/><field name="hod_id"/><field name="email"/>
+                <filter name="live" string="Active Departments" domain="[('state','=','active'),('active','=',True)]"/>
+                <filter name="draft" string="Draft Departments" domain="[('state','=','draft'),('active','=',True)]"/>
+                <filter name="archived" string="Archived Departments" domain="[('active','=',False)]"/>
+                <separator/>
+                <filter name="with_head" string="With HOD" domain="[('hod_id','!=',False)]"/>
+                <filter name="without_head" string="Without HOD" domain="[('hod_id','=',False)]"/>
+                <separator/>
+                <filter name="mine" string="My Departments" domain="[('hod_id','=',uid)]"/>
+                <separator/>
+                <filter name="institution" string="Current Institution" domain="[('company_id','=',context.get('allowed_company_ids')[0])]"/>
+                <group>
+                    <filter name="company" string="Institution" context="{'group_by':'company_id'}"/>
+                    <filter name="head" string="Head of Department" context="{'group_by':'hod_id'}"/>
+                    <filter name="status" string="Status" context="{'group_by':'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_department_form" model="ir.ui.view">
+        <field name="name">gt.cu.department.form</field>
+        <field name="model">gt.cu.department</field>
+        <field name="arch" type="xml">
+            <form duplicate="0" delete="0">
+                <header>
+                    <button name="action_activate" type="object" string="Activate Department" class="btn-primary"
+                            invisible="not can_manage or not active or state != 'draft'"/>
+                    <button name="action_assign" type="object" string="Assign HOD" class="btn-primary"
+                            invisible="not can_manage or not active or state != 'active' or hod_id"/>
+                    <button name="action_change" type="object" string="Change HOD" invisible="not can_manage or not hod_id"/>
+                    <button name="action_end" type="object" string="End HOD Assignment" invisible="not can_manage or not hod_id"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button type="object" name="action_hod_history" class="oe_stat_button" icon="fa-users" invisible="not hod_count">
+                            <field name="hod_count" widget="statinfo" string="HOD History"/>
+                        </button>
+                        <button type="object" name="action_history" class="oe_stat_button" icon="fa-history" invisible="not history_count">
+                            <field name="history_count" widget="statinfo" string="Activity History"/>
+                        </button>
+                    </div>
+                    <field name="active" invisible="1"/><field name="can_manage" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title"><label for="name" string="Department Name"/>
+                        <h1><field name="name" placeholder="Department name"/></h1></div>
+                    <group>
+                        <group string="Department Information">
+                            <field name="code"/><field name="short_name"/><field name="company_id" readonly="1"/>
+                            <field name="established_year"/>
+                        </group>
+                        <group string="Head of Department">
+                            <field name="hod_status" widget="badge" decoration-warning="hod_status == 'vacant'" decoration-success="hod_status == 'assigned'"/>
+                            <field name="hod_id" options="{'no_open': True}"/>
+                            <field name="hod_start"/><field name="hod_end"/>
+                        </group>
+                    </group>
+                    <group string="Contact Information" col="4">
+                        <field name="email" widget="email"/><field name="phone" widget="phone"/><field name="office"/>
+                    </group>
+                    <notebook>
+                        <page string="Description"><group>
+                            <field name="description"/><field name="responsibilities"/>
+                            <field name="administrative_notes" groups="gt_college_university.group_registrar" invisible="not can_manage"/>
+                        </group></page>
+                        <page string="HOD History" groups="gt_college_university.group_registrar,gt_college_university.group_hod" invisible="not hod_count">
+                            <field name="appointment_ids" readonly="1">
+                                <list><field name="user_id"/><field name="date_from"/><field name="date_to"/>
+                                    <field name="status" widget="badge"/><field name="end_reason" groups="gt_college_university.group_registrar"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="System Information"><group>
+                            <field name="create_uid"/><field name="create_date"/><field name="write_uid"/><field name="write_date"/>
+                        </group></page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="department_kanban" model="ir.ui.view">
+        <field name="name">gt.cu.department.kanban</field>
+        <field name="model">gt.cu.department</field>
+        <field name="arch" type="xml">
+            <kanban quick_create="false">
+                <field name="active"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex align-items-center gap-2 p-2 mb-2" style="background:#FAF8F1;color:#122E47;border-left:4px solid #C29D56">
+                            <strong class="text-break"><field name="code"/></strong>
+                            <span class="ms-auto badge text-bg-secondary" t-if="!record.active.raw_value">Archived</span>
+                            <field t-else="" name="state" widget="badge"/>
+                        </div>
+                        <strong class="fs-5 text-break"><field name="name"/></strong>
+                        <field name="company_id" class="text-muted mb-2"/>
+                        <field name="hod_id" t-if="record.hod_id.raw_value"/>
+                        <span t-else="" class="text-warning">Head of Department not assigned.</span>
+                        <footer class="flex-wrap gap-2"><field name="email" class="text-break"/><field name="phone"/></footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+    <record id="act_department" model="ir.actions.act_window">
+        <field name="name">Departments</field>
+        <field name="res_model">gt.cu.department</field>
+        <field name="view_mode">list,kanban,form</field>
+    </record>
+    <menuitem id="go_department" name="Departments" parent="menu2" action="act_department" sequence="1"
+              groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_principal,gt_college_university.group_management,gt_college_university.group_faculty"/>
+</odoo>
