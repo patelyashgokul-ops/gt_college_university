@@ -2,7 +2,7 @@
     'name': 'College & University',
     'description': 'College & University Management System',
     'summary': 'Manage admissions, semester credits, fees, examinations, re-exams and academic transcripts.',
-    'version': '20.0.1.18.0',
+    'version': '20.0.1.19.0',
     'images': [
         'static/description/banner.png',
         'static/description/overview.png',
@@ -15,7 +15,7 @@
     'license': 'OPL-1',
     'price': 449.0,
     'currency': 'USD',
-    'depends': ['base', 'web', 'mail', 'account', 'base_report_wkhtmltox'],
+    'depends': ['base', 'web', 'mail', 'account', 'base_report_wkhtmltox', 'website'],
     'data': [
         'security/groups.xml', 'security/ir.access.csv',
         'views/college.xml', 'views/report.xml',
@@ -24,6 +24,7 @@
         'views/allocation.xml', 'views/policy.xml', 'views/exam_rules.xml', 'views/grading.xml',
         'views/policy_activation.xml',
         'report/application.xml',
+        'views/online_application.xml',
     ],
     'demo': ['demo/allocation.xml', 'demo/policy.xml'],
     'assets': {

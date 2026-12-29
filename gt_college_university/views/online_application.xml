@@ -1,0 +1,113 @@
+<odoo>
+    <data noupdate="1">
+        <record id="website_apply_menu" model="website.menu">
+            <field name="name">Apply</field>
+            <field name="url">/apply</field>
+            <field name="parent_id" ref="website.main_menu"/>
+            <field name="sequence">58</field>
+        </record>
+    </data>
+    <template id="apply_page" name="Admission application">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Admissions</t>
+            <div id="wrap" class="cu-apply">
+                <style>
+                    .cu-apply {background:#f3f6f9;color:#183348;padding:42px 16px 76px}
+                    .cu-apply .cu-content {max-width:850px;margin:auto}
+                    .cu-apply .cu-panel {background:white;border:1px solid #d8e1e7;padding:clamp(18px,4vw,36px);border-radius:14px}
+                    .cu-apply h1 {font-size:clamp(28px,4vw,38px);letter-spacing:-.03em;color:#163452}
+                    .cu-apply h2 {font-size:20px;color:#163452;margin:0 0 18px}
+                    .cu-apply .cu-kicker {font-weight:700;color:#096c60;letter-spacing:.1em;font-size:13px;text-transform:uppercase}
+                    .cu-apply label {display:block;font-weight:600;margin-bottom:6px}
+                    .cu-apply .form-control,.cu-apply .form-select {border-color:#bdcbd6;border-radius:7px;min-height:44px}
+                    .cu-apply .cu-submit {background:#096c60;color:white;padding:11px 22px;border-radius:7px;font-weight:600}
+                    .cu-apply hr {margin:28px 0;color:#8295a4}
+                    .cu-apply .cu-note {color:#496374}
+                    @media print {header,footer,.cu-apply .btn {display:none!important}.cu-apply {padding:0;background:white}}
+                </style>
+                <div class="cu-content">
+                    <p class="cu-kicker" t-out="request.env.website.sudo().company_id.name"/>
+                    <t t-if="mode == 'staff'">
+                        <h1>Admissions</h1>
+                        <p>Use Admissions → Applications in the College &amp; University app. Sign out to open the guest form.</p>
+                    </t>
+                    <t t-elif="mode == 'received'">
+                        <h1>Thank you for applying</h1>
+                        <p>We received your submission. Contact the admissions office if you need help.</p>
+                    </t>
+                    <section t-elif="mode == 'receipt'" class="cu-panel">
+                        <p class="cu-kicker">Application submitted</p>
+                        <h1 t-out="reference"/>
+                        <p class="cu-note">Submitted <span t-out="submitted"/> UTC</p>
+                        <hr/>
+                        <h2 t-out="applicant"/>
+                        <p t-out="program"/><p t-out="session_name"/>
+                        <p>Marks obtained <strong><t t-out="marks"/>/<t t-out="maximum"/></strong> · <strong><t t-out="score"/>%</strong></p>
+                        <p class="cu-note">Your photo, identity proof and marksheet were received. Admission requires separate approval.</p>
+                        <button type="button" class="btn cu-submit" onclick="window.print()">Print receipt</button>
+                        <a class="btn btn-link" href="/apply">My applications</a>
+                    </section>
+                    <t t-else="">
+                        <h1>Admission application</h1>
+                        <p t-if="guest" class="cu-note"><a href="/web/login?redirect=/apply">Sign in</a> to save drafts and print your receipt, or submit as a guest.</p>
+                        <p t-else="" class="cu-note">Applying as <strong t-out="account_name"/></p>
+                        <div t-if="previous" class="mb-4 d-flex flex-wrap gap-2">
+                            <a t-foreach="previous" t-as="item" class="btn btn-outline-secondary" t-att-href="'/apply/%s' % item[0]">
+                                <t t-out="'Resume draft' if item[2] else 'View receipt'"/> · <t t-out="item[1]"/>
+                            </a>
+                        </div>
+                        <div t-if="error" class="alert alert-danger" role="alert">
+                            <strong t-out="error"/> Reattach any new files before trying again.
+                        </div>
+                        <div t-if="not has_open" class="cu-panel">
+                            <h2>Applications are closed</h2>
+                            <p class="mb-0">Contact the admissions office for the next application period.</p>
+                        </div>
+                        <form t-else="" class="cu-panel" action="/apply" method="post" enctype="multipart/form-data">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <label for="intake">Program and admission session</label>
+                            <select name="intake" id="intake" class="form-select" required="required">
+                                <option value="">Choose an intake</option>
+                                <option t-foreach="choices" t-as="choice" t-att-value="choice[0]" t-att-selected="choice[0] == selected"
+                                        t-att-disabled="not choice[2]" t-out="choice[1] + ('' if choice[2] else ' · Closed')"/>
+                            </select>
+                            <hr/>
+                            <h2>Personal details</h2>
+                            <div class="row g-3">
+                                <div t-if="guest" class="col-md-6">
+                                    <label for="full_name">Full name</label>
+                                    <input id="full_name" name="full_name" class="form-control" maxlength="160" t-att-value="data.get('full_name')"/>
+                                </div>
+                                <div t-foreach="[('birth_date','Date of birth','date'),('phone','Phone','tel'),('email','Email','email')]" t-as="item" class="col-md-6">
+                                    <label t-att-for="item[0]" t-out="item[1]"/>
+                                    <input t-att-id="item[0]" t-att-name="item[0]" t-att-type="item[2]" class="form-control" maxlength="160" t-att-value="data.get(item[0])"/>
+                                </div>
+                            </div>
+                            <hr/>
+                            <h2>Previous examination</h2>
+                            <div class="row g-3">
+                                <div t-foreach="[('prior_exam','Examination name'),('marks','Marks obtained'),('maximum','Maximum marks')]" t-as="item" class="col-md-4">
+                                    <label t-att-for="item[0]" t-out="item[1]"/>
+                                    <input t-att-id="item[0]" t-att-name="item[0]" class="form-control" maxlength="160" t-att-value="data.get(item[0])" t-att-inputmode="'decimal' if item[0] != 'prior_exam' else 'text'"/>
+                                </div>
+                            </div>
+                            <hr/>
+                            <h2>Supporting documents</h2>
+                            <p class="cu-note">Use JPEG or PNG for your photo. Proof and marksheet can also be PDFs. Maximum 5 MB per file.</p>
+                            <div t-foreach="[('photo','Applicant photo'),('identity_proof','Identity proof'),('evidence','Marksheet')]" t-as="item" class="mb-3">
+                                <label t-att-for="item[0]"><t t-out="item[1]"/><span t-if="item[0] in saved" class="text-success"> · Saved</span></label>
+                                <input type="file" t-att-id="item[0]" t-att-name="item[0]" class="form-control" t-att-accept="'image/jpeg,image/png' if item[0]=='photo' else 'image/jpeg,image/png,application/pdf'"/>
+                            </div>
+                            <hr/>
+                            <p class="cu-note">Complete all fields before submitting. Submitted details are locked for review.</p>
+                            <div class="d-flex gap-3 flex-wrap">
+                                <button type="submit" name="operation" value="submit" class="btn cu-submit">Submit Application</button>
+                                <button t-if="not guest" type="submit" name="operation" value="draft" class="btn btn-outline-secondary" formnovalidate="formnovalidate">Save Draft</button>
+                            </div>
+                        </form>
+                    </t>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>

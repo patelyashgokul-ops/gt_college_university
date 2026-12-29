@@ -457,6 +457,9 @@
                         <field name="code" readonly="state != 'draft'"/>
                         <field name="program_id" readonly="state != 'draft'"/>
                         <field name="cohort" readonly="state != 'draft'"/>
+                        <field name="online_enabled" readonly="1"/>
+                        <button name="action_enable_online" type="object" string="Enable Online Applications" groups="gt_college_university.group_registrar" invisible="state != 'active' or online_enabled"/>
+                        <button name="action_disable_online" type="object" string="Disable Online Applications" groups="gt_college_university.group_registrar" invisible="state != 'active' or not online_enabled"/>
                         <field name="version" readonly="state != 'draft'"/>
                         <field name="capacity" readonly="state != 'draft'"/>
                         <field name="start_date" readonly="state != 'draft'"/>
@@ -555,6 +558,7 @@
                         </group>
                     </group>
                     <group string="Submission" invisible="state == 'draft'">
+                        <field name="application_channel" invisible="not application_channel"/>
                         <field name="submitted_at"/><field name="submitted_by"/>
                         <field name="rank" invisible="not rank"/><field name="run_id" invisible="not run_id"/>
                         <field name="reason" groups="gt_college_university.group_registrar"/>

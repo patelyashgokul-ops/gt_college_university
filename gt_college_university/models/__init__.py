@@ -12,3 +12,4 @@ from . import academic, department, program, batch, faculty, subject, allocation
 from . import credit, policy
 from . import exam_rules, grading, policy_activation
 from . import application
+from . import online_application

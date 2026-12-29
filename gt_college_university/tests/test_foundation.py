@@ -42,7 +42,7 @@ class TestFoundation(TransactionCase):
         self.assertEqual(module.state, 'installed')
         self.assertEqual(module.category_id.name, 'Education and Training')
         self.assertEqual(set(module.dependencies_id.mapped('name')),
-                         {'base', 'web', 'account', 'mail', 'base_report_wkhtmltox'})
+                         {'base', 'web', 'account', 'mail', 'base_report_wkhtmltox', 'website'})
         self.assertEqual(set(module.dependencies_id.mapped('state')), {'installed'})
 
     def test_navigation(self):
