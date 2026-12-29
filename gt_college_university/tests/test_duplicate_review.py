@@ -158,3 +158,57 @@ class TestDuplicateReview(AcademicCase):
         self.assertFalse(a.env['gt.cu.duplicate.review'].search([]))
         with self.assertRaises(AccessError):
             a._check_identity()
+
+    def test_existing_person_across_programs(self):
+        first = self.candidate()
+        first._check_identity('STUDENT-004')
+        program = self.sessions.env['gt.cu.program'].create(dict(
+            name='Computer Science', code='BCS', department_id=self.program.department_id.id,
+            level='undergraduate', duration=3, total_semesters=6, required_credits=120, admissions_enabled=True))
+        program.action_activate()
+        session = self.sessions.create(dict(self.values, program_id=program.id, code='CS-REG', name='CS Intake'))
+        session.action_open()
+        second = self.sessions.env['gt.cu.intake'].create(dict(
+            name='BCS seats', code='CS1', capacity=1, program_id=program.id,
+            session_id=session.id, cohort='2026', version='1', start_date='2026-05-01', end_date='2026-06-30'))
+        second.action_activate()
+        self.grants.create(dict(user_id=self.officer.id, role='admissions', intake_id=second.id))
+        app = self.candidate(intake=second)
+        app._check_identity('STUDENT-004')
+        self.assertEqual(app.match_ids.candidate_id, first)
+        app.match_ids._resolve('linked', 'Verified returning student in another program')
+        self.assertEqual(app.identity_status, 'linked')
+        app._require_identity()
+        # Simulate the later eligibility decision only to exercise the existing enrollment integration.
+        app._put(state='verified')
+        second.with_user(self.officer).action_rank()
+        registrar = app.with_user(self.reg)
+        registrar.action_offer()
+        before = self.env['res.partner'].search_count([])
+        record = registrar.action_admit()
+        self.assertEqual(registrar.action_admit()['res_id'], record['res_id'])
+        enrollment = self.env['gt.cu.enrollment'].browse(record['res_id'])
+        self.assertEqual(enrollment.partner_id, first.partner_id)
+        self.assertEqual(enrollment.program_id, program)
+        self.assertEqual(second._available(), 0)
+        self.assertEqual(self.env['res.partner'].search_count([]), before)
+
+    def test_other_institution_is_excluded(self):
+        first = self.candidate()
+        first._check_identity('ONLY-123')
+        other = self.other.env['gt.cu.intake'].create(dict(
+            name='Other campus', code='CAMPUS', capacity=5, program_id=self.program_b.id,
+            session_id=self.second.id, cohort='2026', version='1', start_date='2026-06-01', end_date='2026-07-31'))
+        other.action_activate()
+        self.grants.with_context(allowed_company_ids=self.ids_ab[::-1]).create(
+            dict(user_id=self.officer.id, role='admissions', intake_id=other.id, company_id=self.ids_ab[1]))
+        person = self.env['res.partner'].create(dict(name='Raj Patel'))
+        with patch.object(fields.Datetime, 'now', return_value=self.second.opens_at):
+            app = self.apps.with_context(allowed_company_ids=self.ids_ab[::-1]).create(application_data(other, person))
+            app.action_submit()
+        for doc in app.document_ids:
+            doc.action_verify()
+        app._check_identity('ONLY-123')
+        self.assertFalse(app.match_ids)
+        self.assertEqual(app.identity_status, 'clear')
+        self.assertNotEqual(first.sudo().person_key, app.sudo().person_key)
