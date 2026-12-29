@@ -12,7 +12,7 @@ class ExamRules(models.Model):
     _order = 'id desc'
     _inputs = 'policy_id term_id'
     _numbers = 'internal_max external_max pass_total internal_min external_min repeat_limit'
-    _editable = _numbers + ' absence carry selection tie_break denominator'
+    _editable = _numbers + ' absence no_repeats carry selection tie_break denominator'
     _unique = models.Constraint('UNIQUE(policy_id)', 'This policy version already has examination rules.')
 
     policy_id = link('policy', index=True, string='Academic Policy')
@@ -38,6 +38,7 @@ class ExamRules(models.Model):
     absence = fields.Selection([('undecided', 'Undecided — Block Publication'),
                                 ('failure', 'Count as Failure'), ('deferred', 'Defer Attempt')], string='Absence')
     repeat_limit = fields.Integer('Maximum Repeats')
+    no_repeats = fields.Boolean('No Repeats Permitted')
     carry = fields.Selection([('carry', 'Carry Approved Internals'), ('fresh', 'Require New Internals')],
                              string='Internal Marks on Repeat')
     selection = fields.Selection([('latest', 'Latest'), ('best', 'Best Total')], string='Effective Attempt')
@@ -134,6 +135,8 @@ class ExamRules(models.Model):
                 self.env._("Choose the internal carry, effective attempt and failed-credit rules."))
         require(self.selection != 'best' or self.tie_break,
                 self.env._("Choose which attempt wins a tie for the best total."))
+        require(self.no_repeats == (self.repeat_limit == 0),
+                self.env._("Set a positive repeat limit or explicitly disallow repeats with a zero limit."))
         before = self.sudo()._snapshot()
         self._put(status='validated', validated_by=self.env.uid, validated_on=fields.Datetime.now())
         self._event('exam_validated', before)
@@ -163,6 +166,14 @@ class ExamRules(models.Model):
         require(self.status == 'validated', self.env._("Validate the examination rules first."))
         return dict({key: self[key] for key in self._editable.split()}, policy_id=self.policy_id.id,
                     version=self.version, rules_id=self.id, reference=self.name)
+
+    @api.model
+    def _for_policy(self, policy, on):
+        """Resolve only validated rules for the given frozen policy and effective date."""
+        policy.ensure_one()
+        return self.search([('policy_id', '=', policy.id), ('status', '=', 'validated'),
+                            ('policy_id.status', 'in', ['valid', 'superseded']),
+                            ('date_from', '<=', on), ('date_to', '>=', on)], limit=1)
 
     def _effective_attempt(self, attempts):
         """Select from ordered, counted attempts already evaluated by the caller."""

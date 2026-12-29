@@ -103,11 +103,33 @@ class TestExamRules(AllocationCase):
         self.assertEqual(old._decision(12, 53)['outcome'], 'passed')
         self.assertEqual(second._decision(12, 53)['outcome'], 'failed')
         self.assertLess(old.date_to, second.date_from)
+        self.assertEqual(old._for_policy(self.policy, old.date_to), old)
+        self.assertFalse(old._for_policy(self.policy, second.date_from))
+        self.assertEqual(second._for_policy(new, second.date_from), second)
+
+    def test_explicit_repeat_decision(self):
+        with self.assertRaises(ValidationError):
+            self.approve(repeat_limit=0)
+        rule = self.approve(repeat_limit=0, no_repeats=True)
+        with self.assertRaises(ValidationError):
+            rule._effective_attempt([dict(total=0), dict(total=70)])
+
+    def test_wrong_term(self):
+        other = self.term.create(dict(name='Other Term', code='OTHER', start_date=self.first.start_date,
+                                      end_date=self.first.end_date))
+        other.action_activate()
+        self.exam_grant._revoke('Changed assignment')
+        self.grants.create(dict(user_id=self.officer.id, role='examiner', term_id=other.id))
+        self.assertFalse(self.rule.search([]))
+        with self.assertRaises(AccessError):
+            self.rule.write(self.settings)
 
     def test_t74_scope(self):
         for actor in (self.portal, self.head, self.k.user_id, self.admin, self.principal):
             self.assertFalse(self.rule.with_user(actor).has_access('read'))
-        self.assertFalse(self.rule.with_context(allowed_company_ids=[self.b.id, self.a.id]).search([]))
+        with self.assertRaises(AccessError):
+            self.rule.with_context(allowed_company_ids=[self.b.id, self.a.id]).search([])
+        self.assertFalse(self.model.with_context(allowed_company_ids=[self.b.id, self.a.id]).search([]))
         with self.assertRaises(AccessError):
             self.rule.with_user(self.reg).write(self.settings)
         with self.assertRaises(AccessError):

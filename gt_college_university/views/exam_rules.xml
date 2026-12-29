@@ -73,6 +73,7 @@
                                 <group>
                                     <field name="absence" readonly="status != 'draft' or policy_status != 'valid'"/>
                                     <field name="repeat_limit" readonly="status != 'draft' or policy_status != 'valid'"/>
+                                    <field name="no_repeats" readonly="status != 'draft' or policy_status != 'valid'"/>
                                     <field name="carry" readonly="status != 'draft' or policy_status != 'valid'"/>
                                 </group>
                                 <group>

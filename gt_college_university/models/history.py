@@ -60,7 +60,7 @@ MASK.update(('academic_notes', 'consultation', 'qualifications', 'notes', 'photo
 POLICY.update({
     'gt.cu.exam.rules': ('academic', (
         'name policy_id term_id version program batch semester date_from date_to internal_max external_max '
-        'pass_total internal_min external_min absence repeat_limit carry selection tie_break denominator '
+        'pass_total internal_min external_min absence repeat_limit no_repeats carry selection tie_break denominator '
         'status validated_by validated_on').split()),
     'gt.cu.policy': ('academic', (
         'name year_id department_id program_id batch_id semester_id version date_from date_to minimum maximum '
