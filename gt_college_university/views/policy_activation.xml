@@ -1,0 +1,140 @@
+<odoo>
+    <record id="policy_settings_list" model="ir.ui.view">
+        <field name="name">gt.cu.policy.settings.list</field>
+        <field name="model">gt.cu.policy</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" decoration-muted="policy_state == 'superseded'">
+                <field name="name"/><field name="year_id"/><field name="program_id"/>
+                <field name="batch_id"/><field name="semester_id"/><field name="date_from"/><field name="date_to"/>
+                <field name="status" string="Credits" widget="badge"/>
+                <field name="policy_state" widget="badge" decoration-success="policy_state == 'active'"/>
+                <field name="activated_by" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="policy_settings_search" model="ir.ui.view">
+        <field name="name">gt.cu.policy.settings.search</field>
+        <field name="model">gt.cu.policy</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="year_id"/><field name="department_id"/>
+                <field name="program_id"/><field name="batch_id"/><field name="semester_id"/>
+                <filter name="draft" string="Draft" domain="[('policy_state','=','draft')]"/>
+                <filter name="reviewed" string="Reviewed" domain="[('policy_state','=','reviewed')]"/>
+                <filter name="active_policy" string="Active" domain="[('policy_state','=','active')]"/>
+                <filter name="historic" string="Superseded" domain="[('policy_state','=','superseded')]"/>
+                <group>
+                    <filter name="program" string="Program" context="{'group_by':'program_id'}"/>
+                    <filter name="batch" string="Batch" context="{'group_by':'batch_id'}"/>
+                    <filter name="status" string="Policy Status" context="{'group_by':'policy_state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="policy_settings_form" model="ir.ui.view">
+        <field name="name">gt.cu.policy.settings.form</field>
+        <field name="model">gt.cu.policy</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <form class="gt_cu_curriculum" create="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_review_policy" string="Review" type="object" class="btn-primary"
+                        groups="gt_college_university.group_registrar" invisible="policy_state in ('active','superseded')"/>
+                    <button name="action_activate_policy" string="Activate Policy" type="object" class="btn-primary"
+                        groups="gt_college_university.group_registrar" invisible="policy_state != 'reviewed'"
+                        confirm="Activate this policy for its effective period and freeze the reviewed settings?"/>
+                    <button name="action_revision" string="Create Revision" type="object" groups="gt_college_university.group_registrar" invisible="policy_state != 'active'"/>
+                    <button name="action_history" string="Activity History" type="object" groups="gt_college_university.group_registrar"/>
+                    <field name="policy_state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h1><field name="name"/></h1>
+                    <group>
+                        <group string="Academic Context">
+                            <field name="company_id" string="Institution" readonly="1"/>
+                            <field name="year_id"/><field name="department_id"/><field name="program_id"/>
+                            <field name="batch_id"/><field name="semester_id" readonly="1"/>
+                        </group>
+                        <group string="Policy Version">
+                            <field name="version"/><field name="date_from" readonly="1"/><field name="date_to" readonly="1"/>
+                            <field name="previous_id"/><field name="revision_reason" invisible="not previous_id"/>
+                            <field name="status" string="Credit Status" widget="badge"/>
+                        </group>
+                    </group>
+                    <div class="gt_cu_totals" invisible="status != 'review'">Credit review required. Check the revised curriculum before using this policy.</div>
+                    <div class="gt_cu_totals" invisible="policy_state != 'draft' or status == 'review'">Check credits, examination rules and grade bands. Set promotion and transcript choices, then choose Review.</div>
+                    <div class="gt_cu_totals" invisible="policy_state != 'reviewed'">Review passed. Changing the settings requires another review before activation.</div>
+                    <div class="gt_cu_totals" invisible="policy_state != 'active' or status == 'review'">Activated for the effective period shown. Use a revision for future changes.</div>
+                    <notebook>
+                        <page string="Promotion and Transcript" groups="gt_college_university.group_registrar">
+                            <group>
+                                <group string="Promotion Requirements">
+                                    <field name="promotion_credits" readonly="activated_on or status != 'valid'"/>
+                                    <field name="backlog_mode" readonly="activated_on or status != 'valid'"/>
+                                    <field name="backlog_limit" invisible="backlog_mode != 'limited'" readonly="activated_on or status != 'valid'"/>
+                                </group>
+                                <group string="Academic Transcript">
+                                    <field name="transcript_mode" readonly="activated_on or status != 'valid'"/>
+                                    <p colspan="2">Both formats use the same credit totals. All Attempts also shows earlier sittings.</p>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Credit Limits">
+                            <group><group><field name="minimum" readonly="1"/><field name="maximum" readonly="1"/>
+                                <field name="compulsory_credits"/><field name="achievable_min"/><field name="achievable_max"/>
+                            </group><group><field name="allocation_id"/><field name="validated_by"/><field name="validated_on"/>
+                                <field name="example"/><field name="message"/></group></group>
+                        </page>
+                        <page string="Examination Rules" groups="gt_college_university.group_registrar">
+                            <field name="exam_rules_ids" readonly="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="term_id"/><field name="status"/><field name="internal_max"/><field name="external_max"/>
+                                    <field name="internal_min"/><field name="external_min"/><field name="pass_total"/><field name="validated_by"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Attempts and GPA" groups="gt_college_university.group_registrar">
+                            <field name="exam_rules_ids" readonly="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="absence"/><field name="repeat_limit"/><field name="carry"/>
+                                    <field name="selection"/><field name="tie_break"/><field name="denominator"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Grading Scale" groups="gt_college_university.group_registrar">
+                            <field name="exam_rules_ids" readonly="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="scale_status"/><field name="scale_contents" widget="text"/>
+                                    <field name="scale_activated_by"/><field name="scale_activated_on"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Review and Activation">
+                            <group><group><field name="reviewed_by"/><field name="reviewed_on"/></group>
+                                <group><field name="activated_by"/><field name="activated_on"/></group></group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_policy_settings" model="ir.actions.act_window">
+        <field name="name">Academic Policy Settings</field>
+        <field name="res_model">gt.cu.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="policy_settings_search"/>
+        <field name="help" type="html"><p>Start in Credit Limits to create a semester policy version.</p></field>
+    </record>
+    <record id="action_policy_settings_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field><field name="view_mode">list</field>
+        <field name="view_id" ref="policy_settings_list"/><field name="act_window_id" ref="action_policy_settings"/>
+    </record>
+    <record id="action_policy_settings_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field><field name="view_mode">form</field>
+        <field name="view_id" ref="policy_settings_form"/><field name="act_window_id" ref="action_policy_settings"/>
+    </record>
+    <menuitem id="go_policy_settings" name="Academic Policy Settings" parent="academic_policies"
+              groups="group_registrar" action="action_policy_settings" sequence="30"/>
+</odoo>
