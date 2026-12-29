@@ -168,7 +168,7 @@ class Subject(models.Model):
             clean.append(self._clean(values, True))
         rows = super().create(clean)
         for row in rows:
-            row._event('created', {})
+            row.sudo()._event('created', {})
         return rows
 
     def _before_edit(self, vals):
@@ -228,6 +228,14 @@ class Subject(models.Model):
         self._put(state='active', version=1)
         self._freeze()
         self.sudo()._event('subject_active', before)
+
+    def action_revisions(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.env['gt.cu.subject.revision'].check_access('read')
+        return dict(type='ir.actions.act_window', name=self.env._("Revision History"),
+                    res_model='gt.cu.subject.revision', views=[(False, 'list'), (False, 'form')],
+                    domain=[('subject_id', '=', self.id)])
 
     def action_department(self):
         self.ensure_one()
