@@ -59,6 +59,7 @@ class MeritIntake(models.Model):
                       primary_tie=primary[scores[app.id]] > 1, tie_values=values.get(app.id),
                       approved_at=app.approved_at, tied=counts[score] > 1, projection=projection)
             app._put(state='waitlisted', rank=rank, run_id=run.id)
+        self._retire_seats()
         self._audit('Merit ranking', previous.name or '', run.name)
         return run._open()
 
