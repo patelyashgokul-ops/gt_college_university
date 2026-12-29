@@ -62,7 +62,7 @@ class TestSubject(ProgramCase):
     def test_p11_05(self):
         row = self.make()
         with self.assertRaisesRegex(ValidationError, 'already exists'):
-            self.subjects.with_user(self.other_head).create(dict(
+            self.subjects.with_user(self.other_head).with_context(allowed_company_ids=self.a.ids).create(dict(
                 code='MAT101', name='Another', department_id=self.com.id))
         self.assertEqual((row.department_id, row.credits), (self.cs, 4))
 
@@ -159,7 +159,11 @@ class TestSubject(ProgramCase):
         with self.assertRaises(ValidationError):
             row.write(dict(credits=5))
         self.assertEqual(row.credits, 4)
-        row.write(dict(credits=5, name='Mathematics I', change_reason='New curriculum'))
+        future = self.programs.env['gt.cu.academic.year'].create(dict(
+            name='2027-28', code='AY27', start_date='2027-07-01', end_date='2028-06-30'))
+        future.action_open()
+        row.write(dict(credits=5, year_id=future.id, name='Mathematics I', change_reason='New curriculum'))
+        self.assertEqual(row.revision_ids.sorted('version').mapped('year_id').ids, [self.year.id, future.id])
         self.assertEqual((line.approved_name, line.approved_credits), ('Mathematics', 4))
         self.assertEqual(row.revision_ids.sorted('version').mapped('credits'), [4, 5])
         with self.assertRaises(AccessError):
@@ -178,6 +182,12 @@ class TestSubject(ProgramCase):
     def test_p11_26(self):
         row = self.make(description='Algebra', objectives='Solve equations')
         self.assertEqual((row.description, row.objectives), ('Algebra', 'Solve equations'))
+        row.write(dict(syllabus_filename='outline.txt', syllabus=b'YWJj', administrative_notes='Private'))
+        row.action_activate()
+        with self.assertRaises(AccessError):
+            row.with_user(self.principal).read(['administrative_notes', 'syllabus'])
+        lines = row.env['gt.cu.history'].search(row._history_domain()).line_ids
+        self.assertEqual(lines.filtered(lambda line: line.field_name == 'syllabus').updated, 'Added')
 
     def test_p11_27(self):
         self.assertEqual(self.make().action_department()['res_id'], self.cs.id)
@@ -216,11 +226,14 @@ class TestSubject(ProgramCase):
         self.assertEqual(self.subjects.search([('my_department', '=', True), ('current_institution', '=', True)]), row)
         self.assertTrue(row.with_user(self.principal).has_access('read'))
         self.assertFalse(row.with_user(self.principal).has_access('write'))
+        self.grants.create(dict(user_id=self.officer.id, role='management'))
+        self.assertEqual(self.cs.with_user(self.officer).approved_subject_count, 1)
+        self.assertFalse(row.with_user(self.officer).has_access('read'))
         with self.assertRaises(ValidationError):
             row.write(dict(code='NEW', change_reason='Rename'))
 
     def test_p11_33(self):
-        row = self.make().with_user(self.other_head)
+        row = self.make().with_user(self.other_head).with_context(allowed_company_ids=self.a.ids)
         self.assertFalse(row.has_access('read'))
         with self.assertRaises(AccessError):
             row.write(dict(credits=7))
@@ -268,7 +281,7 @@ class TestSubject(ProgramCase):
         line = revised.line_ids.filtered(lambda l: l.field_name == 'credits')
         self.assertEqual((float(line.previous), float(line.updated)), (4, 5))
         self.assertEqual((revised.actor_id, revised.reason), (self.head, 'Curriculum approval'))
-        self.assertFalse(revised.with_user(self.other_head).has_access('read'))
+        self.assertFalse(revised.with_user(self.other_head).with_context(allowed_company_ids=self.a.ids).has_access('read'))
 
     def test_p11_42(self):
         row = self.make()

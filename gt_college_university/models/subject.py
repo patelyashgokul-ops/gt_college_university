@@ -172,6 +172,7 @@ class Subject(models.Model):
     def create(self, vals_list):
         self.check_access('create')
         clean = []
+        seen = set()
         for values in vals_list:
             self._owner(values.get('department_id'))
             if values.get('year_id'):
@@ -179,6 +180,9 @@ class Subject(models.Model):
             prepared = self._clean(values, True)
             prepared.pop('change_reason', None)
             require(prepared.get('active', True), self.env._("Create a draft before archiving."))
+            require(prepared['code'] not in seen,
+                    self.env._("Subject code %s appears twice in this import.", prepared['code']))
+            seen.add(prepared['code'])
             clean.append(prepared)
         rows = super().create(clean)
         for row in rows:
@@ -195,7 +199,8 @@ class Subject(models.Model):
                     ('state', '=', 'active'), '|', ('subject_id', '=', self.id), ('prerequisite_id', '=', self.id)])
                 require(not lines, self.env._("Review and archive active curriculum references first."))
         else:
-            require(self.active, self.env._("Restore this subject before editing it."))
+            adopting = not self.department_id and vals.keys() <= {'department_id', 'subject_type'}
+            require(self.active or adopting, self.env._("Restore this subject before editing it."))
         if self.state == 'active':
             require(vals.get('code', self.code) == self.code, self.env._("An approved subject code is permanent."))
             require(not self.department_id or vals.get('department_id', self.department_id.id) == self.department_id.id,
@@ -206,6 +211,8 @@ class Subject(models.Model):
         self.check_access('write')
         vals = dict(values)
         reason = vals.pop('change_reason', None)
+        if len(self) > 1 and 'code' in vals:
+            raise ValidationError(self.env._("Edit one subject code at a time."))
         for row in self.sorted('id'):
             row._lock()
             clean = row._clean(vals)

@@ -92,7 +92,7 @@
                             <field name="selectable_ids" invisible="1"/>
                             <field name="department_id" required="1" options="{'no_create':True}"
                                    readonly="version > 0 or (not active and department_id)" domain="[('id','in',selectable_ids)]"/>
-                            <field name="subject_type" readonly="not active"/>
+                            <field name="subject_type" readonly="not active and version > 0"/>
                             <field name="requirement" readonly="not active"/>
                         </group>
                         <group string="Credit Information">
@@ -100,7 +100,7 @@
                             <field name="credits" readonly="not active"/>
                             <field name="year_id" options="{'no_create':True}" readonly="not active" domain="[('company_id','=',company_id)]"/>
                             <field name="version" invisible="not version"/>
-                            <field name="change_reason" invisible="state != 'active' or not active or not can_manage"
+                            <field name="change_reason" invisible="state != 'active' or (not active and version > 0) or not can_manage"
                                    placeholder="Required for an academic revision"/>
                         </group>
                     </group>
