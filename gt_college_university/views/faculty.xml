@@ -12,7 +12,7 @@
           <field name="department_id"/>
           <field name="company_id"/>
           <field name="email"/>
-          <field name="current_count"/>
+          <field name="current_count" string="Active Assignments"/>
           <field name="status" widget="badge" decoration-success="status == 'active'" decoration-info="status in ('draft','scheduled')" decoration-warning="status == 'suspended'" decoration-muted="status in ('ended','inactive','cancelled')"/>
       </list>
     </field>
@@ -34,7 +34,7 @@
               </div>
             </div>
             <field name="email" widget="email" class="my-2 text-break"/>
-            <div class="d-flex justify-content-between"><span>Active Assignments · <strong><field name="current_count"/></strong></span><field name="status" widget="badge" decoration-success="status == 'active'" decoration-info="status in ('draft','scheduled')" decoration-warning="status == 'suspended'" decoration-muted="status in ('ended','inactive','cancelled')"/></div>
+            <div class="d-flex justify-content-between"><span>Active Assignments · <strong><field name="current_count" string="Active Assignments"/></strong></span><field name="status" widget="badge" decoration-success="status == 'active'" decoration-info="status in ('draft','scheduled')" decoration-warning="status == 'suspended'" decoration-muted="status in ('ended','inactive','cancelled')"/></div>
           </t>
         </templates>
       </kanban>
@@ -47,7 +47,7 @@
     <field name="arch" type="xml">
       <form duplicate="0" delete="0">
         <header>
-          <button name="action_activate" string="Activate Faculty" type="object" class="btn-primary" invisible="not active or not can_manage or status != 'draft'"/>
+          <button name="action_activate" string="Activate Faculty" type="object" class="btn-primary" invisible="not id or not active or not can_manage or status != 'draft'"/>
           <button name="action_assign_faculty" string="Assign Faculty" type="object" class="btn-primary" invisible="not can_assign"/>
           <button name="action_inactive" string="Mark Inactive" type="object" invisible="not can_manage or status != 'active'"/>
           <button name="action_activate" string="Reactivate Faculty" type="object" invisible="not can_manage or not active or status != 'inactive'"/>
@@ -56,7 +56,7 @@
         <sheet>
           <field name="active" invisible="1"/>
           <widget name="web_ribbon" title="Archived" invisible="active"/>
-          <div class="oe_button_box" name="button_box">
+          <div class="oe_button_box" name="button_box" invisible="not id">
             <button name="action_current_assignments" type="object" class="oe_stat_button" icon="fa-calendar" invisible="False">
               <field name="current_count" widget="statinfo" string="Current Assignments"/>
             </button>
@@ -71,13 +71,13 @@
             </button>
           </div>
           <field name="portrait" widget="image" class="oe_avatar" invisible="not portrait"/>
-          <div class="oe_title"><h1><field name="name" placeholder="Faculty Name"/></h1><field name="code"/></div>
+          <div class="oe_title"><h1><field name="name" placeholder="Faculty Name"/></h1><field name="code" required="0"/></div>
           <group>
             <group>
               <field name="company_id" readonly="1"/>
-              <field name="user_id" readonly="status == 'active' or assignment_ids" domain="[('share','=',False),('company_ids','in',[company_id])]" options="{'no_create':True}"/>
+              <field name="user_id" readonly="status != 'draft' or assignment_ids" domain="[('share','=',False),('company_ids','in',[company_id])]" options="{'no_create':True}"/>
               <field name="partner_id" options="{'no_open':True}"/>
-              <field name="department_id" readonly="status == 'active' or assignment_ids" domain="[('company_id','=',company_id),('state','=','active')]" options="{'no_create':True}"/>
+              <field name="department_id" readonly="status != 'draft' or assignment_ids" domain="[('company_id','=',company_id),('state','=','active')]" options="{'no_create':True}"/>
             </group>
             <group>
               <field name="designation"/>
@@ -221,7 +221,7 @@
           <field name="status" widget="statusbar"/>
         </header>
         <sheet>
-          <div class="oe_button_box" name="button_box">
+          <div class="oe_button_box" name="button_box" invisible="not id">
             <button name="action_faculty" type="object" class="oe_stat_button" icon="fa-user" invisible="False">
               <span class="o_stat_text">View Faculty</span>
             </button>
