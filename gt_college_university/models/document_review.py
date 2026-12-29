@@ -116,6 +116,8 @@ class ApplicationDocument(models.Model):
                 self.env._("Choose a different file for the replacement."))
         app._check_file(self.kind, value)
         self._put(current=False)
+        # Release the partial unique index before inserting the successor.
+        self.flush_recordset(['current'])
         new = app._new('application.document', application_id=app.id, kind=self.kind, content=value,
                        revision=self.revision + 1, uploaded_by=self.env.uid,
                        uploaded_at=fields.Datetime.now(), previous_id=self.id)
