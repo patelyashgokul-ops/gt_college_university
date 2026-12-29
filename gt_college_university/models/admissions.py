@@ -31,6 +31,7 @@ class Intake(models.Model):
         number = self.env['gt.cu.merit.run'].search_count([('intake_id', '=', self.id)]) + 1
         run = self._new('merit.run', name=f'{self.code}/{number}', intake_id=self.id, number=number)
         for rank, app in enumerate(apps, 1):
+            app._require_identity()
             self._new('merit.line', run_id=run.id, application_id=app.id, rank=rank,
                       score=app.score, submitted_at=app.submitted_at, name=app.name)
             app._put(state='waitlisted', rank=rank, run_id=run.id)
@@ -92,6 +93,7 @@ class Application(models.Model):
 
     def action_offer(self):
         self._decision('registrar', ['waitlisted'])
+        self._require_identity()
         require(self.intake_id.active and self.intake_id._available() > 0, 'No seats available.')
         require(self.partner_id.active, 'The applicant contact is archived.')
         require(self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1] == self,
@@ -116,9 +118,10 @@ class Application(models.Model):
         if self.state == 'admitted':
             return self.env['gt.cu.enrollment'].search([('application_id', '=', self.id)])._open()
         intake = self.intake_id
+        self._require_identity()
         require(intake.active and intake._available() >= 0 and self.run_id and self.partner_id.active,
                 'Check capacity and student eligibility.')
-        enrollment = self._new('enrollment', name=f'{intake.code}-{self.id:06}', partner_id=self.partner_id.id,
+        enrollment = self._new('enrollment', name=f'{intake.code}-{self.id:06}', partner_id=self._admission_partner().id,
                                application_id=self.id, program_id=intake.program_id.id, version=intake.version)
         self._change('admitted', 'Admission '+enrollment.name)
         return enrollment._open()

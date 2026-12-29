@@ -8,6 +8,8 @@ from .roles import PREFIX, ROLES, SCOPES
 # Relational paths from each existing business record to its authority.
 INTAKE = {'intake': 'id', 'application': 'intake_id', 'merit.run': 'intake_id',
           'application.document': 'application_id.intake_id',
+          'duplicate.review': 'application_id.intake_id',
+          'duplicate.wizard': 'application_id.intake_id',
           'document.wizard': 'document_id.application_id.intake_id',
           'merit.line': 'run_id.intake_id', 'merit.wizard': 'intake_id'}
 TERM = {'term': 'id', 'registration': 'term_id', 'offering': 'term_id',
@@ -95,6 +97,9 @@ class Scope(models.AbstractModel):
                         & Domain('status', '=', 'active') & Domain('program_id.admissions_ready', '=', True))
             if name == 'admission.session':
                 return Domain('id', 'in', scope.session_id.ids)
+            if name == 'duplicate.review':
+                return (Domain('application_id.intake_id', 'in', scope.ids)
+                        & Domain('candidate_id.intake_id', 'in', scope.ids))
             if name == 'academic.year':
                 return Domain('id', 'in', scope.session_id.year_id.ids)
             if name == 'program':
