@@ -9,3 +9,4 @@ from . import records
 from . import dashboard
 from . import res_company
 from . import academic, department, program, batch, faculty, subject, allocation, allocation_demo, allocation_links
+from . import credit, policy

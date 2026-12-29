@@ -122,6 +122,12 @@ class AcademicPolicy(models.Model):
         self.check_access('create')
         result = self.browse()
         for vals in vals_list:
+            vals = dict(vals)
+            term = self.env['gt.cu.semester'].browse(vals.get('semester_id'))
+            term.check_access('read')
+            for key in ('year_id', 'department_id', 'program_id', 'batch_id'):
+                if key in vals:
+                    require(term and vals.pop(key) == term[key].id, self.env._("Check the academic context of the semester."))
             if vals.keys() - set(self._editable.split()) - {'semester_id', 'company_id'}:
                 raise AccessError(self.env._("Select the semester. Policy scope and versions are assigned automatically."))
             result |= self._draft(vals)
@@ -172,7 +178,7 @@ class AcademicPolicy(models.Model):
             start = row.date_to + DAY
         return rows, start > self.date_to
 
-    def _refresh(self, validating=False, change=None):
+    def _refresh(self, validating=False):
         """Assess every curriculum segment. Pin prior approvals even across future cutovers."""
         rows, complete = self._coverage()
         focus = rows[:1]
@@ -261,9 +267,6 @@ class PolicyRevision(models.TransientModel):
         p.action_revision()
         return p._draft(dict(semester_id=p.semester_id.id, date_from=self.date_from, date_to=p.date_to,
                              minimum=p.minimum, maximum=p.maximum), p, reason_for(p, self.reason))._open()
-
-    # End of revision dialog.
-
 
 class CreditService(models.Model):
     _inherit = 'gt.cu.policy'

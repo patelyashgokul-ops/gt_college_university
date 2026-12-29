@@ -90,3 +90,21 @@ class DemoCurriculum(models.Model):
                 assignment_id=assignments['kamal' if code == 'MAT101' else 'neha'].id)))
         allocation.action_confirm()
 
+    @api.model
+    def _demo_limits(self):
+        if not self.env.su or self.env.ref('gt_college_university.demo_policy', False):
+            return
+        a = self.env.ref('gt_college_university.demo_allocation')
+        actor = self.env.ref('gt_college_university.demo_registrar')
+        token = roles._demo_date.set(date(2026, 9, 15))
+        try:
+            policies = self.env['gt.cu.policy'].with_context({}, allowed_company_ids=a.company_id.ids).with_user(actor)
+            if policies.search_count([('semester_id', '=', a.semester_id.id)]):
+                return
+            policy = policies.create(dict(semester_id=a.semester_id.id, minimum=18, maximum=24))
+            policy.action_validate()
+            self.env['ir.model.data'].create(dict(module='gt_college_university', name='demo_policy',
+                                                 model=policy._name, res_id=policy.id, noupdate=True))
+        finally:
+            roles._demo_date.reset(token)
+

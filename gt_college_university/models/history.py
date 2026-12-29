@@ -16,6 +16,10 @@ CATEGORIES = [
     ('notification', 'Notification Management'),
 ]
 ACTIONS = [
+    ('credit_created', 'Credit Configuration Created'), ('credit_saved', 'Credit Limits Saved'),
+    ('credit_validated', 'Credit Limits Validated'), ('credit_review', 'Credit Review Required'),
+    ('credit_refreshed', 'Credit Feasibility Refreshed'), ('policy_revision', 'Policy Revision Created'),
+    ('policy_superseded', 'Credit Configuration Superseded'),
     ('allocation_confirmed', 'Curriculum Confirmed'), ('allocation_revision', 'Curriculum Revision Created'),
     ('superseded', 'Curriculum Superseded'), ('group_added', 'Elective Group Added'),
     ('group_changed', 'Selection Requirement Changed'), ('subject_added', 'Subject Added'),
@@ -52,6 +56,9 @@ MASK = set('administrative_notes phone alternate_phone email administrative_emai
 POLICY = {'gt.cu.institution': ('institution', PROFILE), 'gt.cu.assignment': ('roles', GRANT)}
 MASK.update(('academic_notes', 'consultation', 'qualifications', 'notes', 'photo'))
 POLICY.update({
+    'gt.cu.policy': ('academic', (
+        'name year_id department_id program_id batch_id semester_id version date_from date_to minimum maximum '
+        'previous_id allocation_id allocation_version status validated_by validated_on').split()),
     'gt.cu.allocation': ('academic', (
         'name year_id department_id program_id batch_id semester_id version hod_id date_from date_to '
         'previous_id contents status confirmed_by confirmed_on').split()),

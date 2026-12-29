@@ -7,7 +7,7 @@ from .test_faculty import FacultyCase
 from .test_subject import DEMO
 
 
-class TestAllocation(FacultyCase):
+class AllocationCase(FacultyCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -42,6 +42,8 @@ class TestAllocation(FacultyCase):
                 self.add(code)
         return self.a1
 
+
+class TestAllocation(AllocationCase):
     def test_p12_01_02(self):
         a = self.a1
         self.assertEqual((a.status, a.company_id, a.department_id, a.program_id, a.year_id, a.batch_id),

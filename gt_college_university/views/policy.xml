@@ -1,0 +1,134 @@
+<odoo>
+    <record id="policy_list" model="ir.ui.view">
+        <field name="name">gt.cu.policy.list</field>
+        <field name="model">gt.cu.policy</field>
+        <field name="arch" type="xml">
+            <list delete="0" decoration-muted="status == 'superseded'">
+                <field name="name"/><field name="year_id"/><field name="department_id"/>
+                <field name="program_id"/><field name="batch_id"/><field name="semester_id"/>
+                <field name="minimum" string="Minimum"/><field name="maximum" string="Maximum"/>
+                <field name="compulsory_credits" optional="show"/>
+                <field name="achievable_min" string="Achievable Min"/><field name="achievable_max" string="Achievable Max"/>
+                <field name="status" widget="badge" decoration-success="status == 'valid'" decoration-danger="status in ('review','invalid')"/>
+                <field name="version"/><field name="date_from"/>
+            </list>
+        </field>
+    </record>
+    <record id="policy_search" model="ir.ui.view">
+        <field name="name">gt.cu.policy.search</field>
+        <field name="model">gt.cu.policy</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="year_id"/><field name="department_id"/>
+                <field name="program_id"/><field name="batch_id"/><field name="semester_id"/>
+                <filter name="institution" string="My Institution" domain="[('company_id','=',context.get('allowed_company_ids')[0])]"/>
+                <separator/>
+                <filter name="current" string="Current Academic Year" domain="[('year_id.is_current','=',True)]" groups="gt_college_university.group_registrar,gt_college_university.group_hod"/>
+                <separator/>
+                <filter name="draft" string="Draft" domain="[('validated_on','=',False)]"/>
+                <filter name="valid" string="Validated" domain="[('status','=','valid')]"/>
+                <filter name="pending" string="Pending Allocation" domain="[('status','=','pending')]"/>
+                <filter name="invalid" string="Invalid Configuration" domain="[('status','=','invalid')]"/>
+                <filter name="review" string="Review Required" domain="[('status','=','review')]"/>
+                <filter name="historical" string="Historical Versions" domain="[('status','=','superseded')]"/>
+                <group>
+                    <filter name="by_company_id" string="Institution" context="{'group_by':'company_id'}"/>
+                    <filter name="by_year_id" string="Academic Year" context="{'group_by':'year_id'}"/>
+                    <filter name="by_department_id" string="Department" context="{'group_by':'department_id'}"/>
+                    <filter name="by_program_id" string="Program" context="{'group_by':'program_id'}"/>
+                    <filter name="by_batch_id" string="Batch" context="{'group_by':'batch_id'}"/>
+                    <filter name="by_semester_id" string="Semester" context="{'group_by':'semester_id'}"/>
+                    <filter name="by_status" string="Validation Status" context="{'group_by':'status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="policy_form" model="ir.ui.view">
+        <field name="name">gt.cu.policy.form</field>
+        <field name="model">gt.cu.policy</field>
+        <field name="arch" type="xml">
+            <form class="gt_cu_curriculum" delete="0" duplicate="0">
+                <header>
+                    <button name="action_save_limits" type="object" string="Save Limits" invisible="validated_on" groups="gt_college_university.group_registrar"/>
+                    <button name="action_validate" type="object" string="Validate" class="btn-primary" invisible="status in ('valid','superseded')" groups="gt_college_university.group_registrar"/>
+                    <button name="action_revision" type="object" string="Create Revision" invisible="status not in ('valid','review')" groups="gt_college_university.group_registrar"/>
+                    <button name="action_allocation" type="object" string="View Subject Allocation" invisible="not allocation_id"/>
+                    <button name="action_versions" type="object" string="View History" invisible="not id"/>
+                    <field name="status" widget="badge" decoration-success="status == 'valid'" decoration-danger="status in ('invalid','review')"/>
+                </header>
+                <sheet>
+                    <h1><field name="name" placeholder="New credit limits"/></h1>
+                    <group string="Academic Context">
+                        <group>
+                            <field name="company_id" string="Institution" readonly="1"/>
+                            <field name="year_id" readonly="id" options="{'no_create':True}"/>
+                            <field name="department_id" readonly="id" options="{'no_create':True}"/>
+                            <field name="program_id" readonly="id" domain="[('department_id','=',department_id)] if department_id else []" options="{'no_create':True}"/>
+                            <field name="batch_id" readonly="id" domain="[('program_id','=',program_id)] if program_id else []" options="{'no_create':True}"/>
+                            <field name="semester_id" readonly="id" options="{'no_create':True}"
+                                domain="[('status','=','open')] + ([('batch_id','=',batch_id)] if batch_id else []) + ([('program_id','=',program_id)] if program_id else []) + ([('department_id','=',department_id)] if department_id else []) + ([('year_id','=',year_id)] if year_id else [])"/>
+                        </group>
+                        <group>
+                            <field name="date_from" readonly="validated_on"/><field name="date_to" readonly="validated_on"/>
+                            <field name="version"/><field name="allocation_id"/><field name="allocation_version"/>
+                        </group>
+                    </group>
+                    <div class="gt_cu_totals" invisible="not message"><field name="message" nolabel="1"/></div>
+                    <notebook>
+                        <page string="Credit Configuration">
+                            <group><group>
+                                <field name="minimum" readonly="validated_on"/><field name="maximum" readonly="validated_on"/>
+                                <field name="remarks" readonly="validated_on"/>
+                            </group><group string="Credit Summary">
+                                <field name="offered_credits"/><field name="compulsory_credits"/>
+                                <field name="achievable_min"/><field name="achievable_max"/>
+                                <field name="groups_count"/><field name="required_electives"/>
+                            </group></group>
+                        </page>
+                        <page string="Subject Summary">
+                            <group><field name="offered"/><field name="required_count"/></group>
+                            <field name="line_ids" readonly="1">
+                                <list create="0" edit="0" delete="0"><field name="code"/><field name="name"/><field name="version"/><field name="requirement"/><field name="group_id"/><field name="credits"/></list>
+                            </field>
+                        </page>
+                        <page string="Elective Group Summary">
+                            <field name="group_ids" readonly="1">
+                                <list create="0" edit="0" delete="0"><field name="code"/><field name="name"/><field name="available"/><field name="required_count"/><field name="minimum"/><field name="maximum"/></list>
+                            </field>
+                        </page>
+                        <page string="Validation Details">
+                            <group><field name="status"/><field name="message"/><field name="example"/>
+                                <field name="validated_by"/><field name="validated_on"/><field name="approved_ids" widget="many2many_tags"/></group>
+                        </page>
+                        <page string="Version History">
+                            <group><field name="previous_id"/><field name="revision_reason"/></group>
+                            <button name="action_versions" type="object" string="All Semester Versions" invisible="not id"/>
+                        </page>
+                        <page string="Activity History" groups="gt_college_university.group_registrar">
+                            <button name="action_history" type="object" string="Activity History" invisible="not id"/>
+                            <field name="history_count"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="policy_revision_form" model="ir.ui.view">
+        <field name="name">gt.cu.policy.revision.form</field>
+        <field name="model">gt.cu.policy.revision</field>
+        <field name="arch" type="xml">
+            <form><group><field name="policy_id"/><field name="date_from"/><field name="reason"/></group>
+                <footer><button name="action_confirm" type="object" class="btn-primary" string="Create Draft"/>
+                    <button special="cancel" string="Cancel"/></footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_credit_limits" model="ir.actions.act_window">
+        <field name="name">Credit Limits</field><field name="res_model">gt.cu.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html"><p>No credit limits have been configured for this semester. Enter the minimum and maximum registration credits.</p></field>
+    </record>
+    <menuitem id="academic_policies" name="Academic Policies" parent="menu6" sequence="35"/>
+    <menuitem id="go_credit_limits" name="Credit Limits" parent="academic_policies" action="action_credit_limits"
+              groups="group_registrar,group_hod,group_principal,group_management"/>
+</odoo>

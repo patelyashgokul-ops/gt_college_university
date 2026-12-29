@@ -1,0 +1,3 @@
+<odoo>
+    <function model="gt.cu.allocation" name="_demo_limits"/>
+</odoo>

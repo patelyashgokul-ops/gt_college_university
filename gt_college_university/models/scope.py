@@ -23,6 +23,12 @@ class Scope(models.AbstractModel):
     def _role_domain(self, role, grants):
         name = self._name.removeprefix('gt.cu.')
         company = self.env.company
+        if name == 'policy':
+            if role == 'hod':
+                return Domain('department_id', 'in', grants._headed().ids)
+            if role == 'management':
+                return Domain('validated_on', '!=', False)
+            return Domain.TRUE if role in ('registrar', 'principal') else Domain.FALSE
         if name in ('allocation', 'allocation.line', 'elective', 'responsibility'):
             path = '' if name == 'allocation' else 'allocation_id.'
             if role == 'hod':

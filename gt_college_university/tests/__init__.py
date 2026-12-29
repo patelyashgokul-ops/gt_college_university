@@ -7,3 +7,4 @@ from . import test_department
 from . import test_program, test_batch
 from . import test_faculty
 from . import test_subject, test_allocation
+from . import test_credit
