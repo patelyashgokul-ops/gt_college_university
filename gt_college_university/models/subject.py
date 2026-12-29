@@ -118,11 +118,13 @@ class Subject(models.Model):
         return vals
 
     def _owner(self, dept_id):
+        require(isinstance(dept_id, int) and dept_id > 0, self.env._("Please select an active department."))
         dept = self.env['gt.cu.department'].browse(dept_id)
         require(dept_id and dept.exists(), self.env._("Please select an active department."))
         if dept.sudo().company_id != self.env.company:
             raise ValidationError(self.env._("The selected department belongs to another institution."))
-        if not self.env.su and 'registrar' not in self.env['gt.cu.assignment']._current().mapped('role') and dept not in headed(self.env):
+        grants = self.env['gt.cu.assignment']._current()
+        if not self.env.su and 'registrar' not in grants.mapped('role') and dept not in grants._headed():
             raise AccessError(self.env._("You are not authorized to manage subjects for this department."))
         dept.check_access('read')
         dept._lock()
@@ -155,6 +157,7 @@ class Subject(models.Model):
         data.update(department_id=self.department_id.id, year_id=self.year_id.id)
         self._new('subject.revision', **data, subject_id=self.id, version=self.version,
                   reason=reason, actor_id=self.env.uid, effective=fields.Date.today())
+        self.invalidate_recordset(['revision_ids'])
 
     @api.model_create_multi
     @atomic
@@ -165,7 +168,10 @@ class Subject(models.Model):
             self._owner(values.get('department_id'))
             if values.get('year_id'):
                 self.env['gt.cu.academic.year'].browse(values['year_id']).check_access('read')
-            clean.append(self._clean(values, True))
+            prepared = self._clean(values, True)
+            prepared.pop('change_reason', None)
+            require(prepared.get('active', True), self.env._("Create a draft before archiving."))
+            clean.append(prepared)
         rows = super().create(clean)
         for row in rows:
             row.sudo()._event('created', {})
