@@ -95,7 +95,10 @@ class TestExamRules(AllocationCase):
         wizard = self.policy.env[action['res_model']].with_context(**action['context'])
         new = self.policy.browse(wizard.create(dict(date_from='2026-10-01', reason='Updated pass minimum')).action_confirm()['res_id'])
         new.action_validate()
-        second = self.model.create(dict(self.data, policy_id=new.id)).with_user(self.officer)
+        form = Form(self.model)
+        form.policy_id = new
+        form.term_id = self.term
+        second = form.save().with_user(self.officer)
         second.write(dict(self.settings, pass_total=66))
         second.action_validate()
         self.assertEqual(old._snapshot_rules(), snapshot)

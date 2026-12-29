@@ -171,9 +171,10 @@ class ExamRules(models.Model):
     def _for_policy(self, policy, on):
         """Resolve only validated rules for the given frozen policy and effective date."""
         policy.ensure_one()
-        return self.search([('policy_id', '=', policy.id), ('status', '=', 'validated'),
-                            ('policy_id.status', 'in', ['valid', 'superseded']),
-                            ('date_from', '<=', on), ('date_to', '>=', on)], limit=1)
+        # Only expose the scoped rule. Officers cannot search the credit policy table.
+        row = self.search([('policy_id', '=', policy.id), ('status', '=', 'validated'),
+                           ('date_from', '<=', on), ('date_to', '>=', on)], limit=1)
+        return row.filtered(lambda r: r.policy_status in ('valid', 'superseded'))
 
     def _effective_attempt(self, attempts):
         """Select from ordered, counted attempts already evaluated by the caller."""
