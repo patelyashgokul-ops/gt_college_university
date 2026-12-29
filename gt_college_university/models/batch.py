@@ -79,7 +79,7 @@ class Period(models.AbstractModel):
         self.check_access('create')
         result = self.browse()
         for values in vals_list:
-            vals = self._prepare(values)
+            vals = self.browse()._prepare(values)
             vals.pop('change_reason', None)
             require(vals.get('active', True), self.env._("Create an unarchived draft first."))
             row = super().create([vals])
