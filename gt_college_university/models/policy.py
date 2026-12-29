@@ -103,7 +103,7 @@ class AcademicPolicy(models.Model):
             require((s.teaching_start or s.start_date) <= p.date_from <= p.date_to <= (s.teaching_end or s.end_date),
                     self.env._("Keep the effective period inside the semester teaching dates."))
             prev = p.previous_id
-            if prev:
+            if prev and not p.validated_on:
                 require(prev.status in ('valid', 'review') and prev.date_from < p.date_from <= prev.date_to
                         and p.date_from >= roles.utc_today() and p.date_to == prev.date_to,
                         self.env._("Start the revision after its predecessor starts, no earlier than today, and retain its end."))
@@ -112,8 +112,10 @@ class AcademicPolicy(models.Model):
                     self.env._("A policy already covers this period. Edit the draft or create a revision."))
 
     def _event(self, action, before, reason=None, automatic=False, effective=None):
+        context = ' / '.join([self.name, self.department_id.code, self.program_id.code,
+                              self.semester_id.name, self.allocation_id.name or '-'])
         self.sudo()._record_event(action, before, reason=reason, effective=effective or self.date_from,
-                                  reference=f'{self.name} / {self.allocation_id.name or "-"}', version=str(self.version),
+                                  reference=context, version=str(self.version),
                                   role='Head of Department' if automatic else 'Registrar', automated=automatic)
 
     @api.model_create_multi

@@ -1,6 +1,7 @@
 from datetime import date
 
 from odoo.exceptions import AccessError, ValidationError
+from odoo.tests import Form
 
 from ..models.credit import combine, reachable
 from .test_allocation import AllocationCase
@@ -208,3 +209,28 @@ class TestCredit(AllocationCase):
         result = combine({0: ()}, [choices] * 4)
         self.assertEqual(len(result), 385)
         self.assertEqual(len(set(choices[1200])), 12)
+
+    def test_credit_form_and_cancellation(self):
+        self.curriculum().action_confirm()
+        form = Form(self.policies)
+        form.semester_id = self.first
+        form.minimum, form.maximum = 18, 24
+        p = form.save()
+        self.assertEqual((p.year_id, p.department_id, p.batch_id), (self.year, self.cs, self.batch))
+        p.action_validate()
+        self.a1._cancel('Academic calendar cancelled')
+        self.assertEqual(p.status, 'review')
+        self.assertEqual(self.check([])['code'], 'MISSING_ALLOCATION')
+        self.assertEqual(p.approved_ids, self.a1)
+
+    def test_compatible_revision(self):
+        line = self.add()
+        self.a1.action_confirm()
+        p = self.limits(4, 5)
+        p.action_validate()
+        line.subject_id.write(dict(credits=5, change_reason='Extended weekly schedule'))
+        new = self.alloc.browse(self.a1._revise(self.cutover, 'Revised schedule')['res_id'])
+        new.action_confirm()
+        self.assertEqual(p.status, 'valid')
+        self.assertEqual(self.check(line.ids)['total'], 4)
+        self.assertEqual(self.check(new.line_ids.ids, self.cutover, new)['total'], 5)
