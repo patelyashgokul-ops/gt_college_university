@@ -6,7 +6,7 @@ from odoo.exceptions import ValidationError
 from odoo.http import request
 from odoo.tools.binary import BinaryBytes
 
-from .models.foundation import require
+from ..models.foundation import require
 
 TEXT = ('full_name', 'email', 'phone', 'birth_date', 'prior_exam', 'marks', 'maximum')
 FILES = ('photo', 'identity_proof', 'evidence')
