@@ -1,6 +1,8 @@
 from datetime import timedelta
+from io import BytesIO
 from unittest.mock import patch
 
+from PIL import Image
 from psycopg2.errors import UniqueViolation
 
 from odoo import fields
@@ -12,7 +14,16 @@ from odoo.tools import mute_logger
 from .fixtures import make_profile
 
 
-class TestAcademic(TransactionCase):
+def application_data(intake, partner):
+    stream = BytesIO()
+    Image.new('RGB', (32, 32), 'blue').save(stream, 'PNG')
+    image = BinaryBytes(stream.getvalue(), 'example.png')
+    return dict(intake_id=intake.id, partner_id=partner.id, marks='410', maximum='500',
+                email='raj@example.com', phone='9999900123', birth_date='2006-01-02',
+                prior_exam='Class XII', photo=image, identity_proof=image, evidence=image)
+
+
+class AcademicCase(TransactionCase):
     """P06-01 through P06-39. P06-40 runs the module suite on install and upgrade."""
 
     @classmethod
@@ -66,6 +77,8 @@ class TestAcademic(TransactionCase):
             program_id=cls.program_b.id, opens_at='2026-06-01 03:30:00', closes_at='2026-07-31 18:29:00'))
         cls.second.action_open()
 
+
+class TestAcademic(AcademicCase):
     def wizard(self, row, action, **values):
         ctx = getattr(row, 'action_' + action)()['context']
         return row.env['gt.cu.schedule.wizard'].with_context(**ctx).create(values)
@@ -283,13 +296,13 @@ class TestAcademic(TransactionCase):
             self.assertTrue(intake.with_user(self.officer)._is_open())
         apps = assigned.env['gt.cu.application']
         partners = self.env['res.partner'].create([{'name': 'Candidate A'}, {'name': 'Candidate B'}])
-        values = dict(name='TEST-A', intake_id=intake.id, partner_id=partners[0].id,
-                      evidence=BinaryBytes(b'test', 'test.txt'), score=80)
+        values = application_data(intake, partners[0])
         with patch.object(fields.Datetime, 'now', return_value=self.session.closes_at):
             app = apps.create(values)
+            app.action_submit()
         with patch.object(fields.Datetime, 'now', return_value=self.session.closes_at + timedelta(seconds=1)):
             with self.assertRaises(ValidationError):
-                apps.create(dict(values, name='TEST-B', partner_id=partners[1].id))
+                apps.create(dict(values, partner_id=partners[1].id))
         self.session._close('Completed')
         self.year._close()
         self.assertEqual(app.intake_id.session_id.year_id, self.year)
