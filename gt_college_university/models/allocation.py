@@ -107,6 +107,9 @@ class Allocation(models.Model):
             a.offered_credits = credits(lines.mapped('credits'))
             a.compulsory_credits = credits(mandatory.mapped('credits'))
             ranges = [bounds(lines.filtered(lambda l: l.group_id == g), g.required_count) for g in a.group_ids]
+            if any(len(lines.filtered(lambda l: l.group_id == g)) < g.required_count for g in a.group_ids):
+                a.minimum = a.maximum = 0
+                continue
             a.minimum = credits([a.compulsory_credits] + [v[0] for v in ranges])
             a.maximum = credits([a.compulsory_credits] + [v[1] for v in ranges])
 
@@ -225,9 +228,14 @@ class Allocation(models.Model):
                                   version=str(self.version), reference=self.name, role='Head of Department')
 
     def _eligible(self, start, end):
-        if not self.semester_id or not start or not end:
+        if not self or not self.semester_id or not start or not end:
             return self.env['gt.cu.teaching']
         term = self.semester_id
+        users = self.env['gt.cu.faculty']._eligible_users()
+        grants = self.env['gt.cu.assignment'].sudo().search([
+            ('company_id', '=', self.env.company.id), ('user_id', 'in', users.ids),
+            ('role', '=', 'faculty'), ('status', '=', 'active'),
+            '|', ('date_to', '=', False), ('date_to', '>=', end)])
         return self.env['gt.cu.teaching'].search([
             ('company_id', '=', self.env.company.id), ('department_id', '=', term.department_id.id),
             ('program_id', '=', term.program_id.id), ('batch_id', '=', term.batch_id.id),
@@ -235,12 +243,13 @@ class Allocation(models.Model):
             ('cancelled', '=', False), ('date_from', '<=', start), ('date_to', '>=', end),
             ('faculty_id.active', '=', True), ('faculty_id.status', '=', 'active'),
             ('faculty_id.department_id', '=', term.department_id.id),
-            ('user_id', 'in', self.env['gt.cu.faculty']._eligible_users().ids),
+            ('user_id', 'in', grants.user_id.ids),
             '|', ('faculty_id.joining_date', '=', False), ('faculty_id.joining_date', '<=', start)
         ]).filtered(lambda t: t.user_id == t.faculty_id.user_id and t.user_id != self.env.user)
 
     def _ready(self):
         self._validate()
+        require(self.date_to >= roles.utc_today(), self.env._("The allocation period has ended."))
         require(self.line_ids, self.env._("Add at least one subject."))
         for group in self.group_ids:
             group._capacity()
@@ -272,6 +281,7 @@ class Allocation(models.Model):
         require(self.status == 'draft', self.env._("Only drafts can be confirmed."))
         self.line_ids.subject_id._lock()
         self.line_ids.assignment_id._lock()
+        self.line_ids.assignment_id.faculty_id._lock()
         self._ready()
         before = self.sudo()._snapshot()
         prev = self.previous_id
@@ -288,7 +298,7 @@ class Allocation(models.Model):
 
     def _check_dependencies(self, start):
         # Future registration and assessment modules must extend this guard.
-        require(not self.revision_ids.filtered(lambda a: a.status == 'confirmed' and a.date_from < start),
+        require(not self.revision_ids.filtered(lambda a: a.status == 'confirmed' and a.date_to >= start),
                 self.env._("Review the dependent curriculum revision first."))
 
     @atomic
@@ -302,11 +312,13 @@ class Allocation(models.Model):
         groups = {g.id: self.env['gt.cu.elective'].create(dict(allocation_id=draft.id, name=g.name, code=g.code,
                    required_count=g.required_count, description=g.description, sequence=g.sequence)) for g in self.group_ids}
         for l in self.line_ids:
+            if l.date_to < start:
+                continue
             draft.env['gt.cu.allocation.line'].create(dict(
                 allocation_id=draft.id, subject_id=l.subject_id.id, requirement=l.requirement,
                 group_id=groups[l.group_id.id].id if l.group_id else False, sequence=l.sequence, remarks=l.remarks,
-                date_from=max(start, l.date_from), date_to=self.date_to,
-                assignment_id=l.assignment_id.id if l.assignment_id in draft._eligible(max(start, l.date_from), self.date_to) else False))
+                date_from=max(start, l.date_from), date_to=l.date_to,
+                assignment_id=l.assignment_id.id if l.assignment_id in draft._eligible(max(start, l.date_from), l.date_to) else False))
         return draft._open()
 
     @atomic
@@ -315,6 +327,8 @@ class Allocation(models.Model):
         reason = reason_for(self, reason)
         require(self.status in ('draft', 'confirmed'), self.env._("Only drafts and confirmed allocations can be cancelled."))
         self._check_dependencies(self.date_from)
+        require(self.status == 'draft' or not self.previous_id,
+                self.env._("A confirmed replacement has shortened its predecessor. Create another revision instead."))
         before = self.sudo()._snapshot()
         self._put(status='cancelled', cancel_reason=reason)
         self._event('cancelled', before, reason)
@@ -421,7 +435,9 @@ class Elective(models.Model):
     def _prepare(self, parent, vals):
         if 'required_count' in vals:
             n = vals['required_count']
-            require(type(n) is int and n > 0, self.env._("Enter a positive integer for the selection count."))
+            if isinstance(n, str) and n.isascii() and n.isdigit() and len(n) <= 9:
+                vals['required_count'] = n = int(n)
+            require(type(n) is int and 0 < n < 2**31, self.env._("Enter a positive integer for the selection count."))
         if 'code' in vals:
             vals['code'] = (vals['code'] or '').strip().upper()
             require(vals['code'] and not (parent.group_ids - self).filtered(lambda g: g.code == vals['code']),
@@ -544,7 +560,7 @@ class AllocationLine(models.Model):
         a = self.allocation_id
         a._guard('confirmed')
         reason = reason_for(self, reason)
-        last = self.period_ids[:1]
+        last = max(self.period_ids, key=lambda period: period.date_from)
         require(last.date_from < start <= self.date_to and start >= roles.utc_today(),
                 self.env._("Choose a remaining date after the last assignment began, no earlier than today."))
         assignment.check_access('read')

@@ -176,9 +176,14 @@ class TestAllocation(FacultyCase):
         self.assertTrue(l.with_user(old)._can_teach())
         self.assertFalse(l.with_context(allowed_company_ids=self.a.ids).with_user(new)._can_teach())
         l._change(ta, date(2026, 9, 15), 'Faculty rotation')
-        self.assertEqual(l.period_ids[-1].date_to, date(2026, 9, 14))
+        self.assertEqual(l.period_ids.filtered(lambda r: r.assignment_id == self.ta).date_to, date(2026, 9, 14))
         self.assertFalse(l.with_user(old)._can_teach())
         self.assertTrue(l.with_context(allowed_company_ids=self.a.ids).with_user(new)._can_teach())
+
+        l._change(self.ta, date(2026, 10, 1), 'Return from leave')
+        self.assertEqual(len(l.period_ids), 3)
+        self.assertEqual(l.period_ids.filtered(lambda r: r.assignment_id == ta).date_to, date(2026, 9, 30))
+        self.assertFalse(l.with_user(old)._can_teach())
 
     def test_p12_31_32_33(self):
         for user in (self.k.user_id, self.reg, self.admin, self.principal):
