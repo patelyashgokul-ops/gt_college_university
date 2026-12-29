@@ -90,6 +90,7 @@ class Period(models.AbstractModel):
 
     @atomic
     def write(self, values):
+        self.check_access('write')
         for row in self.sorted('id'):
             row._guard()
             vals = row._prepare(values)
@@ -134,6 +135,9 @@ class Period(models.AbstractModel):
     def action_close(self):
         self._transition(['completed'])
         self._check_completion()
+        if self._name == 'gt.cu.batch':
+            require(all(t.status == 'closed' for t in self.with_context(active_test=False).semester_ids),
+                    self.env._("Close all semesters before closing the batch."))
         self._change('closed', 'closed')
 
     def _dialog(self, operation, title):
@@ -257,6 +261,8 @@ class Batch(models.Model):
                     self.env._("Select a program and admission academic year."))
             program = self.env['gt.cu.program'].browse(vals['program_id'])
             start = fields.Date.to_date(vals.get('start_date')) or self.env['gt.cu.academic.year'].browse(vals['year_id']).start_date
+            require(all(vals.get(k, True) for k in ('start_date', 'end_date')),
+                    self.env._('Enter both batch dates.'))
             vals = self._suggest(program, start, fields.Date.to_date(vals.get('end_date'))) | vals
         for key in ('name', 'code'):
             if key in vals:
@@ -418,6 +424,12 @@ class Semester(models.Model):
         for row in self:
             row.duration = (row.end_date - row.start_date).days + 1 if row.start_date and row.end_date else 0
 
+    @api.onchange('number', 'batch_id')
+    def _identity(self):
+        if self.batch_id and self.number > 0:
+            self.name = self.env._("Semester %s", self.number)
+            self.code = f'{self.batch_id.code}-S{self.number:02d}'
+
     def _prepare(self, values):
         vals = super()._prepare(values)
         if not self:
@@ -471,7 +483,7 @@ class Semester(models.Model):
         self.year_id._lock()
         require(self.batch_id.active and self.batch_id.status == 'active' and self.company_id.active,
                 self.env._("Activate or reopen the batch first."))
-        require(self.year_id.active and self.year_id.status == 'open' and self.start_date and self.end_date,
+        require(self.year_id and self.year_id.active and self.year_id.status == 'open' and self.start_date and self.end_date,
                 self.env._("Select an open academic year and enter both semester dates."))
 
     @atomic
