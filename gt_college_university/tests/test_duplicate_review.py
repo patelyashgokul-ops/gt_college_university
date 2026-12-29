@@ -7,7 +7,7 @@ from odoo.tests.common import new_test_user
 from .test_academic import AcademicCase, application_data
 
 
-class TestDuplicateReview(AcademicCase):
+class IdentityCase(AcademicCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -34,6 +34,7 @@ class TestDuplicateReview(AcademicCase):
         wizard.action_confirm()
         return wizard
 
+class TestDuplicateReview(IdentityCase):
     def test_t33_shared_family(self):
         a = self.candidate()
         b = self.candidate(verify=False, phone='99999 00123')
