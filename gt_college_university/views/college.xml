@@ -138,7 +138,7 @@
                         <div class="d-flex align-items-center gap-2 p-2 mb-2" style="background:#FAF8F1;color:#122E47;border-left:4px solid #C29D56">
                             <strong class="text-break me-auto"><field name="short_name" t-if="record.short_name.raw_value"/><field name="code" t-else=""/></strong>
                             <span t-if="!record.active.raw_value" class="badge text-bg-secondary">Archived</span>
-                            <field t-else="" name="state" widget="badge" decoration-success="state == 'active'"/>
+                            <t t-else=""><field name="state" widget="badge" decoration-success="state == 'active'"/></t>
                         </div>
                         <strong class="fs-5 text-break"><field name="name"/></strong>
                         <field name="department_id" class="text-muted"/><field name="level"/>

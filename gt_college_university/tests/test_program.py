@@ -36,6 +36,9 @@ class TestProgram(TransactionCase):
         for dept in (cls.cs, cls.com, cls.mgt, cls.river):
             dept.action_activate()
         cls.grants.create(dict(user_id=cls.head.id, role='hod', department_id=cls.cs.id))
+        action = cls.cs.action_assign()
+        cls.cs.env[action['res_model']].with_context(**action['context']).create(
+            dict(user_id=cls.head.id)).action_confirm()
         cls.data = dict(name='Bachelor of Computer Applications', code='BCA', department_id=cls.cs.id,
                         level='undergraduate', duration=3, duration_unit='years', total_semesters=6,
                         required_credits=120, medium='English', mode='full', admissions_enabled=True)
@@ -136,12 +139,12 @@ class TestProgram(TransactionCase):
     def test_p08_15(self):
         for value in (1.5, '2.4', True):
             with self.assertRaises(ValidationError):
-                self.bca.total_semesters = value
+                self.bca.write({'total_semesters': value})
 
     def test_p08_16(self):
         for value in (-1, 'NaN', 1.111):
             with self.assertRaises(ValidationError):
-                self.bca.required_credits = value
+                self.bca.write({'required_credits': value})
         self.bca.required_credits = 0
         with self.assertRaises(ValidationError):
             self.bca.action_activate()
@@ -265,7 +268,7 @@ class TestProgram(TransactionCase):
 
     def test_p08_37(self):
         for actor in (self.portal, self.env.ref('base.public_user')):
-            self.assertFalse(self.programs.with_user(actor).has_access('create'))
+            self.assertFalse(self.env['gt.cu.program'].with_user(actor).with_context(allowed_company_ids=[actor.company_id.id]).has_access('create'))
 
     def test_p08_38(self):
         self.assertEqual((self.bca.required_credits, self.foreign.required_credits), (120, 160))
