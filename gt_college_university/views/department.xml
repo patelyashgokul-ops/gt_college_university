@@ -76,6 +76,7 @@
                         <group string="Department Information">
                             <field name="code"/><field name="short_name"/><field name="company_id" readonly="1"/>
                             <field name="established_year"/>
+                            <field name="approved_subject_count" groups="gt_college_university.group_management"/>
                         </group>
                         <group string="Head of Department">
                             <field name="hod_status" widget="badge" decoration-warning="hod_status == 'vacant'" decoration-success="hod_status == 'assigned'"/>

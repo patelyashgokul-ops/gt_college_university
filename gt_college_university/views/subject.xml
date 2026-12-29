@@ -13,8 +13,8 @@
                 <field name="credits"/>
                 <field name="total_hours" optional="hide"/>
                 <field name="company_id" optional="show"/>
-                <field name="state" widget="badge" decoration-success="active and state == 'active'" invisible="not active"/>
-                <field name="active" widget="boolean_toggle" readonly="1" string="Unarchived"/>
+                <field name="display_status" string="Status" widget="badge" decoration-success="display_status == 'active'"
+                       decoration-warning="display_status == 'draft'"/>
             </list>
         </field>
     </record>
@@ -91,7 +91,7 @@
                             <field name="company_id" readonly="1"/>
                             <field name="selectable_ids" invisible="1"/>
                             <field name="department_id" required="1" options="{'no_create':True}"
-                                   readonly="version > 0 or not active" domain="[('id','in',selectable_ids)]"/>
+                                   readonly="version > 0 or (not active and department_id)" domain="[('id','in',selectable_ids)]"/>
                             <field name="subject_type" readonly="not active"/>
                             <field name="requirement" readonly="not active"/>
                         </group>

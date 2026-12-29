@@ -55,6 +55,14 @@ class Subject(models.Model):
     year_id = link('academic.year', required=False, string='Effective Academic Year')
     version = fields.Integer('Subject Version', readonly=True)
     change_reason = fields.Char(store=False)
+    display_status = fields.Selection([('draft', 'Draft'), ('active', 'Active'), ('archived', 'Archived')],
+                                      string='Availability', compute='_availability')
+
+    @api.depends('state', 'active')
+    def _availability(self):
+        for row in self:
+            row.display_status = row.state if row.active else 'archived'
+
     revision_ids = fields.One2many('gt.cu.subject.revision', 'subject_id', readonly=True, groups=STAFF)
     selectable_ids = fields.Many2many('gt.cu.department', compute='_options')
     my_department = fields.Boolean(compute='_options', search='_mine')

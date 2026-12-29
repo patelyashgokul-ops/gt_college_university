@@ -153,6 +153,21 @@ class Department(models.Model):
 
     subject_ids = fields.One2many('gt.cu.subject', 'department_id')
     subject_count = fields.Integer(compute='_subjects')
+    approved_subject_count = fields.Integer('Active Subjects', compute='_approved_subjects',
+                                            groups=roles.PREFIX + 'management')
+
+    @api.depends_context('uid', 'company')
+    @api.depends('subject_ids.active', 'subject_ids.state')
+    def _approved_subjects(self):
+        counts = {}
+        if self.ids and 'management' in self.env['gt.cu.assignment']._current().mapped('role'):
+            self.check_access('read')
+            counts = dict(self.env['gt.cu.subject'].sudo()._read_group([
+                ('department_id', 'in', self.ids), ('company_id', '=', self.env.company.id),
+                ('active', '=', True), ('state', '=', 'active')], ['department_id'], ['__count']))
+        for row in self:
+            row.approved_subject_count = counts.get(row, 0)
+
     can_add_subject = fields.Boolean(compute='_subjects')
 
     @api.depends('subject_ids.active', 'active', 'state')
