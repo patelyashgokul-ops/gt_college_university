@@ -5,7 +5,7 @@ from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import TransactionCase, new_test_user
 
 
-class TestProgram(TransactionCase):
+class ProgramCase(TransactionCase):
     """P08-31 and P08-44 also run against the disposable Prompt 07 database.
     P08-45 is the complete module suite.
     """
@@ -64,6 +64,8 @@ class TestProgram(TransactionCase):
         cls.window = dict(name='BCA Regular Admission 2026', code='BCA-REG-2026', year_id=cls.year.id,
                           opens_at='2026-05-01 00:00:00', closes_at='2026-06-30 23:59:59')
 
+
+class TestProgram(ProgramCase):
     def session(self):
         self.bca.action_activate()
         return self.sessions.create(dict(self.window, program_id=self.bca.id))
