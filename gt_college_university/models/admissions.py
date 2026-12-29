@@ -54,7 +54,7 @@ class Application(models.Model):
     run_id = link('merit.run', required=False, readonly=True)
     reason = fields.Char()
     state = fields.Selection([(v, v.title()) for v in (
-        'draft', 'submitted', 'verified', 'waitlisted', 'offered', 'admitted', 'rejected', 'withdrawn')],
+        'draft', 'submitted', 'returned', 'verified', 'waitlisted', 'offered', 'admitted', 'rejected', 'withdrawn')],
         default='draft', readonly=True)
     _student = models.Constraint('UNIQUE(intake_id,partner_id)', 'Already applied for this intake.')
     _ref = models.Constraint('UNIQUE(company_id,name)', 'Reference already used.')
@@ -87,8 +87,8 @@ class Application(models.Model):
 
     def action_verify(self):
         self._decision('admissions', ['submitted'])
-        require(self.evidence, 'Upload evidence first.')
-        self._change('verified', 'Verified evidence')
+        require(self.documents_verified, self.env._("Verify each current document in Document Review."))
+        return self.action_document_review()
 
     def action_offer(self):
         self._decision('registrar', ['waitlisted'])

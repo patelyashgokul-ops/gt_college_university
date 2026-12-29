@@ -7,6 +7,8 @@ from .roles import PREFIX, ROLES, SCOPES
 
 # Relational paths from each existing business record to its authority.
 INTAKE = {'intake': 'id', 'application': 'intake_id', 'merit.run': 'intake_id',
+          'application.document': 'application_id.intake_id',
+          'document.wizard': 'document_id.application_id.intake_id',
           'merit.line': 'run_id.intake_id', 'merit.wizard': 'intake_id'}
 TERM = {'term': 'id', 'registration': 'term_id', 'offering': 'term_id',
         'selection': 'offering_id.term_id', 'exam': 'offering_id.term_id',

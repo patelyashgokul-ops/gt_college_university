@@ -131,6 +131,9 @@ class AdmissionApplication(models.Model):
         require(not self.birth_date or self.birth_date < fields.Datetime.now().date(),
                 self.env._("Date of birth must be in the past."))
         self._percentage()
+        self._check_files()
+
+    def _check_files(self):
         for key in ('photo', 'identity_proof', 'evidence'):
             value = self[key]
             if not value:
@@ -181,6 +184,7 @@ class AdmissionApplication(models.Model):
                   applicant_name=self.partner_id.name, program_name=self.program_id.display_name,
                   session_name=self.session_id.name, score=self._percentage())
         self._audit('Application submitted', 'draft', self.name)
+        self._start_review()
         return True
 
     def _check_print(self):

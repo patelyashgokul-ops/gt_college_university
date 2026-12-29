@@ -13,3 +13,4 @@ from . import credit, policy
 from . import exam_rules, grading, policy_activation
 from . import application
 from . import online_application
+from . import document_review

@@ -519,7 +519,7 @@
                     <button name="action_save_draft" type="object" string="Save Draft" groups="gt_college_university.group_admissions" invisible="state != 'draft'"/>
                     <button name="action_submit" type="object" string="Submit" groups="gt_college_university.group_admissions" class="btn-primary" invisible="state != 'draft'"/>
                     <button name="action_print_application" type="object" string="Print" groups="gt_college_university.group_admissions" invisible="not submitted_by"/>
-                    <button name="action_verify" type="object" string="Verify" groups="gt_college_university.group_admissions" class="btn-primary" invisible="state not in ['submitted']"/>
+                    <button name="action_document_review" type="object" string="Document Review" groups="gt_college_university.group_admissions" class="btn-primary" invisible="state == 'draft'"/>
                     <button name="action_offer" type="object" string="Offer" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['waitlisted']"/>
                     <button name="action_admit" type="object" string="Admit" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['offered']"/>
                     <button name="action_withdraw" type="object" string="Withdraw" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['submitted', 'verified', 'waitlisted', 'offered']"/>
@@ -554,6 +554,7 @@
                             <field name="identity_proof" readonly="state != 'draft'"/>
                             <field name="evidence" readonly="state != 'draft'"/>
                             <field name="upload_revision" invisible="not upload_revision"/>
+                            <field name="documents_verified" invisible="state == 'draft'"/>
                             <div colspan="2" class="text-muted" invisible="state != 'draft'">JPEG or PNG photo. Proof and marksheet also accept PDF. Up to 5 MB each.</div>
                         </group>
                     </group>
