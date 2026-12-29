@@ -125,10 +125,14 @@ class TestDepartment(TransactionCase):
     def test_p07_10_activate(self):
         with self.assertRaises(ValidationError):
             self.art.action_assign()
+        with self.assertRaises(ValidationError):
+            self.art.env['gt.cu.program'].create(dict(name='Draft link', code='DL', department_id=self.art.id))
         self.art.action_activate()
         self.assertEqual(self.art.state, 'active')
         with self.assertRaises(ValidationError):
-            self.art.action_activate()
+            with self.assertRaises(ValidationError):
+            self.art.env['gt.cu.program'].create(dict(name='Draft link', code='DL', department_id=self.art.id))
+        self.art.action_activate()
 
     def test_p07_11_appoint(self):
         self.wizard(self.math, self.anita).action_confirm()
@@ -237,6 +241,13 @@ class TestDepartment(TransactionCase):
 
     def test_p07_28_registrar(self):
         self.math.write(dict(administrative_notes='Restricted'))
+        program = self.math.env['gt.cu.program'].create(dict(name='Linked', code='LK', department_id=self.math.id))
+        with self.assertRaises(ValidationError):
+            self.math.action_archive()
+        program.action_archive()
+        self.math.action_archive()
+        with self.assertRaises(ValidationError):
+            program.action_unarchive()
         for user in (self.manager, self.principal, self.admin):
             row = self.math.with_user(user)
             row.check_access('read')

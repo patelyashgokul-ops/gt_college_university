@@ -158,6 +158,14 @@ class Program(models.Model):
     _editable = _inputs + ' active'
     department_id = link('department')
 
+    def _validate(self):
+        super()._validate()
+        # Serialize new links and restorations against department archiving.
+        for dept in self.filtered('active').department_id.sorted('id'):
+            dept.check_access('read')
+            dept._lock()
+            dept._operational()
+
 
 class Window(models.AbstractModel):
     _name = 'gt.cu.window'

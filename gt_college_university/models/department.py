@@ -299,13 +299,16 @@ class AppointmentWizard(models.TransientModel):
     reason = fields.Text()
     notes = fields.Text('Assignment Notes')
 
-    @api.depends('department_id')
+    @api.depends('department_id', 'mode')
     def _eligible(self):
         for row in self:
             row.eligible_ids = False
             if row.department_id:
                 row.department_id._authorize('registrar')
-                row.eligible_ids = self.env[HOD]._grants(row.department_id).user_id.ids
+                candidates = self.env[HOD]._grants(row.department_id).user_id - self.env.user
+                if row.mode == 'change':
+                    candidates -= row.current_id
+                row.eligible_ids = candidates.ids
 
     @atomic
     def action_confirm(self):
