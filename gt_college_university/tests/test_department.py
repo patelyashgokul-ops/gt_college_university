@@ -257,7 +257,7 @@ class TestDepartment(TransactionCase):
 
     def test_p07_32_public(self):
         for actor in (self.portal, self.env.ref('base.public_user')):
-            self.assertFalse(self.depts.with_user(actor).has_access('create'))
+            self.assertFalse(self.depts.with_user(actor).with_context(allowed_company_ids=[actor.company_id.id]).has_access('create'))
 
     def test_p07_33_isolation(self):
         self.assertNotIn(self.river, self.depts.search([]))
