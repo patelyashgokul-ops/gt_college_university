@@ -76,7 +76,7 @@ class Issue(models.TransientModel):
                 exam = rev.attempt_id.exam_id
                 subject = reg.line_id.subject_id
                 snapshots.append(dict(revision_id=rev.id, term=reg.term_id.name,
-                                      subject=subject.code+' · '+subject.name, sitting_term=exam.offering_id.term_id.name,
+                                      subject=subject.code+' · '+reg.line_id.approved_name, sitting_term=exam.offering_id.term_id.name,
                                       date=exam.date, number=rev.attempt_id.number, grade=rev.grade,
                                       credits=reg.credits if rev == winner else 0))
         require(snapshots, 'Publish at least one result first.')

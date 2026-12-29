@@ -52,6 +52,11 @@
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
+                        <button name="action_subjects" type="object" class="oe_stat_button" icon="fa-book"
+                                groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_principal"
+                                invisible="not id or (not subject_count and not can_add_subject)">
+                            <field name="subject_count" widget="statinfo" string="Subjects"/>
+                        </button>
                         <button type="object" name="action_programs" class="oe_stat_button" icon="fa-graduation-cap"
                                 invisible="not id or (not program_count and (not can_manage or not active or state != 'active'))">
                             <field name="program_count" widget="statinfo" string="Programs"/>

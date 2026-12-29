@@ -152,3 +152,8 @@ rule_teaching_wizard,teaching.wizard institution,gt.cu.teaching.wizard,,crud,"[(
 access_teach_academic_year,Teaching academic.year,gt.cu.academic.year,group_hod,r,""
 access_teach_history,Teaching history,gt.cu.history,group_hod,r,""
 access_teach_history_line,Teaching history.line,gt.cu.history.line,group_hod,r,""
+access_subject_hod,subject hod,gt.cu.subject,group_hod,cru,""
+access_subject_principal,subject principal,gt.cu.subject,group_principal,r,""
+access_revision_subject_hod,subject revision hod,gt.cu.subject.revision,group_hod,r,""
+access_revision_subject_registrar,subject revision registrar,gt.cu.subject.revision,group_registrar,r,""
+rule_revision_subject,subject revision institution,gt.cu.subject.revision,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"

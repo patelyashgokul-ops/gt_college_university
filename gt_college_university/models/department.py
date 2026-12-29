@@ -151,7 +151,39 @@ class Department(models.Model):
             row._record_event('created', {}, reference=row.code, role='Registrar')
         return rows
 
+    subject_ids = fields.One2many('gt.cu.subject', 'department_id')
+    subject_count = fields.Integer(compute='_subjects')
+    can_add_subject = fields.Boolean(compute='_subjects')
+
+    @api.depends('subject_ids.active', 'active', 'state')
+    @api.depends_context('uid', 'company')
+    def _subjects(self):
+        subjects = self.env['gt.cu.subject'].with_context(active_test=True)
+        counts = dict(subjects._read_group([('department_id', 'in', self.ids)],
+                                           ['department_id'], ['__count'])) if (
+            self.ids and subjects.has_access('read')) else {}
+        grants = self.env['gt.cu.assignment']._current()
+        heads = grants._headed()
+        for row in self:
+            row.subject_count = counts.get(row, 0)
+            row.can_add_subject = row.active and row.state == 'active' and (
+                row in heads or 'registrar' in grants.mapped('role'))
+
+    def action_subjects(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.env['gt.cu.subject'].check_access('read')
+        return dict(type='ir.actions.act_window', name=self.env._("Subjects"), res_model='gt.cu.subject',
+                    views=[(False, 'list'), (False, 'kanban'), (False, 'form')],
+                    domain=[('department_id', '=', self.id)],
+                    context={'default_department_id': self.id, 'default_company_id': self.company_id.id,
+                             'create': self.can_add_subject})
+
     def _archive_dependencies(self):
+        count = self.env['gt.cu.subject'].sudo().search_count([
+            ('department_id', '=', self.id), ('active', '=', True), ('state', '=', 'active')])
+        if count:
+            raise ValidationError(self.env._("Review the %s active subjects before archiving this department.", count))
         if self.env[HOD].sudo().search_count([('department_id', '=', self.id), ('cancelled', '=', False),
                                              '|', ('date_to', '=', False), ('date_to', '>=', roles.utc_today())]):
             raise ValidationError(self.env._("End or cancel current and scheduled HOD assignments first."))

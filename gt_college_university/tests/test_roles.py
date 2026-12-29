@@ -143,7 +143,8 @@ class TestRoles(TransactionCase):
                 level='undergraduate', duration=3, total_semesters=6, required_credits=120, admissions_enabled=True))
         self.assertEqual(program.department_id.state, 'active')
         program.action_activate()
-        subject = registrar['gt.cu.subject'].create(dict(name='History', code='HIS', credits=4))
+        subject = registrar['gt.cu.subject'].create(dict(name='History', code='HIS', credits=4,
+                                                         department_id=self.dept.id, subject_type='theory'))
         subject.action_activate()
         line = registrar['gt.cu.curriculum.line'].create(dict(
             name='History I', code='HI', version='V1', program_id=program.id, subject_id=subject.id))

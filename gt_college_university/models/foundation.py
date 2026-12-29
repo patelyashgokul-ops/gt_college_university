@@ -195,16 +195,6 @@ class Term(models.Model):
     _limit = models.Constraint('CHECK(credit_limit>0)', 'Use a positive credit limit.')
 
 
-class Subject(models.Model):
-    _name = 'gt.cu.subject'
-    _inherit = 'gt.cu.master'
-    _description = 'Subject'
-    _inputs = Master._inputs + ' credits'
-    _editable = _inputs + ' active'
-    credits = fields.Integer(required=True)
-    _credits = models.Constraint('CHECK(credits>0)', 'Credits must be positive.')
-
-
 class Curriculum(models.Model):
     _name = 'gt.cu.curriculum.line'
     _inherit = 'gt.cu.master'

@@ -28,16 +28,25 @@ class Intake(models.Model):
 class Line(models.Model):
     _inherit = 'gt.cu.curriculum.line'
 
+    approved_name = fields.Char(readonly=True)
+    approved_credits = fields.Integer(readonly=True)
+
     def action_activate(self):
         self._authorize('registrar')
         self._lock()
         self.program_id._lock()
+        subject = self.subject_id
+        subject._lock()
+        require(subject.credits.is_integer() and subject.credits > 0,
+                self.env._("This legacy curriculum supports positive whole credits only."))
         require(self.semester <= self.program_id.total_semesters,
                 self.env._("The semester exceeds this program's total semesters."))
         require(not self.env['gt.cu.intake'].with_context(active_test=False).search_count([
             ('program_id', '=', self.program_id.id), ('version', '=', self.version), ('state', '=', 'active')]),
             'This curriculum has an activated intake. Create a new version.')
-        return super().action_activate()
+        result = super().action_activate()
+        self._put(approved_name=subject.name, approved_credits=int(subject.credits))
+        return result
 
 
 class Student(models.Model):
@@ -126,7 +135,7 @@ class SelectionWizard(models.TransientModel):
         for group, count in groups.items():
             require(len(chosen.filtered(lambda x: x.elective_group == group)) == count,
                     f'Choose exactly {count} electives for {group}.')
-        require(sum(x.subject_id.credits for x in chosen) <= term.credit_limit, 'Term credit limit exceeded.')
+        require(sum(x.approved_credits for x in chosen) <= term.credit_limit, 'Term credit limit exceeded.')
         for offer in offers:
             line = offer.line_id
             require(offer.active and offer.state == 'active' and offer.term_id == term, 'Choose an active offering for this term.')
@@ -142,7 +151,7 @@ class SelectionWizard(models.TransientModel):
             line = offer.line_id
             reg = student.registration_ids.filtered(lambda r: r.line_id == line)
             vals = dict(name=f'{student.name} / {line.subject_id.code}', enrollment_id=student.id,
-                        term_id=term.id, line_id=line.id, credits=line.subject_id.credits,
+                        term_id=term.id, line_id=line.id, credits=line.approved_credits,
                         snapshot=snapshot, state='confirmed', **self._policy())
             if reg:
                 reg._put(**vals)
