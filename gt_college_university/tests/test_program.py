@@ -13,8 +13,11 @@ class ProgramCase(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        sunrise = 'Sunrise College of Commerce & Technology'
+        if cls.env.ref('gt_college_university.demo_sunrise', False):
+            sunrise += ' (test)'
         cls.a, cls.b = cls.env['res.company'].create([
-            dict(name='Sunrise College of Commerce & Technology'), dict(name='Riverbank College')])
+            dict(name=sunrise), dict(name='Riverbank College')])
         ids = [cls.a.id, cls.b.id]
 
         def user(login, group='user'):
