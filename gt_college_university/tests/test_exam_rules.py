@@ -4,7 +4,7 @@ from odoo.tests import Form
 from .test_allocation import AllocationCase
 
 
-class TestExamRules(AllocationCase):
+class ExamRulesCase(AllocationCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -30,6 +30,8 @@ class TestExamRules(AllocationCase):
         self.rule.action_validate()
         return self.rule
 
+
+class TestExamRules(ExamRulesCase):
     def test_t30_invalid_limits(self):
         for kw in [dict(internal_min=31), dict(external_min=71), dict(pass_total=101),
                    dict(internal_max=-1), dict(external_max=70.5), dict(repeat_limit=-1), dict(pass_total=False)]:

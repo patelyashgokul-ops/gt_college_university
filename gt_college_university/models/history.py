@@ -16,6 +16,8 @@ CATEGORIES = [
     ('notification', 'Notification Management'),
 ]
 ACTIONS = [
+    ('scale_changed', 'Grade Bands Changed'), ('scale_validated', 'Grading Scale Validated'),
+    ('scale_activated', 'Grading Scale Activated'),
     ('exam_assigned', 'Examination Term Assigned'), ('exam_saved', 'Examination Rules Saved'),
     ('exam_validated', 'Examination Rules Validated'),
     ('credit_created', 'Credit Configuration Created'), ('credit_saved', 'Credit Limits Saved'),
@@ -61,7 +63,8 @@ POLICY.update({
     'gt.cu.exam.rules': ('academic', (
         'name policy_id term_id version program batch semester date_from date_to internal_max external_max '
         'pass_total internal_min external_min absence repeat_limit no_repeats carry selection tie_break denominator '
-        'status validated_by validated_on').split()),
+        'status validated_by validated_on scale_status scale_contents scale_checked_by scale_checked_on '
+        'scale_activated_by scale_activated_on').split()),
     'gt.cu.policy': ('academic', (
         'name year_id department_id program_id batch_id semester_id version date_from date_to minimum maximum '
         'previous_id allocation_id allocation_version status validated_by validated_on').split()),

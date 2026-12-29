@@ -188,3 +188,8 @@ access_policy_revision,policy revision,gt.cu.policy.revision,group_registrar,cru
 access_exam_rules_reg,exam rules registrar,gt.cu.exam.rules,group_registrar,cr,""
 access_exam_rules_officer,exam rules officer,gt.cu.exam.rules,group_examiner,ru,""
 rule_exam_rules,exam rule institution,gt.cu.exam.rules,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_grade_band_reg,grade bands registrar,gt.cu.grade.band,group_registrar,r,""
+access_grade_band_examiner,grade bands examiner,gt.cu.grade.band,group_examiner,crud,""
+rule_grade_band,grade band institution,gt.cu.grade.band,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_grade_preview_reg,grade preview registrar,gt.cu.grade.preview,group_registrar,cru,""
+access_grade_preview_examiner,grade preview examiner,gt.cu.grade.preview,group_examiner,cru,""
