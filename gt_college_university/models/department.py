@@ -67,11 +67,12 @@ class Department(models.Model):
         return SQL('CASE %s %s END', table.id, SQL(' ').join(
             SQL('WHEN %s THEN %s', h.department_id.id, h.user_id.id) for h in heads))
 
+    @api.depends_context('company')
     @api.depends('active', 'state', 'appointment_ids.date_to', 'appointment_ids.cancelled',
                  'appointment_ids.grant_id.revoked_on', 'appointment_ids.user_id.active',
                  'appointment_ids.user_id.company_ids', 'appointment_ids.user_id.group_ids')
     def _leadership(self):
-        heads = {h.department_id.id: h for h in self.env[HOD]._effective() if h.department_id.id in self.ids}
+        heads = {h.department_id.id: h for h in self.env[HOD]._effective(self.ids)}
         for row in self:
             head = heads.get(row.id)
             row.hod_id = head and head.user_id.id
@@ -244,8 +245,9 @@ class Appointment(models.Model):
             lambda g: g.user_id.has_group(roles.PREFIX + 'hod') and g.user_id.has_group('base.group_user'))
 
     @api.model
-    def _effective(self):
-        return self.sudo().search([('company_id', '=', self.env.company.id), ('status', '=', 'active'),
+    def _effective(self, department_ids=None):
+        domain = [] if department_ids is None else [('department_id', 'in', department_ids)]
+        return self.sudo().search(domain + [('company_id', '=', self.env.company.id), ('status', '=', 'active'),
                                    ('department_id.active', '=', True), ('department_id.state', '=', 'active')])
 
     def _status_sql(self, table):
@@ -255,6 +257,7 @@ class Appointment(models.Model):
                    table.cancelled, table.date_to, today, table.date_from, today,
                    table.grant_id, tuple(self._grants().ids or [0]))
 
+    @api.depends_context('company')
     @api.depends('date_from', 'date_to', 'cancelled', 'grant_id.revoked_on',
                  'user_id.active', 'user_id.company_ids', 'user_id.group_ids')
     def _status(self):

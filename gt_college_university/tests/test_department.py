@@ -281,6 +281,10 @@ class TestDepartment(TransactionCase):
     def test_p07_34_switch(self):
         self.assertEqual(self.other.search([]), self.river)
         self.assertEqual(self.river.hod_id, self.rahul)
+        # A shared prefetch set can span companies during maintenance and upgrades.
+        records = self.env['gt.cu.department'].browse([self.cs.id, self.river.id])
+        records.invalidate_recordset(['hod_id'])
+        self.assertEqual([r.with_company(r.company_id).hod_id for r in records], [self.anita, self.rahul])
 
     def test_p07_35_distinct(self):
         self.assertFalse(self.other.with_user(self.anita).search([]))
