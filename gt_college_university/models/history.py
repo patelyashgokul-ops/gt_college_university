@@ -16,6 +16,8 @@ CATEGORIES = [
     ('notification', 'Notification Management'),
 ]
 ACTIONS = [
+    ('policy_settings', 'Policy Settings Saved'), ('policy_reviewed', 'Academic Policy Reviewed'),
+    ('policy_activated', 'Academic Policy Activated'),
     ('scale_changed', 'Grade Bands Changed'), ('scale_validated', 'Grading Scale Validated'),
     ('scale_activated', 'Grading Scale Activated'),
     ('exam_assigned', 'Examination Term Assigned'), ('exam_saved', 'Examination Rules Saved'),
@@ -67,7 +69,8 @@ POLICY.update({
         'scale_activated_by scale_activated_on').split()),
     'gt.cu.policy': ('academic', (
         'name year_id department_id program_id batch_id semester_id version date_from date_to minimum maximum '
-        'previous_id allocation_id allocation_version status validated_by validated_on').split()),
+        'previous_id allocation_id allocation_version status validated_by validated_on policy_state '
+        'promotion_credits backlog_mode backlog_limit transcript_mode reviewed_by reviewed_on activated_by activated_on').split()),
     'gt.cu.allocation': ('academic', (
         'name year_id department_id program_id batch_id semester_id version hod_id date_from date_to '
         'previous_id contents status confirmed_by confirmed_on').split()),

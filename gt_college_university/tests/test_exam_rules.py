@@ -81,7 +81,7 @@ class TestExamRules(ExamRulesCase):
         self.rule.write(dict(self.settings, selection='best'))
         with self.assertRaises(ValidationError):
             self.rule.action_validate()
-        attempts = [dict(total=65, n=1), dict(total=65, n=2), dict(total=60, n=3)]
+        attempts = [dict(total=65, points=6, n=1), dict(total=65, points=6, n=2), dict(total=59, points=5, n=3)]
         self.assertEqual(self.approve(selection='best', tie_break='last')._effective_attempt(attempts)['n'], 2)
         with self.assertRaises(ValidationError):
             self.rule._effective_attempt(attempts + [dict(total=100)])

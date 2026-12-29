@@ -229,17 +229,23 @@ class AcademicPolicy(models.Model):
         before = self._snapshot()
         self._refresh(validating=True)
         if self.status == 'valid':
-            prev = self.previous_id
-            if prev and prev.status != 'superseded':
-                old = prev._snapshot()
-                prev._put(date_to=self.date_from - DAY, status='superseded')
-                prev._refresh()
-                prev._event('policy_superseded', old, self.revision_reason, effective=self.date_from)
+            if self.previous_id and self.previous_id.policy_state != 'active':
+                self._supersede_previous()
             self._event('credit_validated', before, self.revision_reason)
         return True
 
+    def _supersede_previous(self):
+        prev = self.previous_id
+        if prev.status != 'superseded':
+            old = prev._snapshot()
+            prev._put(date_to=self.date_from - DAY, status='superseded', policy_state='superseded')
+            prev._refresh()
+            prev._event('policy_superseded', old, self.revision_reason, effective=self.date_from)
+
     def action_revision(self):
         self._guard()
+        require(self.previous_id.policy_state != 'active',
+                self.env._("Activate the pending replacement before creating another revision."))
         require(self.status in ('valid', 'review'), self.env._("Select a validated policy."))
         return dict(type='ir.actions.act_window', name=self.env._("Create Revision"), target='new',
                     res_model='gt.cu.policy.revision', views=[(False, 'form')], context=dict(default_policy_id=self.id))
@@ -282,7 +288,7 @@ class CreditService(models.Model):
         semester.ensure_one()
         semester.check_access('read')
         return self.search([('semester_id', '=', semester.id), ('validated_on', '!=', False),
-                            ('date_from', '<=', on), ('date_to', '>=', on)], limit=1)
+                            ('date_from', '<=', on), ('date_to', '>=', on)], order='version asc', limit=1)
 
     def _check_total(self, total):
         self.ensure_one()

@@ -41,8 +41,8 @@ class ExamRules(models.Model):
     no_repeats = fields.Boolean('No Repeats Permitted')
     carry = fields.Selection([('carry', 'Carry Approved Internals'), ('fresh', 'Require New Internals')],
                              string='Internal Marks on Repeat')
-    selection = fields.Selection([('latest', 'Latest'), ('best', 'Best Total')], string='Effective Attempt')
-    tie_break = fields.Selection([('first', 'Earliest Attempt'), ('last', 'Latest Attempt')], string='Equal Best Totals')
+    selection = fields.Selection([('latest', 'Latest'), ('best', 'Best Grade Points')], string='Effective Attempt')
+    tie_break = fields.Selection([('first', 'Earliest Attempt'), ('last', 'Latest Attempt')], string='Equal Grade Points')
     denominator = fields.Selection([('include', 'Include Failed Credits'), ('exclude', 'Exclude Failed Credits')],
                                    string='GPA Denominator')
 
@@ -129,6 +129,13 @@ class ExamRules(models.Model):
         self._guard()
         if self.status == 'validated':
             return True
+        self._check_decisions()
+        before = self.sudo()._snapshot()
+        self._put(status='validated', validated_by=self.env.uid, validated_on=fields.Datetime.now())
+        self._event('exam_validated', before)
+        return True
+
+    def _check_decisions(self):
         self._check_marks()
         require(self.internal_max and self.external_max and self.pass_total,
                 self.env._("Enter positive internal and external maxima and a positive pass total."))
@@ -137,13 +144,9 @@ class ExamRules(models.Model):
         require(self.carry and self.selection and self.denominator,
                 self.env._("Choose the internal carry, effective attempt and failed-credit rules."))
         require(self.selection != 'best' or self.tie_break,
-                self.env._("Choose which attempt wins a tie for the best total."))
+                self.env._("Choose which attempt wins a tie for the best grade points."))
         require(self.no_repeats == (self.repeat_limit == 0),
                 self.env._("Set a positive repeat limit or explicitly disallow repeats with a zero limit."))
-        before = self.sudo()._snapshot()
-        self._put(status='validated', validated_by=self.env.uid, validated_on=fields.Datetime.now())
-        self._event('exam_validated', before)
-        return True
 
     def _decision(self, internal=None, external=None, *, absent=False):
         """Preview only. Never post marks, attempts, grades or backlogs."""
@@ -186,5 +189,8 @@ class ExamRules(models.Model):
                 self.env._("Check the number of counted attempts against the repeat limit."))
         if self.selection == 'latest':
             return attempts[-1]
+        require(self.tie_break and all(type(item.get('points')) in (int, float) and item['points'] >= 0
+                                      for item in attempts),
+                self.env._("Best requires grade points for every counted sitting and an explicit tie decision."))
         ordered = reversed(attempts) if self.tie_break == 'last' else attempts
-        return max(ordered, key=lambda item: item['total'] if item['total'] is not None else -1)
+        return max(ordered, key=lambda item: item['points'])
