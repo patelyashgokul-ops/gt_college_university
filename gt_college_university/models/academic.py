@@ -86,8 +86,8 @@ class Schedule(models.AbstractModel):
                     continue
                 event = 'reactivated' if vals['active'] else 'archived'
             else:
-                repair = (set(vals) == {'program_id'} and vals['program_id'] and not row.program_id
-                          and row._name == 'gt.cu.admission.session')
+                repair = (row._name == 'gt.cu.admission.session' and set(vals) == {'program_id'}
+                          and vals['program_id'] and not row.program_id)
                 require(row.active and (row.status == 'draft' or repair), self.env._("Only active drafts can be edited."))
             before = row._snapshot()
             super(Schedule, row).write(vals)
@@ -266,12 +266,12 @@ class AdmissionSession(models.Model):
         super()._validate()
         for row in self:
             row.year_id.check_access('read')
-            if row.program_id and row.active:
-                row._check_program()
             if row.status == 'draft' and row.active:
                 row.year_id._lock()
                 require(row.year_id.active and row.year_id.status != 'closed',
                         self.env._("Select an active draft or open academic year."))
+            if row.program_id and row.active:
+                row._check_program()
             require(not row.opens_at or not row.closes_at or row.closes_at > row.opens_at,
                     self.env._("Application closing time must be later than opening time."))
 
@@ -402,6 +402,9 @@ class Intake(models.Model):
         self._audit('Activated', 'draft', 'active')
 
     def _is_open(self):
+        # Legacy intakes can still have no session. Respect the program switch there too.
+        if not self.program_id.sudo().admissions_ready:
+            return False
         if not self.session_id:
             return super()._is_open()
         return self.active and self.state == 'active' and self.session_id.application_availability()['allowed']

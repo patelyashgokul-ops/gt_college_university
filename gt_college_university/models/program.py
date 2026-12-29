@@ -34,10 +34,10 @@ class Program(models.Model):
     degree_title = fields.Char()
     level = fields.Selection(LEVELS, string='Program Level')
     description = fields.Text('Program Overview')
-    duration = fields.Integer('Program Duration')
+    duration = fields.Integer('Program Duration', aggregator=False)
     duration_unit = fields.Selection([('years', 'Years'), ('months', 'Months')], default='years', required=True)
     duration_months = fields.Integer(compute='_structure')
-    total_semesters = fields.Integer()
+    total_semesters = fields.Integer(aggregator=False)
     required_credits = fields.Float('Total Required Credits', digits=(12, 2), aggregator=False)
     average_credits = fields.Float('Reference Average Credits Per Semester', digits=(12, 2), compute='_structure',
                                    help='Informational only. Individual semester requirements may differ.')
@@ -115,6 +115,8 @@ class Program(models.Model):
             if key in vals:
                 vals[key] = str(vals[key] or '').strip()
                 require(vals[key], self.env._("Enter a program name and code."))
+        if 'duration_unit' in vals:
+            require(vals['duration_unit'] in ('years', 'months'), self.env._("Choose years or months."))
         if 'code' in vals:
             code = vals['code'] = vals['code'].upper()
             require(re.fullmatch(r'[A-Z0-9][A-Z0-9._/-]*', code), self.env._("Enter a valid program code."))
@@ -187,6 +189,8 @@ class Program(models.Model):
         self.check_access('create')
         prepared = [self._normalize(v) for v in vals_list]
         for vals in prepared:
+            require(vals.get('name') and vals.get('code'), self.env._("Enter a program name and code."))
+            require(vals.get('department_id'), self.env._("Select an active department."))
             vals.pop('change_reason', None)
         rows = super().create(prepared)
         for row in rows:
@@ -212,9 +216,15 @@ class Program(models.Model):
                 reason = required_reason(row, reason)
                 require(len(reason) >= 8 and any(c.isalpha() for c in reason),
                         self.env._("Explain the approved change in at least eight characters."))
-                require(not row.env['gt.cu.intake'].sudo().with_context(active_test=False).search_count([
-                    ('program_id', '=', row.id), ('state', '=', 'active')], limit=1),
-                    self.env._("Preserve established intake requirements until versioned snapshots are available."))
+                # A legacy active program can fill only its previously absent structure.
+                initial = {key for key in ('level', 'duration', 'total_semesters', 'required_credits')
+                           if not before[key][0]}
+                if 'duration' in initial:
+                    initial.add('duration_unit')
+                if (changed & REQUIREMENTS) - initial:
+                    require(not row.env['gt.cu.intake'].sudo().with_context(active_test=False).search_count([
+                        ('program_id', '=', row.id), ('state', '=', 'active')], limit=1),
+                        self.env._("Preserve established intake requirements until versioned snapshots are available."))
                 if 'department_id' in changed:
                     require(not row.env['gt.cu.admission.session'].sudo().with_context(active_test=False).search_count(
                         [('program_id', '=', row.id)], limit=1), self.env._("Preserve the department of linked sessions."))

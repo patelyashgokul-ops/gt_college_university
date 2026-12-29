@@ -151,6 +151,12 @@ class TestProgram(TransactionCase):
 
     def test_p08_17(self):
         self.assertEqual(self.bca.average_credits, 20)
+        self.bca.action_activate()
+        original = self.bca._batch_requirements('2026-07-01', 'approved-reference')
+        self.bca.write(dict(duration=4, total_semesters=8, required_credits=160,
+                            change_reason='Approved for the next intake'))
+        self.assertEqual((original['duration_months'], original['total_semesters'],
+                          original['required_credits']), (36, 6, 120))
 
     def test_p08_18(self):
         self.assertEqual(self.mca.average_credits, 20)
@@ -185,6 +191,7 @@ class TestProgram(TransactionCase):
 
     def test_p08_25(self):
         self.assertEqual(self.bca.hod_id, self.head)
+        self.assertEqual(self.cs.with_user(self.head).program_count, 3)
 
     def test_p08_26(self):
         self.bcom.action_activate()
@@ -262,6 +269,9 @@ class TestProgram(TransactionCase):
 
     def test_p08_36(self):
         self.assertEqual(self.programs.with_user(self.principal).search_count([]), 7)
+        for user in (self.principal, self.head):
+            self.assertNotIn('administrative_notes', self.programs.with_user(user).fields_get())
+            self.bca.with_user(user).read(['name', 'level', 'can_manage', 'session_count', 'hod_id'])
         for actor in (self.head, self.principal, self.admin):
             with self.assertRaises(AccessError):
                 self.bca.with_user(actor).required_credits = 999
@@ -295,6 +305,10 @@ class TestProgram(TransactionCase):
         self.assertEqual(lines['total_semesters'], ('6', '8'))
         self.bca.required_credits = 160
         self.assertEqual(self.bca.history_count, len(events))
+        with patch.object(type(self.bca), '_record_event', side_effect=ValidationError('history unavailable')):
+            with self.assertRaises(ValidationError):
+                self.bca.write(dict(required_credits=161, change_reason=reason))
+        self.assertEqual(self.bca.required_credits, 160)
 
     def test_p08_42(self):
         row = self.session()
