@@ -205,3 +205,7 @@ access_grade_band_examiner,grade bands examiner,gt.cu.grade.band,group_examiner,
 rule_grade_band,grade band institution,gt.cu.grade.band,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
 access_grade_preview_reg,grade preview registrar,gt.cu.grade.preview,group_registrar,cru,""
 access_grade_preview_examiner,grade preview examiner,gt.cu.grade.preview,group_examiner,cru,""
+access_tie_wizard,College tie.wizard,gt.cu.tie.wizard,group_registrar,cru,""
+rule_tie_wizard,Institution tie_wizard,gt.cu.tie.wizard,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_tie_entry,College tie.entry,gt.cu.tie.entry,group_registrar,cru,""
+rule_tie_entry,Institution tie_entry,gt.cu.tie.entry,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"

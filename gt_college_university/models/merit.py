@@ -3,7 +3,7 @@ from fractions import Fraction
 
 from odoo import api, fields, models
 
-from .foundation import link, require
+from .foundation import require
 from .history import atomic
 
 
@@ -16,8 +16,8 @@ class MeritIntake(models.Model):
         return self._applications(['verified', 'waitlisted']).filtered('approved_at')
 
     @atomic
-    def _generate_merit(self, allow_empty=True):
-        self._authorize('admissions')
+    def _generate_merit(self, allow_empty=True, tie_change=None):
+        self._authorize('registrar' if tie_change else 'admissions')
         self._lock()
         require(self.state == 'active' and self.active and self.session_id,
                 self.env._("Choose an active intake with an admission session."))
@@ -31,18 +31,23 @@ class MeritIntake(models.Model):
             require(app.maximum and app.marks and app.admission_minimum and app._percentage() == app.score
                     and app._meets_minimum(), self.env._("Review the approved marks for %s.", app.name))
             scores[app.id] = Fraction(app.marks) / Fraction(app.maximum)
-        counts = Counter(scores.values())
         previous = self.env['gt.cu.merit.run'].search([('intake_id', '=', self.id)], order='number desc', limit=1)
+        policy, values = previous._tie_snapshot(tie_change)
+        primary = Counter(scores.values())
+        incomplete = {s for rid, s in scores.items() if rid not in values}
+        keys = {rid: (-s, () if s in incomplete else tuple(-Fraction(v) for v in values[rid].split(', ')))
+                for rid, s in scores.items()}
+        counts = Counter(keys.values())
         number = (previous.number or 0) + 1
         run = self._new('merit.run', name=f'{self.code}/{number}', intake_id=self.id, number=number,
                         session_label=self.session_id.display_name, generated_by=self.env.uid,
                         capacity=self.capacity, free_seats=free, minimum=self.minimum_percentage,
                         rule='Exact marks / maximum, descending', ranked_count=len(apps),
-                        tie_count=sum(n for n in counts.values() if n > 1))
+                        tie_count=sum(n for n in counts.values() if n > 1), **policy)
         # Reference orders the display within a tie. It never awards a better rank.
         prior = None
-        for position, app in enumerate(apps.sorted(key=lambda a: (-scores[a.id], a.name)), 1):
-            score = scores[app.id]
+        for position, app in enumerate(apps.sorted(key=lambda a: (keys[a.id], a.name)), 1):
+            score = keys[app.id]
             if score != prior:
                 rank = position
                 prior = score
@@ -51,6 +56,7 @@ class MeritIntake(models.Model):
             self._new('merit.line', run_id=run.id, application_id=app.id, rank=rank,
                       score=app.score, submitted_at=app.submitted_at, name=app.name,
                       applicant=app.applicant_name, marks=app.marks, maximum=app.maximum,
+                      primary_tie=primary[scores[app.id]] > 1, tie_values=values.get(app.id),
                       approved_at=app.approved_at, tied=counts[score] > 1, projection=projection)
             app._put(state='waitlisted', rank=rank, run_id=run.id)
         self._audit('Merit ranking', previous.name or '', run.name)
@@ -105,7 +111,7 @@ class MeritRun(models.Model):
             if not run._current_pool() or run.free_seats != run.intake_id._available():
                 run.review = self.env._("Historical or changed inputs. Recalculate before using this list.")
             elif run.tie_count:
-                run.review = self.env._("Equal scores remain unresolved. No tie-break has been applied.")
+                run.review = self.env._("Unresolved scores block offers. Ask the Registrar to review the tie rule and evidence.")
             elif not run.ranked_count:
                 run.review = self.env._("No eligible applications in this intake.")
             else:

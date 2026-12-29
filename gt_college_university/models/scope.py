@@ -13,7 +13,8 @@ INTAKE = {'intake': 'id', 'application': 'intake_id', 'merit.run': 'intake_id',
           'duplicate.review': 'application_id.intake_id',
           'duplicate.wizard': 'application_id.intake_id',
           'document.wizard': 'document_id.application_id.intake_id',
-          'merit.line': 'run_id.intake_id', 'merit.wizard': 'intake_id'}
+          'merit.line': 'run_id.intake_id', 'merit.wizard': 'intake_id',
+          'tie.wizard': 'run_id.intake_id', 'tie.entry': 'wizard_id.run_id.intake_id'}
 TERM = {'term': 'id', 'registration': 'term_id', 'offering': 'term_id',
         'selection': 'offering_id.term_id', 'exam': 'offering_id.term_id',
         'attempt': 'exam_id.offering_id.term_id', 'result.revision': 'attempt_id.exam_id.offering_id.term_id',

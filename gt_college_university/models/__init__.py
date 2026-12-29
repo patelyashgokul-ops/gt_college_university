@@ -18,3 +18,4 @@ from . import duplicate_review
 from . import processing
 
 from . import merit
+from . import tie_rule
