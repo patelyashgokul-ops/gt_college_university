@@ -12,13 +12,14 @@
         <field name="name">gt.cu.program.list</field>
         <field name="model">gt.cu.program</field>
         <field name="arch" type="xml">
-            <list>
-                <field name="name"/>
-                <field name="code"/>
-                <field name="department_id"/>
-                <field name="active"/>
-                <field name="state"/>
-                <field name="company_id" optional="hide"/>
+            <list decoration-muted="not active">
+                <field name="code"/><field name="name"/><field name="level"/><field name="department_id"/>
+                <field name="duration"/><field name="duration_unit"/><field name="total_semesters"/>
+                <field name="required_credits"/><field name="company_id" optional="show"/>
+                <field name="admissions_ready" string="Admissions"/>
+                <field name="state" widget="badge" decoration-success="active and state == 'active'"
+                       decoration-info="active and state == 'draft'" invisible="not active"/>
+                <field name="active" string="Unarchived" optional="hide"/>
             </list>
         </field>
     </record>
@@ -27,12 +28,29 @@
         <field name="model">gt.cu.program</field>
         <field name="arch" type="xml">
             <search>
-                <field name="name"/>
-                <field name="code"/>
-                <field name="department_id"/>
-                <field name="active"/>
-                <field name="state"/>
-                <field name="company_id"/>
+                <field name="name"/><field name="code"/><field name="short_name"/><field name="degree_title"/>
+                <field name="department_id"/><field name="company_id"/>
+                <filter name="active_programs" string="Active Programs" domain="[('active','=',True),('state','=','active')]"/>
+                <filter name="draft_programs" string="Draft Programs" domain="[('active','=',True),('state','=','draft')]"/>
+                <filter name="archived_programs" string="Archived Programs" domain="[('active','=',False)]"/>
+                <separator/>
+                <filter name="undergraduate_programs" string="Undergraduate Programs" domain="[('level','=','undergraduate')]"/>
+                <filter name="postgraduate_programs" string="Postgraduate Programs" domain="[('level','=','postgraduate')]"/>
+                <filter name="certificate_programs" string="Certificate Programs" domain="[('level','=','certificate')]"/>
+                <filter name="diploma_programs" string="Diploma Programs" domain="[('level','=','diploma')]"/>
+                <separator/>
+                <filter name="available_for_admissions" string="Available for Admissions" domain="[('admissions_ready','=',True)]"/>
+                <separator/>
+                <filter name="my_departments" string="My Departments" domain="[('department_id.hod_id','=',uid)]"/>
+                <separator/>
+                <filter name="current_institution" string="Current Institution" domain="[('company_id','=',context.get('allowed_company_ids')[0])]"/>
+                <group>
+                    <filter name="by_company_id" string="Institution" context="{'group_by':'company_id'}"/>
+                    <filter name="by_department_id" string="Department" context="{'group_by':'department_id'}"/>
+                    <filter name="by_level" string="Program Level" context="{'group_by':'level'}"/>
+                    <filter name="by_mode" string="Mode of Study" context="{'group_by':'mode'}"/>
+                    <filter name="by_state" string="Status" context="{'group_by':'state'}"/>
+                </group>
             </search>
         </field>
     </record>
@@ -42,29 +60,108 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_activate" type="object" string="Activate" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['draft']"/>
-                    <field name="state" widget="statusbar" readonly="1"/>
+                    <button name="action_activate" type="object" string="Activate Program" class="btn-primary"
+                            invisible="not can_manage or state != 'draft' or not active or not id"/>
+                    <button name="action_archive" type="object" string="Archive" invisible="not can_manage or not active or not id"/>
+                    <button name="action_unarchive" type="object" string="Unarchive" invisible="not can_manage or active"/>
+                    <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
+                    <field name="active" invisible="1"/><field name="can_manage" invisible="1"/>
+                    <field name="can_view_department" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_department" type="object" string="Department" class="oe_stat_button"
+                                icon="fa-university" invisible="not id or not can_view_department"/>
+                        <button name="action_sessions" type="object" icon="fa-calendar" class="oe_stat_button"
+                                invisible="not id or (not session_count and (not can_manage or not admissions_ready))">
+                            <field name="session_count" string="Admission Sessions" widget="statinfo"/>
+                        </button>
+                        <button name="action_history" type="object" icon="fa-history" class="oe_stat_button" invisible="not history_count">
+                            <field name="history_count" string="Activity History" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <div class="oe_title"><label for="name" string="Program Name"/>
+                        <h1><field name="name" placeholder="Program name"/></h1>
+                    </div>
                     <group>
-                        <field name="name" readonly="state != 'draft'"/>
-                        <field name="code" readonly="state != 'draft'"/>
-                        <field name="department_id" readonly="state != 'draft'"/>
-                        <field name="active" invisible="not id"/>
-                        <field name="company_id" readonly="id"/>
+                        <group>
+                            <field name="code" string="Program Code"/><field name="short_name"/>
+                            <field name="degree_title"/><field name="level"/>
+                        </group>
+                        <group>
+                            <field name="company_id" readonly="1"/>
+                            <field name="department_id" options="{'no_create':True,'no_open':True}"
+                                   domain="[('company_id','=',company_id),('state','=','active'),('active','=',True)]"/>
+                            <field name="hod_id" options="{'no_open':True}"/>
+                            <field name="coordinator_id" options="{'no_create':True,'no_open':True}"
+                                   domain="[('share','=',False),('company_ids','in',[company_id])]"/>
+                        </group>
                     </group>
+                    <group invisible="state != 'active' or not active or not can_manage">
+                        <field name="change_reason" placeholder="Required for changes to approved program requirements"/>
+                    </group>
+                    <notebook>
+                        <page string="Academic Structure">
+                            <group>
+                                <group><field name="duration"/><field name="duration_unit"/>
+                                    <field name="total_semesters"/><field name="medium"/><field name="mode"/></group>
+                                <group><field name="required_credits"/><field name="average_credits"/>
+                                    <div class="text-muted" colspan="2">The average is for reference. Semester credit loads may vary.</div>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Admission Settings">
+                            <group><field name="admissions_enabled"/><field name="admissions_ready"/>
+                                <field name="eligibility"/><field name="instructions"/></group>
+                            <field name="session_ids" readonly="1">
+                                <list><field name="name"/><field name="year_id"/><field name="status"/><field name="availability"/></list>
+                            </field>
+                        </page>
+                        <page string="Program Description"><group><field name="description"/><field name="administrative_notes"/></group></page>
+                        <page string="System Information"><group>
+                            <field name="create_uid"/><field name="create_date"/><field name="write_uid"/><field name="write_date"/>
+                        </group></page>
+                    </notebook>
                 </sheet>
             </form>
+        </field>
+    </record>
+    <record id="view_program_kanban" model="ir.ui.view">
+        <field name="name">gt.cu.program.kanban</field>
+        <field name="model">gt.cu.program</field>
+        <field name="arch" type="xml">
+            <kanban quick_create="false" records_draggable="false">
+                <field name="active"/><field name="admissions_ready"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex align-items-center gap-2 p-2 mb-2" style="background:#FAF8F1;color:#122E47;border-left:4px solid #C29D56">
+                            <strong class="text-break me-auto"><field name="short_name" t-if="record.short_name.raw_value"/><field name="code" t-else=""/></strong>
+                            <span t-if="!record.active.raw_value" class="badge text-bg-secondary">Archived</span>
+                            <field t-else="" name="state" widget="badge" decoration-success="state == 'active'"/>
+                        </div>
+                        <strong class="fs-5 text-break"><field name="name"/></strong>
+                        <field name="department_id" class="text-muted"/><field name="level"/>
+                        <div class="d-flex flex-wrap gap-2 my-2 border-top pt-2">
+                            <span><field name="duration"/> <field name="duration_unit"/></span>
+                            <span><field name="total_semesters"/> semesters</span>
+                            <span><field name="required_credits"/> credits</span>
+                        </div>
+                        <footer><span t-if="record.admissions_ready.raw_value" class="text-success">Available for admissions</span>
+                            <span t-else="" class="text-muted">Admissions unavailable</span></footer>
+                    </t>
+                </templates>
+            </kanban>
         </field>
     </record>
     <record id="act_program" model="ir.actions.act_window">
         <field name="name">Programs</field>
         <field name="res_model">gt.cu.program</field>
         <field name="domain">[]</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,kanban,form</field>
         <field name="target">current</field>
     </record>
-    <menuitem id="go_program" name="Programs" parent="menu6" groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_admissions,gt_college_university.group_finance,gt_college_university.group_examiner" action="act_program" sequence="2"/>
+    <menuitem id="go_program" name="Programs" parent="menu2" groups="gt_college_university.group_management,gt_college_university.group_principal,gt_college_university.group_faculty,gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_admissions,gt_college_university.group_finance,gt_college_university.group_examiner" action="act_program" sequence="2"/>
     <record id="view_term_list" model="ir.ui.view">
         <field name="name">gt.cu.term.list</field>
         <field name="model">gt.cu.term</field>
