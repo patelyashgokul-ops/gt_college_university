@@ -28,8 +28,8 @@ class Intake(models.Model):
         self._authorize('admissions')
         self._lock()
         require(self.state == 'active' and self.active, 'Activate this intake first.')
-        apps = self._applications(['verified', 'waitlisted'])
-        require(apps, 'Verify applications before ranking.')
+        apps = self._applications(['verified', 'waitlisted']).filtered('approved_at')
+        require(apps, 'Approve eligible applications before ranking.')
         for app in apps:
             app._require_identity()
         number = self.env['gt.cu.merit.run'].search_count([('intake_id', '=', self.id)]) + 1
@@ -74,7 +74,7 @@ class Application(models.Model):
             require(r.state == 'draft' or vals.keys() <= {'reason'}, 'Submitted inputs are frozen.')
             if 'reason' in vals:
                 r._authorize('registrar')
-                require(r.state in ('submitted', 'verified', 'waitlisted', 'offered'), 'Select a pending submission.')
+                require(r.state in ('submitted', 'returned', 'verified', 'waitlisted', 'offered'), 'Select a pending submission.')
             if vals.keys() - {'reason'}:
                 r._authorize('admissions')
                 r._check_window()
@@ -103,18 +103,16 @@ class Application(models.Model):
                 'Offer the next ranked applicant first.')
         self._change('offered', 'Approved offer')
 
+    @atomic
     def action_withdraw(self):
-        self._decision('registrar', ['submitted', 'verified', 'waitlisted', 'offered'])
+        self._decision('registrar', ['submitted', 'returned', 'verified', 'waitlisted', 'offered'])
         released = self.state == 'offered'
         self._change('withdrawn', self.reason)
+        self._record_decision('cancelled', self.reason)
         if released and self.intake_id.active:
             following = self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1]
             if following:
                 following.action_offer()
-
-    def action_reject(self):
-        self._decision('registrar', ['submitted', 'verified', 'waitlisted'])
-        self._change('rejected', self.reason)
 
     def action_admit(self):
         self._decision('registrar', ['offered', 'admitted'])

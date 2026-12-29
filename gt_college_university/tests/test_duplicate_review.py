@@ -179,8 +179,8 @@ class TestDuplicateReview(AcademicCase):
         app.match_ids._resolve('linked', 'Verified returning student in another program')
         self.assertEqual(app.identity_status, 'linked')
         app._require_identity()
-        # Simulate the later eligibility decision only to exercise the existing enrollment integration.
-        app._put(state='verified')
+        second.write(dict(minimum_percentage='35'))
+        app.action_approve()
         second.with_user(self.officer).action_rank()
         registrar = app.with_user(self.reg)
         registrar.action_offer()

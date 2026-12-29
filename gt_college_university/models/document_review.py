@@ -105,6 +105,7 @@ class ApplicationDocument(models.Model):
                   reviewed_by=self.env.uid, reviewed_at=fields.Datetime.now())
         app._put(state='returned')
         app._audit('Document correction requested', f'{self.kind} v{self.revision}', correction)
+        app._record_decision('returned', reason.strip(), self)
         return True
 
     @atomic

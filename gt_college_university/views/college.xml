@@ -458,6 +458,7 @@
                         <field name="program_id" readonly="state != 'draft'"/>
                         <field name="cohort" readonly="state != 'draft'"/>
                         <field name="online_enabled" readonly="1"/>
+                        <field name="minimum_percentage" groups="gt_college_university.group_registrar" invisible="state != 'active'" placeholder="Enter a percentage from 0 to 100"/>
                         <button name="action_enable_online" type="object" string="Enable Online Applications" groups="gt_college_university.group_registrar" invisible="state != 'active' or online_enabled"/>
                         <button name="action_disable_online" type="object" string="Disable Online Applications" groups="gt_college_university.group_registrar" invisible="state != 'active' or not online_enabled"/>
                         <field name="version" readonly="state != 'draft'"/>
@@ -522,8 +523,8 @@
                     <button name="action_document_review" type="object" string="Document Review" groups="gt_college_university.group_admissions" class="btn-primary" invisible="state == 'draft'"/>
                     <button name="action_offer" type="object" string="Offer" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['waitlisted']"/>
                     <button name="action_admit" type="object" string="Admit" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['offered']"/>
-                    <button name="action_withdraw" type="object" string="Withdraw" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['submitted', 'verified', 'waitlisted', 'offered']"/>
-                    <button name="action_reject" type="object" string="Reject" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['submitted', 'verified', 'waitlisted']"/>
+                    <button name="action_withdraw" type="object" string="Withdraw" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['submitted', 'returned', 'verified', 'waitlisted', 'offered']"/>
+                    <button name="action_processing" type="object" string="Process Application" groups="gt_college_university.group_admissions" invisible="state == 'draft'"/>
                     <field name="state" widget="statusbar" readonly="1"/>
                 </header>
                 <sheet>

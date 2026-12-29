@@ -15,3 +15,4 @@ from . import application
 from . import online_application
 from . import document_review
 from . import duplicate_review
+from . import processing
