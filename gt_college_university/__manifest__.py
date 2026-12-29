@@ -2,7 +2,7 @@
     'name': 'College & University',
     'description': 'College & University Management System',
     'summary': 'Manage admissions, semester credits, fees, examinations, re-exams and academic transcripts.',
-    'version': '20.0.1.25.0',
+    'version': '20.0.1.26.0',
     'images': [
         'static/description/banner.png',
         'static/description/overview.png',
@@ -23,7 +23,7 @@
         'views/academic.xml', 'views/department.xml', 'views/batch.xml', 'views/faculty.xml', 'views/subject.xml',
         'views/allocation.xml', 'views/policy.xml', 'views/exam_rules.xml', 'views/grading.xml',
         'views/policy_activation.xml',
-        'report/application.xml',
+        'report/application.xml', 'report/merit.xml',
         'views/online_application.xml',
         'views/document_review.xml',
         'views/duplicate_review.xml',

@@ -9,7 +9,7 @@ from .document_review import REASONS
 from .duplicate_review import OFFICER
 
 OUTCOMES = [('approved', 'Approved'), ('rejected', 'Rejected'), ('returned', 'Returned for Correction'),
-            ('cancelled', 'Cancelled')]
+            ('cancelled', 'Cancelled'), ('disqualified', 'Disqualified')]
 STATUS = [('draft', 'Draft'), ('pending', 'Pending'), ('returned', 'Returned'), ('eligible', 'Eligible'),
           ('rejected', 'Rejected'), ('cancelled', 'Cancelled')]
 
@@ -113,7 +113,7 @@ class ApplicationProcessing(models.Model):
     @atomic
     def _final_decision(self, approve, reason=None):
         self._decision('admissions', ['submitted', 'verified', 'rejected', 'waitlisted', 'offered', 'admitted'])
-        if (approve and self.approved_at) or (not approve and self.state == 'rejected'):
+        if (approve and self.approved_at and self.state != 'rejected') or (not approve and self.state == 'rejected'):
             return True
         require(self.state == 'submitted', self.env._("Only pending submissions can receive a final decision."))
         issues = self._missing_checks()

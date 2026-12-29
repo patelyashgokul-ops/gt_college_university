@@ -83,7 +83,14 @@ class Application(models.Model):
         return self.action_document_review()
 
     def action_offer(self):
+        return self._offer_from_publication()
+
+    @atomic
+    def _offer_from_publication(self, promotion=False):
         self._decision('registrar', ['waitlisted'])
+        entry = self._published_entry()
+        require(entry and (entry.decision == 'selected' or promotion),
+                self.env._("Offer a selection from a published merit list."))
         require(self.approved_at, self.env._("An eligibility approval is required."))
         self._require_identity()
         require(self.run_id and self.run_id._can_offer(), 'Recalculate merit and resolve any ties before offering.')
@@ -91,7 +98,9 @@ class Application(models.Model):
         require(self.partner_id.active, 'The applicant contact is archived.')
         require(self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1] == self,
                 'Offer the next ranked applicant first.')
+        self._put(offer_list_id=entry.list_id.id)
         self._change('offered', 'Approved offer')
+        return True
 
     @atomic
     def action_withdraw(self):
@@ -104,8 +113,8 @@ class Application(models.Model):
         self._record_decision('cancelled', self.reason)
         if released and self.intake_id.active:
             following = self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1]
-            if following and following.run_id and following.run_id._can_offer():
-                following.action_offer()
+            if following and following.run_id and following.run_id._can_offer() and following._published_entry():
+                following._offer_from_publication(promotion=True)
 
     def action_admit(self):
         self._decision('registrar', ['offered', 'admitted'])
@@ -114,6 +123,8 @@ class Application(models.Model):
         intake = self.intake_id
         require(self.approved_at, self.env._("An eligibility approval is required."))
         self._require_identity()
+        require(self.offer_list_id and self.offer_list_id.publication_state == 'published'
+                and self.offer_list_id.run_id == self.run_id, self.env._("Verify the published offer first."))
         require(intake.active and intake._available() >= 0 and self.run_id and self.partner_id.active,
                 'Check capacity and student eligibility.')
         enrollment = self._new('enrollment', name=f'{intake.code}-{self.id:06}', partner_id=self._admission_partner().id,

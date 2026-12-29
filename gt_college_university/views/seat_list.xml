@@ -14,7 +14,7 @@
                 <field name="seat_list_ids" nolabel="1" invisible="not seat_list_ids">
                     <list create="0" edit="0" delete="0">
                         <field name="name" string="Allocation"/><field name="current"/>
-                        <field name="selected_count"/><field name="waiting_count"/><field name="allocated_at"/>
+                        <field name="selected_count"/><field name="waiting_count"/><field name="publication_state"/><field name="allocated_at"/>
                     </list>
                 </field>
             </xpath>
@@ -26,7 +26,7 @@
         <field name="arch" type="xml">
             <list create="0" edit="0" delete="0" decoration-muted="not current">
                 <field name="name" string="Allocation"/><field name="intake_id"/><field name="run_id"/>
-                <field name="selected_count"/><field name="waiting_count"/><field name="current"/>
+                <field name="selected_count"/><field name="waiting_count"/><field name="publication_state" widget="badge"/><field name="current"/>
                 <field name="officer_id"/><field name="allocated_at"/>
             </list>
         </field>
@@ -39,12 +39,18 @@
                 <header>
                     <button name="action_refresh_waiting" string="Refresh Waiting List" type="object"
                             class="btn-primary" groups="gt_college_university.group_admissions"/>
+                    <button name="action_review" string="Review" type="object" groups="gt_college_university.group_registrar" invisible="not current or publication_state != 'draft'" class="btn-primary"/>
+                    <button name="action_approve" string="Approve" type="object" groups="gt_college_university.group_registrar" invisible="not current or publication_state != 'reviewed'" class="btn-primary"/>
+                    <button name="action_publish" string="Publish" type="object" groups="gt_college_university.group_registrar" invisible="not current or publication_state != 'approved'" confirm="Publish both lists internally and preserve their PDFs?" class="btn-primary"/>
+                    <button name="action_print_merit" string="Print Merit PDF" type="object" groups="gt_college_university.group_registrar" invisible="publication_state != 'published'"/>
+                    <button name="action_print_waiting" string="Print Waiting PDF" type="object" groups="gt_college_university.group_registrar" invisible="publication_state != 'published'"/>
+                    <field name="publication_state" widget="statusbar"/>
                 </header>
                 <sheet>
                     <div class="oe_title"><h1><field name="name"/></h1></div>
                     <field name="current" invisible="1"/>
                     <div class="alert alert-warning" role="alert" invisible="current">Historical allocation. Check the latest merit version before using this list.</div>
-                    <div class="alert alert-info" role="alert" invisible="not current">Selection is provisional. Offers and admissions are separate decisions.</div>
+                    <div class="alert alert-info" role="alert" invisible="not current or publication_state == 'published'">Selection is provisional. Offers and admissions are separate decisions.</div>
                     <group>
                         <group string="Source">
                             <field name="intake_id"/><field name="run_id"/><field name="officer_id"/><field name="allocated_at"/>
@@ -52,6 +58,11 @@
                         <group string="Allocation">
                             <field name="capacity"/><field name="free_seats"/><field name="selected_count"/><field name="waiting_count"/>
                         </group>
+                    </group>
+                    <group string="Publication history" invisible="publication_state == 'draft'" col="3">
+                        <group><field name="reviewed_by"/><field name="reviewed_at"/></group>
+                        <group invisible="not approved_by"><field name="approved_by"/><field name="approved_at"/></group>
+                        <group invisible="not published_by"><field name="published_by"/><field name="published_at"/></group>
                     </group>
                     <notebook>
                         <page string="Waiting List" name="waiting">
@@ -80,6 +91,8 @@
         <field name="arch" type="xml">
             <search>
                 <field name="name"/><field name="intake_id"/><field name="run_id"/>
+                <filter name="published" string="Published" domain="[('publication_state','=','published')]"/>
+                <separator/>
                 <filter name="current" string="Current" domain="[('current','=',True)]"/>
                 <filter name="history" string="Historical" domain="[('current','=',False)]"/>
             </search>
