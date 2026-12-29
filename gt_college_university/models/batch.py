@@ -165,7 +165,7 @@ class Batch(models.Model):
     status = fields.Selection([('draft', 'Draft'), ('active', 'Active'), ('completed', 'Completed'),
                                ('closed', 'Closed')], default='draft', required=True, readonly=True)
     program_id = link('program', index=True)
-    department_id = link('department', compute='_department', store=True)
+    department_id = link('department', compute='_department', store=True, precompute=True)
     year_id = link('academic.year', string='Admission Academic Year', index=True)
     session_id = link('admission.session', string='Admission Session', required=False)
     start_date = fields.Date(required=True)
