@@ -33,7 +33,7 @@ class Department(models.Model):
     description = fields.Text('Department Description')
     responsibilities = fields.Text('Department Responsibilities')
     administrative_notes = fields.Text(groups=REG)
-    hod_id = fields.Many2one('res.users', 'Head of Department', compute='_leadership', compute_sql='_head_sql')
+    hod_id = fields.Many2one('res.users', 'Head of Department', compute='_leadership', compute_sudo=False, compute_sql='_head_sql')
     hod_start = fields.Date('Effective Start Date', compute='_leadership')
     hod_end = fields.Date('Effective End Date', compute='_leadership')
     hod_status = fields.Selection([('assigned', 'Assigned'), ('vacant', 'HOD Not Assigned')],
@@ -219,7 +219,7 @@ class Appointment(models.Model):
     cancelled = fields.Boolean()
     status = fields.Selection([('scheduled', 'Scheduled'), ('active', 'Active'), ('ended', 'Ended'),
                                ('cancelled', 'Cancelled'), ('suspended', 'Suspended')],
-                              compute='_status', compute_sql='_status_sql')
+                              compute='_status', compute_sudo=False, compute_sql='_status_sql')
     _dates = models.Constraint('CHECK(date_to >= date_from)', 'Invalid appointment period.')
     _reference = models.Constraint('UNIQUE(name)', 'Assignment reference already used.')
 
@@ -279,7 +279,7 @@ class AppointmentWizard(models.TransientModel):
     company_id = fields.Many2one(related='department_id.company_id', compute_sudo=False)
     current_id = fields.Many2one(related='department_id.hod_id', string='Current HOD', compute_sudo=False)
     appointment_id = fields.Many2one(HOD, readonly=True)
-    old_start = fields.Date(related='appointment_id.date_from', compute_sudo=False)
+    old_start = fields.Date('Existing Assignment Start', related='appointment_id.date_from', compute_sudo=False)
     eligible_ids = fields.Many2many('res.users', compute='_eligible')
     user_id = fields.Many2one('res.users', 'New Head of Department')
     date_from = fields.Date('Effective Start Date', default=lambda self: roles.utc_today())
@@ -357,3 +357,4 @@ class AppointmentWizard(models.TransientModel):
         dept._record_event(action, before, role='Registrar', reference=(new or old).name, reason=reason,
                            effective=effective, leadership=(old, new))
         return {'type': 'ir.actions.act_window_close'}
+

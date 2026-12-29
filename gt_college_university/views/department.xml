@@ -127,4 +127,86 @@
     </record>
     <menuitem id="go_department" name="Departments" parent="menu2" action="act_department" sequence="1"
               groups="gt_college_university.group_hod,gt_college_university.group_registrar,gt_college_university.group_principal,gt_college_university.group_management,gt_college_university.group_faculty"/>
+    <record id="hod_list" model="ir.ui.view">
+        <field name="name">gt.cu.hod.list</field><field name="model">gt.cu.hod</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name"/><field name="company_id"/><field name="department_id"/><field name="user_id"/>
+                <field name="date_from"/><field name="date_to"/><field name="status" widget="badge" decoration-success="status == 'active'"/>
+                <field name="create_uid" string="Assigned By"/>
+            </list>
+        </field>
+    </record>
+    <record id="hod_form" model="ir.ui.view">
+        <field name="name">gt.cu.hod.form</field><field name="model">gt.cu.hod</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button type="object" name="action_cancel" string="Cancel Scheduled Appointment" invisible="status != 'scheduled'" groups="gt_college_university.group_registrar"/>
+                    <button type="object" name="action_end" string="End HOD Assignment" invisible="status not in ('active','suspended')" groups="gt_college_university.group_registrar"/>
+                </header>
+                <sheet>
+                    <h2><field name="name"/></h2>
+                    <group><group>
+                        <field name="company_id"/><field name="department_id"/><field name="user_id"/><field name="status" widget="badge"/>
+                    </group><group>
+                        <field name="date_from"/><field name="date_to"/>
+                        <field name="create_uid" string="Assigned By"/><field name="create_date" string="Assigned On"/>
+                    </group></group>
+                    <group groups="gt_college_university.group_registrar" string="Administration">
+                        <field name="previous_id"/><field name="notes"/><field name="ended_by"/><field name="ended_on"/><field name="end_reason"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="hod_search" model="ir.ui.view">
+        <field name="name">gt.cu.hod.search</field><field name="model">gt.cu.hod</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="department_id"/><field name="user_id"/><field name="name"/>
+                <filter name="current" string="Current Assignments" domain="[('status','=','active')]"/>
+                <filter name="scheduled" string="Scheduled Assignments" domain="[('status','=','scheduled')]"/>
+                <filter name="ended" string="Ended Assignments" domain="[('status','=','ended')]"/>
+                <filter name="cancelled" string="Cancelled Assignments" domain="[('status','=','cancelled')]"/>
+                <filter name="suspended" string="Suspended Assignments" domain="[('status','=','suspended')]"/>
+                <separator/>
+                <filter name="mine" string="My Departments" domain="[('department_id.hod_id','=',uid)]"/>
+                <separator/>
+                <filter name="company" string="Current Institution" domain="[('company_id','=',context.get('allowed_company_ids')[0])]"/>
+            </search>
+        </field>
+    </record>
+    <record id="hod_wizard" model="ir.ui.view">
+        <field name="name">gt.cu.hod.wizard.form</field><field name="model">gt.cu.hod.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="mode" invisible="1"/><field name="eligible_ids" invisible="1"/>
+                <group>
+                    <field name="company_id"/><field name="department_id" options="{'no_open':True}"/>
+                    <field name="current_id" options="{'no_open':True}"/>
+                    <field name="appointment_id" invisible="mode == 'assign'"/>
+                    <field name="old_start" invisible="mode == 'assign'"/>
+                    <field name="user_id" domain="[('id','in',eligible_ids)]" options="{'no_create':True,'no_open':True}"
+                           invisible="mode in ('end','cancel')" required="mode in ('assign','change')"/>
+                    <field name="date_from" invisible="mode in ('end','cancel')" required="mode in ('assign','change')"/>
+                    <field name="date_to" invisible="mode == 'cancel'" required="mode == 'end'"/>
+                    <field name="reason" invisible="mode == 'assign'" required="mode != 'assign'"/>
+                    <field name="notes" invisible="mode in ('end','cancel')"/>
+                </group>
+                <p invisible="mode != 'end'">Authority ends after the selected UTC day. The appointment stays in history. Other roles remain unchanged.</p>
+                <p invisible="mode != 'change'">The previous appointment ends the day before the new start date. A same-day replacement cancels the original appointment.</p>
+                <p invisible="mode not in ('assign','change')">Only eligible staff appear. Ask an administrator to configure missing HOD roles.</p>
+                <footer>
+                    <button name="action_confirm" type="object" string="Confirm Assignment" class="btn-primary" invisible="mode != 'assign'"/>
+                    <button name="action_confirm" type="object" string="Confirm Change" class="btn-primary" invisible="mode != 'change'"/>
+                    <button name="action_confirm" type="object" string="Confirm End" class="btn-primary" invisible="mode != 'end'"/>
+                    <button name="action_confirm" type="object" string="Confirm Cancellation" class="btn-primary" invisible="mode != 'cancel'"/>
+                    <button special="cancel" string="Cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
 </odoo>
+
+
