@@ -164,6 +164,19 @@ class Faculty(models.Model):
                     self.env._("This user already has a faculty profile in this institution."))
 
     @api.model
+    def _check_identity(self, uid, exclude=None):
+        if not uid:
+            return
+        user = self.env['res.users'].browse(uid)
+        user.check_access('read')
+        require(user.active and not user.share and user.has_group('base.group_user')
+                and self.env.company in user.sudo().company_ids,
+                self.env._("Select an active internal user authorized for this institution."))
+        require(not self.sudo().with_context(active_test=False).search_count([
+            ('id', '!=', exclude or 0), ('company_id', '=', self.env.company.id), ('user_id', '=', uid)], limit=1),
+            self.env._("This user already has a faculty profile in this institution."))
+
+    @api.model
     def _next_code(self):
         company = self.env.company
         seq = self.env['ir.sequence'].sudo().with_context({}, allowed_company_ids=[company.id])
@@ -183,10 +196,15 @@ class Faculty(models.Model):
     def create(self, vals_list):
         self.check_access('create')
         prepared = []
+        seen = set()
         for vals in vals_list:
             require(not vals.get('code'), self.env._("Faculty codes are assigned automatically and cannot be reused."))
             require(vals.get('company_id', self.env.company.id) == self.env.company.id and vals.get('active', True),
                     self.env._("Create a draft in the current institution."))
+            uid = vals.get('user_id')
+            self._check_identity(uid)
+            require(not uid or uid not in seen, self.env._("Duplicate user in this faculty import."))
+            seen.add(uid)
             prepared.append(dict(vals, code=self._next_code()))
         rows = super().create(prepared)
         for row in rows:
@@ -218,6 +236,8 @@ class Faculty(models.Model):
                 if 'joining_date' in vals and row.assignment_ids:
                     require(fields.Date.to_date(vals['joining_date']) == row.joining_date,
                             self.env._("Preserve the joining date after teaching begins."))
+            if vals.get('user_id'):
+                row._check_identity(vals['user_id'], row.id)
             super(Faculty, row).write(vals)
             row._event(event, before)
         return True
@@ -425,6 +445,14 @@ class TeachingWizard(models.TransientModel):
     reason = fields.Text()
     eligible_ids = fields.Many2many(FACULTY, compute='_options')
     department_ids = fields.Many2many('gt.cu.department', string='Headed Departments', compute='_options')
+
+    def _check_company(self, fnames=None):
+        # Check visibility before the native mismatch error can display a foreign name.
+        for key in ('assignment_id', 'department_id', 'faculty_id', 'program_id', 'batch_id',
+                    'year_id', 'semester_id', 'replacement_id'):
+            if not fnames or key in fnames:
+                self.mapped(key).check_access('read')
+        return super()._check_company(fnames)
 
     @api.depends('department_id', 'company_id')
     def _options(self):

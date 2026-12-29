@@ -153,7 +153,9 @@ class TestFaculty(ProgramCase):
     def test_p10_16(self):
         row = self.assign()
         self.grant._revoke('No longer teaching')
-        self.assertFalse(row.with_user(self.k.user_id).search([]))
+        self.assertFalse(row.with_user(self.k.user_id).has_access('read'))
+        with self.assertRaises(AccessError):
+            row.with_user(self.k.user_id).search([])
         self.assertEqual(row.search([('status', '=', 'suspended')]), row)
         self.assertTrue(row.exists())
 
@@ -226,7 +228,9 @@ class TestFaculty(ProgramCase):
         with self.assertRaises(ValidationError):
             self.change(action)
         self.grant._revoke('Assignment finished')
-        self.assertFalse(row.with_user(self.k.user_id).search([]))
+        self.assertFalse(row.with_user(self.k.user_id).has_access('read'))
+        with self.assertRaises(AccessError):
+            row.with_user(self.k.user_id).search([])
 
     def test_p10_30(self):
         with self.assertRaises(ValidationError):
@@ -298,7 +302,7 @@ class TestFaculty(ProgramCase):
         self.assertFalse(self.profiles.with_user(self.portal).has_access('create'))
 
     def test_p10_41(self):
-        self.assertFalse(self.teaching.with_user(self.env.ref('base.public_user')).has_access('read'))
+        self.assertFalse(self.env['gt.cu.teaching'].with_user(self.env.ref('base.public_user')).has_access('read'))
 
     def test_p10_42(self):
         with self.assertRaises((AccessError, ValidationError)):
