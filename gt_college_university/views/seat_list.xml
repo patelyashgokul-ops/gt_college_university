@@ -57,7 +57,7 @@
                         <page string="Waiting List" name="waiting">
                             <field name="waiting_ids" nolabel="1">
                                 <list create="0" edit="0" delete="0" open_form_view="0">
-                                    <field name="position"/><field name="rank"/><field name="name"/>
+                                    <field name="position" string="Position" width="120px"/><field name="rank" string="Rank" width="110px"/><field name="name"/>
                                     <field name="applicant"/><field name="score" string="Score (%)"/>
                                 </list>
                             </field>
@@ -65,7 +65,7 @@
                         <page string="Selected" name="selected">
                             <field name="selected_ids" nolabel="1">
                                 <list create="0" edit="0" delete="0">
-                                    <field name="rank"/><field name="name"/><field name="applicant"/><field name="score" string="Score (%)"/>
+                                    <field name="rank" string="Rank" width="110px"/><field name="name"/><field name="applicant"/><field name="score" string="Score (%)"/>
                                 </list>
                             </field>
                         </page>
