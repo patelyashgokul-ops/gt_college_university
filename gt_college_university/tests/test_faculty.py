@@ -8,7 +8,7 @@ from ..models import roles
 from .test_program import ProgramCase
 
 
-class TestFaculty(ProgramCase):
+class FacultyCase(ProgramCase):
     """P10-49 uses populated upgrades. P10-50 runs the existing module suite."""
 
     @classmethod
@@ -77,6 +77,8 @@ class TestFaculty(ProgramCase):
     def draft(self, **kw):
         return self.profiles.create(dict({'name': 'Draft', 'department_id': self.cs.id}, **kw))
 
+
+class TestFaculty(FacultyCase):
     def test_p10_01(self):
         self.assertEqual(self.k.display_name, '[FAC-0001] Prof. Kamal Patel')
 

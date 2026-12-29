@@ -16,6 +16,11 @@ CATEGORIES = [
     ('notification', 'Notification Management'),
 ]
 ACTIONS = [
+    ('allocation_confirmed', 'Curriculum Confirmed'), ('allocation_revision', 'Curriculum Revision Created'),
+    ('superseded', 'Curriculum Superseded'), ('group_added', 'Elective Group Added'),
+    ('group_changed', 'Selection Requirement Changed'), ('subject_added', 'Subject Added'),
+    ('subject_removed', 'Subject Removed'), ('faculty_mapped', 'Primary Faculty Assigned'),
+    ('faculty_changed', 'Primary Faculty Changed'),
     ('subject_active', 'Subject Activated'), ('subject_revised', 'Subject Revision Approved'),
     ('faculty_active', 'Faculty Activated'), ('inactive', 'Faculty Marked Inactive'), ('restored', 'Faculty Restored'),
     ('teaching_created', 'Faculty Assigned'), ('teaching_scheduled', 'Faculty Assignment Scheduled'),
@@ -47,6 +52,9 @@ MASK = set('administrative_notes phone alternate_phone email administrative_emai
 POLICY = {'gt.cu.institution': ('institution', PROFILE), 'gt.cu.assignment': ('roles', GRANT)}
 MASK.update(('academic_notes', 'consultation', 'qualifications', 'notes', 'photo'))
 POLICY.update({
+    'gt.cu.allocation': ('academic', (
+        'name year_id department_id program_id batch_id semester_id version hod_id date_from date_to '
+        'previous_id contents status confirmed_by confirmed_on').split()),
     'gt.cu.subject': ('academic', (
         'name code department_id subject_type requirement credit_type credits year_id curriculum syllabus_reference '
         'version state active short_name description objectives academic_notes level administrative_notes syllabus '
@@ -234,6 +242,9 @@ class ProtectedHistory(models.AbstractModel):
         visible = Domain(prefix + 'category', 'in', categories)
         heads = self.env['gt.cu.assignment']._current()._headed()
         if heads and 'academic' not in categories:
+            allocations = self.env['gt.cu.allocation'].sudo().search([('department_id', 'in', heads.ids)])
+            visible |= (Domain(prefix + 'model_name', '=', 'gt.cu.allocation')
+                        & Domain(prefix + 'record_id', 'in', allocations.ids))
             subjects = self.env['gt.cu.subject'].sudo().with_context(active_test=False).search([
                 ('department_id', 'in', heads.ids)])
             visible |= (Domain(prefix + 'model_name', '=', 'gt.cu.subject')

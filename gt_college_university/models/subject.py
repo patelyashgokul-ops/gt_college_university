@@ -195,6 +195,10 @@ class Subject(models.Model):
         if 'active' in vals:
             require(len(vals) == 1, self.env._("Archive or restore separately."))
             if not vals['active']:
+                require(not self.env['gt.cu.allocation.line'].sudo().search_count([
+                    ('subject_id', '=', self.id), ('allocation_id.status', 'in', ['confirmed', 'superseded']),
+                    ('allocation_id.date_to', '>=', fields.Date.today())], limit=1),
+                    self.env._("Review current and scheduled semester allocations before archiving."))
                 lines = self.env['gt.cu.curriculum.line'].sudo().search_count([
                     ('state', '=', 'active'), '|', ('subject_id', '=', self.id), ('prerequisite_id', '=', self.id)])
                 require(not lines, self.env._("Review and archive active curriculum references first."))
