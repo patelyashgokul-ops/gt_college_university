@@ -80,11 +80,11 @@ class Program(models.Model):
                 and row.level and row.duration > 0 and row.total_semesters > 0 and row.required_credits > 0
                 and dept.active and dept.state == 'active' and dept.company_id == row.company_id and row.company_id.active)
 
-    @api.depends_context('uid', 'company', 'active_test')
+    @api.depends_context('uid', 'company')
     @api.depends('department_id', 'session_ids.active')
     def _access_info(self):
         manage = 'registrar' in self.env['gt.cu.assignment']._current().mapped('role')
-        sessions = self.env['gt.cu.admission.session']
+        sessions = self.env['gt.cu.admission.session'].with_context(active_test=True)
         counts = dict(sessions._read_group([('program_id', 'in', self.ids)], ['program_id'], ['__count'])) if (
             self.ids and sessions.has_access('read')) else {}
         for row in self:

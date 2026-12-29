@@ -59,11 +59,13 @@ class Department(models.Model):
             row.hod_count = counts.get(row, 0)
             row.can_manage = manage and row.company_id == self.env.company
 
+    program_ids = fields.One2many('gt.cu.program', 'department_id')
     program_count = fields.Integer(compute='_program_count')
 
-    @api.depends_context('uid', 'company', 'active_test')
+    @api.depends_context('uid', 'company')
+    @api.depends('program_ids.active')
     def _program_count(self):
-        programs = self.env['gt.cu.program']
+        programs = self.env['gt.cu.program'].with_context(active_test=True)
         counts = dict(programs._read_group([('department_id', 'in', self.ids)],
                                            ['department_id'], ['__count'])) if (
             self.ids and programs.has_access('read')) else {}
