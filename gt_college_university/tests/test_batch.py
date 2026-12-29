@@ -57,6 +57,8 @@ class TestBatch(ProgramCase):
 
     def test_p09_04(self):
         self.assertEqual(self.batch.name, 'BCA 2026–29')
+        evening = self.batch.create(dict(self.data, code='evening', name='BCA Evening'))
+        self.assertEqual(evening.end_date, self.batch.end_date)
         self.assertEqual(self.make(self.mca).name, 'MCA 2026–28')
 
     def test_p09_05(self):
@@ -146,6 +148,12 @@ class TestBatch(ProgramCase):
         self.batch._generate()
         self.assertEqual(self.batch.semester_ids[:2], s | t)
         self.assertEqual(self.batch.semester_count, 6)
+        t.action_archive()
+        self.batch._generate()
+        self.assertEqual(len(self.batch.with_context(active_test=False).semester_ids), 6)
+        with self.assertRaisesRegex(ValidationError, 'already exists'):
+            self.term(number=2)
+        t.action_unarchive()
 
     def test_p09_21(self):
         s = self.first()
@@ -252,7 +260,14 @@ class TestBatch(ProgramCase):
         self.assertEqual(s._decision(datetime(2026, 6, 2, 0, 0, 1)), 'expired')
 
     def test_p09_36(self):
-        self.assertEqual(self.first(True).status, 'open')
+        s = self.first(True)
+        self.assertEqual(s.status, 'open')
+        with self.assertRaises(ValidationError):
+            s.action_open()
+        with self.assertRaises(AccessError):
+            s.number = 2
+        with self.assertRaises(AccessError):
+            s.unlink()
 
     def test_p09_37(self):
         with self.assertRaises(ValidationError):
@@ -311,7 +326,10 @@ class TestBatch(ProgramCase):
     def test_p09_44(self):
         s = self.first()
         self.generate(self.make(self.bcom))
+        self.assertEqual(self.cs.with_user(self.head).batch_count, 1)
         self.assertEqual(self.batches.with_user(self.head).search([]), self.batch)
+        self.assertEqual(self.bca.with_user(self.head).batch_count, 1)
+        self.assertEqual(s.with_user(self.head).availability, 'closed')
         self.assertEqual(self.terms.with_user(self.head).search([]), s)
         with self.assertRaises(AccessError):
             s.with_user(self.head).action_open()

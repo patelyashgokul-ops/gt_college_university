@@ -276,6 +276,9 @@ class Batch(models.Model):
         return vals
 
     def _before_edit(self, vals):
+        if vals.keys() & {'year_id', 'program_id', 'start_date', 'end_date'}:
+            require(all(vals.get(k, True) for k in ('year_id', 'program_id', 'start_date', 'end_date')),
+                    self.env._("Select a program, intake year and batch dates."))
         require(self.status == 'draft' or vals.keys() <= {'active', 'description', 'administrative_notes', 'coordinator_id'}
                 and (self.status == 'active' or 'active' in vals),
                 self.env._("An activated batch must preserve its approved academic requirements."))
@@ -301,6 +304,8 @@ class Batch(models.Model):
     def _check_start(self):
         p = self.program_id
         p._lock()
+        require(self.department_id.active and self.department_id.state == 'active',
+                self.env._("Restore the batch department first."))
         require(p.active and p.state == 'active' and p.department_id.active and p.department_id.state == 'active'
                 and self.company_id.active, self.env._("Please select an active academic program and department."))
         p._check_structure()
@@ -417,7 +422,8 @@ class Semester(models.Model):
     @api.depends('name', 'batch_id.name', 'status')
     def _compute_display_name(self):
         for row in self:
-            row.display_name = f'{row.batch_id.name} · {row.name} · {dict(row._fields["status"]._description_selection(row.env)).get(row.status)}'
+            label = dict(row._fields['status']._description_selection(row.env)).get(row.status)
+            row.display_name = f'{row.batch_id.name} · {row.name} · {label}'
 
     @api.depends('start_date', 'end_date')
     def _duration(self):
@@ -436,7 +442,7 @@ class Semester(models.Model):
             require(vals.get('batch_id'), self.env._("Select a batch."))
             batch = self.env['gt.cu.batch'].browse(vals['batch_id'])
             raw = vals.get('number')
-            require(str(raw).isascii() and str(raw).isdigit() and int(raw) > 0,
+            require(len(str(raw)) <= 10 and str(raw).isascii() and str(raw).isdigit() and int(raw) > 0,
                     self.env._("Semester number must be greater than zero and a whole number."))
             n = int(raw)
             require(n <= batch.total_semesters,
@@ -585,6 +591,8 @@ class PeriodWizard(models.TransientModel):
         self.ensure_one()
         self.check_access('read')
         require(bool(self.batch_id) != bool(self.semester_id), self.env._("Select one record."))
+        if self.operation in ('generate', 'correct'):
+            require(self.batch_id, self.env._("Choose a batch."))
         if self.operation == 'generate':
             return self.batch_id._generate()
         if self.operation == 'correct':
@@ -607,10 +615,13 @@ class Program(models.Model):
             row.batch_count = len(row.with_context(active_test=True).batch_ids) if row.env['gt.cu.batch'].has_access('read') else 0
 
     def action_batches(self):
-        return related_list(self, 'batch', self.env._("Batches"), program_id=self.id)
+        action = related_list(self, 'batch', self.env._("Batches"), program_id=self.id)
+        action['context'].update(default_company_id=self.company_id.id,
+                                 create=self.can_manage and self.active and self.state == 'active')
+        return action
 
     def _archive_dependencies(self):
-        require(not self.sudo().batch_ids.filtered(lambda b: b.status in ('active', 'completed')),
+        require(not self.sudo().with_context(active_test=False).batch_ids.filtered(lambda b: b.status in ('active', 'completed')),
                 self.env._("This program has active or completed batches. Close them first."))
         super()._archive_dependencies()
 
@@ -660,6 +671,20 @@ class Session(models.Model):
 
 class Department(models.Model):
     _inherit = 'gt.cu.department'
+
+    batch_ids = fields.One2many('gt.cu.batch', 'department_id')
+    batch_count = fields.Integer(compute='_batch_count')
+
+    @api.depends_context('company', 'uid')
+    @api.depends('batch_ids.active')
+    def _batch_count(self):
+        for row in self:
+            row.batch_count = len(row.with_context(active_test=True).batch_ids) if row.env['gt.cu.batch'].has_access('read') else 0
+
+    def action_batches(self):
+        action = related_list(self, 'batch', self.env._("Batches"), department_id=self.id)
+        action['context'] = {'create': False}
+        return action
 
     def _archive_dependencies(self):
         require(not self.env['gt.cu.batch'].sudo().search_count([

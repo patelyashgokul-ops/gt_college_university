@@ -1,364 +1,407 @@
 <odoo>
-    <record id="batch_list" model="ir.ui.view">
-        <field name="name">gt.cu.batch.list</field>
-        <field name="model">gt.cu.batch</field>
-        
-        <field name="arch" type="xml">
-            <list duplicate="0" delete="0">
-                <field name="name"/>
-                <field name="code"/>
-                <field name="program_id"/>
-                <field name="department_id"/>
-                <field name="year_id"/>
-                <field name="company_id" optional="hide"/>
-                <field name="start_date"/>
-                <field name="end_date"/>
-                <field name="total_semesters"/>
-                <field name="required_credits"/>
-                <field name="status" widget="badge" decoration-info="status == 'draft'" decoration-success="status in ('active', 'open')" decoration-muted="status == 'closed'" decoration-primary="status == 'completed'"/>
-            </list>
-        </field>
-    </record>
-    <record id="batch_search" model="ir.ui.view">
-        <field name="name">gt.cu.batch.search</field>
-        <field name="model">gt.cu.batch</field>
-        
-        <field name="arch" type="xml">
-            <search>
-                <field name="name"/>
-                <field name="code"/>
-                <field name="program_id"/>
-                <field name="department_id"/>
-                <field name="year_id"/>
-                <field name="company_id"/>
-                <filter name="draft" string="Draft" domain="[('status','=','draft')]"/>
-                <filter name="active" string="Active" domain="[('status','=','active')]"/>
-                <filter name="completed" string="Completed" domain="[('status','=','completed')]"/>
-                <filter name="closed" string="Closed" domain="[('status','=','closed')]"/>
-                <separator/>
-                <filter name="archived" string="Archived" domain="[('active','=',False)]"/>
-                <separator/>
-                <filter name="current" string="Current Admission Year" domain="[('year_id.is_current','=',True)]"/>
-                <separator/>
-                <filter name="mine" string="My Departments" domain="[('department_id.hod_id','=',uid)]"/>
-                
+  <record id="batch_list" model="ir.ui.view">
+    <field name="name">gt.cu.batch.list</field>
+    <field name="model">gt.cu.batch</field>
+    <field name="arch" type="xml">
+      <list duplicate="0" delete="0">
+        <field name="name"/>
+        <field name="code"/>
+        <field name="program_id"/>
+        <field name="department_id"/>
+        <field name="year_id"/>
+        <field name="company_id" optional="hide"/>
+        <field name="start_date"/>
+        <field name="end_date"/>
+        <field name="total_semesters"/>
+        <field name="required_credits"/>
+        <field name="status" widget="badge" decoration-info="status == 'draft'" decoration-success="status in ('active', 'open')" decoration-muted="status == 'closed'" decoration-primary="status == 'completed'"/>
+      </list>
+    </field>
+  </record>
+  <record id="batch_search" model="ir.ui.view">
+    <field name="name">gt.cu.batch.search</field>
+    <field name="model">gt.cu.batch</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="name"/>
+        <field name="code"/>
+        <field name="program_id"/>
+        <field name="department_id"/>
+        <field name="year_id"/>
+        <field name="company_id"/>
+        <filter name="draft" string="Draft" domain="[('status','=','draft')]"/>
+        <filter name="active" string="Active" domain="[('status','=','active')]"/>
+        <filter name="completed" string="Completed" domain="[('status','=','completed')]"/>
+        <filter name="closed" string="Closed" domain="[('status','=','closed')]"/>
+        <separator/>
+        <filter name="archived" string="Archived" domain="[('active','=',False)]"/>
+        <separator/>
+        <filter name="current" string="Current Admission Year" domain="[('year_id.is_current','=',True)]"/>
+        <separator/>
+        <filter name="mine" string="My Departments" domain="[('department_id.hod_id','=',uid)]"/>
+        <group>
+          <filter name="by_company_id" string="Institution" context="{'group_by':'company_id'}"/>
+          <filter name="by_department_id" string="Department" context="{'group_by':'department_id'}"/>
+          <filter name="by_program_id" string="Program" context="{'group_by':'program_id'}"/>
+          <filter name="by_year_id" string="Admission Academic Year" context="{'group_by':'year_id'}"/>
+          <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+  <record id="batch_form" model="ir.ui.view">
+    <field name="name">gt.cu.batch.form</field>
+    <field name="model">gt.cu.batch</field>
+    <field name="arch" type="xml">
+      <form duplicate="0" delete="0">
+        <header>
+          <button name="action_activate" type="object" string="Activate Batch" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'draft'" class="btn-primary"/>
+          <button name="action_generate" type="object" string="Generate Semesters" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status not in ('draft','active')" class="btn-primary"/>
+          <button name="action_complete" type="object" string="Mark Completed" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'active'"/>
+          <button name="action_close" type="object" string="Close Batch" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'completed'"/>
+          <button name="action_reopen" type="object" string="Reopen Batch" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status not in ('completed','closed')"/>
+          <button name="action_correct" type="object" string="Review Requirements" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'active' or open_count or closed_count or semester_count != planned_count"/>
+          <field name="status" widget="statusbar"/>
+        </header>
+        <sheet>
+          <field name="active" invisible="1"/>
+          <field name="can_manage" invisible="1"/>
+          <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+          <div name="button_box" class="oe_button_box">
+            <button type="object" name="action_semesters" class="oe_stat_button" icon="fa-calendar" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management">
+              <field name="semester_count" widget="statinfo" string="Semesters"/>
+            </button>
+            <button type="object" name="action_open_semesters" class="oe_stat_button" icon="fa-calendar-check-o" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management" invisible="not open_count">
+              <field name="open_count" widget="statinfo" string="Open Semesters"/>
+            </button>
+            <button type="object" name="action_program" class="oe_stat_button" icon="fa-graduation-cap" invisible="not program_id">
+              <span class="o_stat_text">Program</span>
+            </button>
+            <button type="object" name="action_history" class="oe_stat_button" icon="fa-history" groups="gt_college_university.group_registrar" invisible="not history_count">
+              <field name="history_count" widget="statinfo" string="Activity History"/>
+            </button>
+          </div>
+          <div class="oe_title">
+            <h1>
+              <field name="name" placeholder="Select a program and year" readonly="status != 'draft'"/>
+            </h1>
+          </div>
+          <group>
+            <group string="Batch Information">
+              <field name="program_id" domain="[('state','=','active')]" options="{'no_create':True}" readonly="status != 'draft'"/>
+              <field name="department_id" options="{'no_open':True}"/>
+              <field name="year_id" options="{'no_create':True,'no_open':True}" readonly="status != 'draft'"/>
+              <field name="session_id" domain="[('program_id','=',program_id),('year_id','=',year_id)]" options="{'no_create':True,'no_open':True}" readonly="status != 'draft'"/>
+              <field name="code" readonly="status != 'draft'"/>
+              <field name="company_id" readonly="1"/>
+            </group>
+            <group string="Academic Structure">
+              <field name="start_date" readonly="status != 'draft'"/>
+              <field name="end_date" readonly="status != 'draft'"/>
+              <field name="duration_months"/>
+              <field name="total_semesters"/>
+              <field name="required_credits"/>
+              <field name="requirement_version"/>
+            </group>
+          </group>
+          <notebook>
+            <page string="Semesters" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management">
+              <group>
                 <group>
-                    <filter name="by_company_id" string="Institution" context="{'group_by':'company_id'}"/>
-                    <filter name="by_department_id" string="Department" context="{'group_by':'department_id'}"/>
-                    <filter name="by_program_id" string="Program" context="{'group_by':'program_id'}"/>
-                    <filter name="by_year_id" string="Admission Academic Year" context="{'group_by':'year_id'}"/>
-                    <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
+                  <field name="configuration"/>
+                  <field name="planned_count"/>
                 </group>
-            </search>
-        </field>
-    </record>
-    <record id="batch_form" model="ir.ui.view">
-        <field name="name">gt.cu.batch.form</field>
-        <field name="model">gt.cu.batch</field>
-        
-        <field name="arch" type="xml">
-            <form duplicate="0" delete="0">
-                <header>
-                    <button name="action_activate" type="object" string="Activate Batch" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'draft'" class="btn-primary"/>
-                    <button name="action_generate" type="object" string="Generate Semesters" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status not in ('draft','active')" class="btn-primary"/>
-                    <button name="action_complete" type="object" string="Mark Completed" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'active'" class=""/>
-                    <button name="action_close" type="object" string="Close Batch" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'completed'" class=""/>
-                    <button name="action_reopen" type="object" string="Reopen Batch" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status not in ('completed','closed')" class=""/>
-                    <button name="action_correct" type="object" string="Review Requirements" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'active' or open_count or closed_count or semester_count != planned_count" class=""/>
-                    <field name="status" widget="statusbar"/>
-                </header>
-                <sheet>
-                    <field name="active" invisible="1"/>
-                    <field name="can_manage" invisible="1"/>
-                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
-                    <div name="button_box" class="oe_button_box">
-                        <button type="object" name="action_semesters" class="oe_stat_button" icon="fa-calendar" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management">
-                            <field name="semester_count" widget="statinfo" string="Semesters"/>
-                        </button><button type="object" name="action_open_semesters" class="oe_stat_button" icon="fa-calendar-check-o" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management" invisible="not open_count">
-                            <field name="open_count" widget="statinfo" string="Open Semesters"/>
-                        </button><button type="object" name="action_program" class="oe_stat_button" icon="fa-graduation-cap" invisible="not program_id">
-                            <span class="o_stat_text">Program</span>
-                        </button>
-                        <button type="object" name="action_history" class="oe_stat_button" icon="fa-history" groups="gt_college_university.group_registrar" invisible="not history_count">
-                            <field name="history_count" widget="statinfo" string="Activity History"/>
-                        </button>
-                    </div>
-                    <div class="oe_title"><h1><field name="name" placeholder="Select a program and year" readonly="status != 'draft'"/></h1></div>
-                    <group>
-                        <group string="Batch Information">
-                            <field name="program_id" domain="[('state','=','active')]" options="{'no_create':True}" readonly="status != 'draft'"/>
-                            <field name="department_id" options="{'no_open':True}"/>
-                            <field name="year_id" options="{'no_create':True,'no_open':True}" readonly="status != 'draft'"/>
-                            <field name="session_id" domain="[('program_id','=',program_id),('year_id','=',year_id)]" options="{'no_create':True,'no_open':True}" readonly="status != 'draft'"/>
-                            <field name="code" readonly="status != 'draft'"/>
-                            <field name="company_id" readonly="1"/>
-                        </group>
-                        <group string="Academic Structure">
-                            <field name="start_date" readonly="status != 'draft'"/>
-                <field name="end_date" readonly="status != 'draft'"/>
-                            <field name="duration_months"/>
-                <field name="total_semesters"/>
-                <field name="required_credits"/>
-                <field name="requirement_version"/>
-                        </group>
-                    </group>
-                    <notebook>
-                        <page string="Semesters" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management">
-                            <group><group><field name="configuration"/>
-                <field name="planned_count"/></group><group><field name="closed_count"/></group></group>
-                            <field name="semester_ids" readonly="1">
-                                <list create="0" delete="0">
-                                    <field name="number"/>
-                <field name="name"/>
-                <field name="year_id"/>
-                <field name="start_date"/>
-                <field name="end_date"/>
-                <field name="availability"/>
-                                    <field name="status" widget="badge" decoration-info="status == 'draft'" decoration-success="status in ('active', 'open')" decoration-muted="status == 'closed'" decoration-primary="status == 'completed'"/>
-                                </list>
-                            </field>
-                        </page>
-                        <page string="Approved Requirements" invisible="status == 'draft'">
-                            <group><group><field name="program_name"/>
-                <field name="program_code"/>
-                <field name="degree_title"/>
-                <field name="level"/></group>
-                            <group><field name="approved_months"/>
-                <field name="approved_semesters"/>
-                <field name="approved_credits"/>
-                <field name="activated_on"/>
-                <field name="activated_by"/></group></group>
-                        </page>
-                        <page string="Administration"><group><field name="coordinator_id" readonly="status in ('completed','closed')"/>
+                <group>
+                  <field name="closed_count"/>
+                </group>
+              </group>
+              <field name="semester_ids" readonly="1">
+                <list create="0" delete="0">
+                  <field name="number"/>
+                  <field name="name"/>
+                  <field name="year_id"/>
+                  <field name="start_date"/>
+                  <field name="end_date"/>
+                  <field name="availability"/>
+                  <field name="status" widget="badge" decoration-info="status == 'draft'" decoration-success="status in ('active', 'open')" decoration-muted="status == 'closed'" decoration-primary="status == 'completed'"/>
+                </list>
+              </field>
+            </page>
+            <page string="Approved Requirements" invisible="status == 'draft'">
+              <group>
+                <group>
+                  <field name="program_name"/>
+                  <field name="program_code"/>
+                  <field name="degree_title"/>
+                  <field name="level"/>
+                </group>
+                <group>
+                  <field name="approved_months"/>
+                  <field name="approved_semesters"/>
+                  <field name="approved_credits"/>
+                  <field name="activated_on"/>
+                  <field name="activated_by"/>
+                </group>
+              </group>
+            </page>
+            <page string="Administration">
+              <group>
+                <field name="coordinator_id" readonly="status in ('completed','closed')"/>
                 <field name="description" readonly="status in ('completed','closed')"/>
-                <field name="administrative_notes" readonly="status in ('completed','closed')"/></group></page>
-                        <page string="System Information"><group><field name="create_uid" readonly="1"/>
+                <field name="administrative_notes" readonly="status in ('completed','closed')"/>
+              </group>
+            </page>
+            <page string="System Information">
+              <group>
+                <field name="create_uid" readonly="1"/>
                 <field name="create_date" readonly="1"/>
                 <field name="write_uid" readonly="1"/>
-                <field name="write_date" readonly="1"/></group></page>
-                    </notebook>
-                </sheet>
-            </form>
-        </field>
-    </record>
-    <record id="batch_kanban" model="ir.ui.view">
-        <field name="name">gt.cu.batch.kanban</field>
-        <field name="model">gt.cu.batch</field>
-        
-        <field name="arch" type="xml">
-            <kanban class="gt_batch_board" quick_create="0" records_draggable="0">
-                <templates>
-                    <t t-name="card">
-                        <div class="d-flex justify-content-between gap-2 mb-2">
-                            <strong class="fs-5"><field name="name"/></strong><field name="status" widget="badge" decoration-info="status == 'draft'" decoration-success="status in ('active', 'open')" decoration-muted="status == 'closed'" decoration-primary="status == 'completed'"/>
-                        </div>
-                        <field name="program_id" class="fw-bold"/>
-                        <div><field name="department_id"/> · <field name="year_id"/></div>
-                        <div class="mt-3"><field name="duration_months"/> months · <field name="total_semesters"/> semesters</div>
-                        <footer><span>Open semesters <field name="open_count"/></span><span class="ms-auto"><field name="required_credits"/> credits</span></footer>
-                    </t>
-                </templates>
-            </kanban>
-        </field>
-    </record>
-    <record id="act_batch" model="ir.actions.act_window">
-        <field name="name">Batches</field>
-        <field name="res_model">gt.cu.batch</field>
-        <field name="view_mode">list,kanban,form</field>
-    </record>
-    <menuitem id="go_batch" name="Batches" action="act_batch" parent="menu2" sequence="3" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management,gt_college_university.group_finance,gt_college_university.group_admissions"/>
-    <record id="semester_list" model="ir.ui.view">
-        <field name="name">gt.cu.semester.list</field>
-        <field name="model">gt.cu.semester</field>
-        
-        <field name="arch" type="xml">
-            <list duplicate="0" delete="0">
+                <field name="write_date" readonly="1"/>
+              </group>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="batch_kanban" model="ir.ui.view">
+    <field name="name">gt.cu.batch.kanban</field>
+    <field name="model">gt.cu.batch</field>
+    <field name="arch" type="xml">
+      <kanban class="gt_batch_board" quick_create="0" records_draggable="0">
+        <templates>
+          <t t-name="card">
+            <div class="d-flex justify-content-between gap-2 mb-2">
+              <strong class="fs-5">
                 <field name="name"/>
-                <field name="batch_id"/>
-                <field name="program_id"/>
-                <field name="department_id"/>
-                <field name="year_id"/>
-                <field name="company_id" optional="hide"/>
-                <field name="start_date"/>
-                <field name="end_date"/>
-                <field name="availability"/>
-                <field name="status" widget="badge" decoration-info="status == 'draft'" decoration-success="status in ('active', 'open')" decoration-muted="status == 'closed'" decoration-primary="status == 'completed'"/>
-            </list>
-        </field>
-    </record>
-    <record id="semester_search" model="ir.ui.view">
-        <field name="name">gt.cu.semester.search</field>
-        <field name="model">gt.cu.semester</field>
-        
-        <field name="arch" type="xml">
-            <search>
-                <field name="name"/>
-                <field name="code"/>
-                <field name="number"/>
-                <field name="batch_id"/>
-                <field name="program_id"/>
-                <field name="department_id"/>
-                <field name="year_id"/>
-                <field name="company_id"/>
-                <filter name="draft" string="Draft" domain="[('status','=','draft')]"/>
-                <filter name="open" string="Open" domain="[('status','=','open')]"/>
-                <filter name="completed" string="Completed" domain="[('status','=','completed')]"/>
-                <filter name="closed" string="Closed" domain="[('status','=','closed')]"/>
-                <separator/>
-                <filter name="archived" string="Archived" domain="[('active','=',False)]"/>
-                <separator/>
-                <filter name="current" string="Current Academic Year" domain="[('year_id.is_current','=',True)]"/>
-                <separator/>
-                <filter name="mine" string="My Departments" domain="[('department_id.hod_id','=',uid)]"/>
-                <separator/>
-                <filter name="register" string="Registration Open" domain="[('availability','=','open')]"/>
-                <filter name="expired" string="Registration Deadline Passed" domain="[('availability','=','expired')]"/>
-                <group>
-                    <filter name="by_company_id" string="Institution" context="{'group_by':'company_id'}"/>
-                    <filter name="by_department_id" string="Department" context="{'group_by':'department_id'}"/>
-                    <filter name="by_program_id" string="Program" context="{'group_by':'program_id'}"/>
-                    <filter name="by_year_id" string="Academic Year" context="{'group_by':'year_id'}"/>
-                    <filter name="by_batch_id" string="Batch" context="{'group_by':'batch_id'}"/>
-                    <filter name="by_number" string="Semester Number" context="{'group_by':'number'}"/>
-                    <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
-                </group>
-            </search>
-        </field>
-    </record>
-    <record id="semester_form" model="ir.ui.view">
-        <field name="name">gt.cu.semester.form</field>
-        <field name="model">gt.cu.semester</field>
-        
-        <field name="arch" type="xml">
-            <form duplicate="0" delete="0">
-                <header>
-                    <button name="action_open" type="object" string="Open Semester" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'draft'" class="btn-primary"/>
-                    
-                    <button name="action_complete" type="object" string="Mark Completed" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'open'" class=""/>
-                    <button name="action_close" type="object" string="Close Semester" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'completed'" class=""/>
-                    <button name="action_reopen" type="object" string="Reopen Semester" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status not in ('completed','closed')" class=""/>
-                    
-                    <field name="status" widget="statusbar"/>
-                </header>
-                <sheet>
-                    <field name="active" invisible="1"/>
-                    <field name="can_manage" invisible="1"/>
-                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
-                    <div name="button_box" class="oe_button_box">
-                        <button type="object" name="action_batch" class="oe_stat_button" icon="fa-users" invisible="not batch_id">
-                            <span class="o_stat_text">Batch</span>
-                        </button><button type="object" name="action_year" class="oe_stat_button" icon="fa-calendar" groups="gt_college_university.group_registrar" invisible="not year_id">
-                            <span class="o_stat_text">Academic Year</span>
-                        </button>
-                        <button type="object" name="action_history" class="oe_stat_button" icon="fa-history" groups="gt_college_university.group_registrar" invisible="not history_count">
-                            <field name="history_count" widget="statinfo" string="Activity History"/>
-                        </button>
-                    </div>
-                    <div class="oe_title"><h1><field name="name" readonly="1" required="0" placeholder="New semester"/></h1></div>
-                    <group>
-                        <group string="Semester Information">
-                            <field name="batch_id" domain="[('status','=','active')]" readonly="id" options="{'no_create':True}"/>
-                            <field name="number" readonly="id"/>
-                            <field name="code" readonly="1" required="0"/>
-                <field name="company_id" readonly="1"/>
-                <field name="program_id" readonly="1"/>
-                <field name="department_id" readonly="1"/>
-                <field name="requirement_version" readonly="1"/>
-                        </group>
-                        <group string="Academic Calendar">
-                            <field name="year_id" readonly="status not in ('draft','open')" options="{'no_create':True,'no_open':True}"/>
-                            <field name="start_date" readonly="status not in ('draft','open')"/>
-                <field name="end_date" readonly="status not in ('draft','open')"/>
-                <field name="teaching_start" readonly="status not in ('draft','open')"/>
-                <field name="teaching_end" readonly="status not in ('draft','open')"/>
-                            <field name="duration"/>
-                            <field name="change_reason" groups="gt_college_university.group_registrar" invisible="status != 'open'" placeholder="Required for calendar changes"/>
-                        </group>
-                    </group>
-                    <group string="Subject Registration Period">
-                        <group><field name="opens_at" readonly="status not in ('draft','open')"/>
-                <field name="closes_at" readonly="status not in ('draft','open')"/><field name="availability"/></group>
-                        <group><field name="instructions" readonly="status not in ('draft','open')"/>
-                <field name="notes" readonly="status not in ('draft','open')"/></group>
-                    </group>
-                </sheet>
-            </form>
-        </field>
-    </record>
-    <record id="semester_calendar" model="ir.ui.view">
-        <field name="name">gt.cu.semester.calendar</field>
-        <field name="model">gt.cu.semester</field>
-        
-        <field name="arch" type="xml">
-            <calendar string="Semester Calendar" date_start="start_date" date_stop="end_date" color="batch_id" mode="month" quick_create="0" create="0" edit="0" delete="0">
-                <field name="batch_id"/>
-                <field name="program_id"/>
-                <field name="year_id"/>
-                <field name="status"/>
-                <field name="code"/>
-            </calendar>
-        </field>
-    </record>
-    <record id="act_semester" model="ir.actions.act_window">
-        <field name="name">Semesters</field>
-        <field name="res_model">gt.cu.semester</field>
-        <field name="view_mode">list,calendar,form</field>
-    </record>
-    <menuitem id="go_semester" name="Semesters" action="act_semester" parent="menu2" sequence="4" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management"/>
-    <record id="period_wizard_form" model="ir.ui.view">
-        <field name="name">gt.cu.period.wizard.form</field>
-        <field name="model">gt.cu.period.wizard</field>
-        
-        <field name="arch" type="xml">
-            <form>
-                <group>
-                    <field name="operation" invisible="1"/>
-                    <field name="batch_id" invisible="not batch_id"/>
-                    <field name="semester_id" invisible="not semester_id"/>
-                    <field name="program_id" invisible="not batch_id"/>
-                    <field name="status" invisible="1"/>
-                    <group invisible="operation != 'generate'">
-                        <field name="total"/>
-                <field name="existing"/>
-                <field name="missing"/>
-                    </group>
-                    <field name="preview" invisible="operation == 'reopen'"/>
-                    <field name="reason" invisible="operation == 'generate'" required="operation != 'generate'"/>
-                </group>
-                <p invisible="operation != 'generate' or status != 'draft'">Preview only. Activate the batch before generating semesters.</p>
-                <footer>
-                    <button name="action_confirm" type="object" string="Generate" class="btn-primary" invisible="operation != 'generate' or status != 'active'"/>
-                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary" invisible="operation == 'generate'"/>
-                    <button special="cancel" string="Cancel"/>
-                </footer>
-            </form>
-        </field>
-    </record>
-    <record id="program_batches" model="ir.ui.view">
-        <field name="name">gt.cu.program.batches</field>
-        <field name="model">gt.cu.program</field>
-        <field name="inherit_id" ref="view_program_form"/>
-        <field name="arch" type="xml">
-            <xpath expr="//div[@name='button_box']" position="inside">
-                <button type="object" name="action_batches" class="oe_stat_button" icon="fa-users" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management,gt_college_university.group_finance,gt_college_university.group_admissions" invisible="state != 'active' and not batch_count">
-                            <field name="batch_count" widget="statinfo" string="Batches"/>
-                        </button>
-            </xpath>
-        </field>
-    </record>
-    <record id="academic_year_periods" model="ir.ui.view">
-        <field name="name">gt.cu.academic.year.periods</field>
-        <field name="model">gt.cu.academic.year</field>
-        <field name="inherit_id" ref="year_form"/>
-        <field name="arch" type="xml">
-            <xpath expr="//div[@name='button_box']" position="inside">
-                <button type="object" name="action_batches" class="oe_stat_button" icon="fa-users" groups="gt_college_university.group_registrar">
-                            <field name="batch_count" widget="statinfo" string="Admission Batches"/>
-                        </button>
-                <button type="object" name="action_semesters" class="oe_stat_button" icon="fa-calendar" groups="gt_college_university.group_registrar">
-                            <field name="semester_count" widget="statinfo" string="Semesters"/>
-                        </button>
-            </xpath>
-        </field>
-    </record>
+              </strong>
+              <field name="status" widget="badge" decoration-info="status == 'draft'" decoration-success="status in ('active', 'open')" decoration-muted="status == 'closed'" decoration-primary="status == 'completed'"/>
+            </div>
+            <field name="program_id" class="fw-bold"/>
+            <div><field name="department_id"/> · <field name="year_id"/></div>
+            <div class="mt-3"><field name="duration_months"/> months · <field name="total_semesters"/> semesters</div>
+            <footer>
+              <span>Open semesters <field name="open_count"/></span>
+              <span class="ms-auto"><field name="required_credits"/> credits</span>
+            </footer>
+          </t>
+        </templates>
+      </kanban>
+    </field>
+  </record>
+  <record id="act_batch" model="ir.actions.act_window">
+    <field name="name">Batches</field>
+    <field name="res_model">gt.cu.batch</field>
+    <field name="view_mode">list,kanban,form</field>
+  </record>
+  <menuitem id="go_batch" name="Batches" action="act_batch" parent="menu2" sequence="3" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management,gt_college_university.group_finance,gt_college_university.group_admissions"/>
+  <record id="semester_list" model="ir.ui.view">
+    <field name="name">gt.cu.semester.list</field>
+    <field name="model">gt.cu.semester</field>
+    <field name="arch" type="xml">
+      <list duplicate="0" delete="0">
+        <field name="name"/>
+        <field name="batch_id"/>
+        <field name="program_id"/>
+        <field name="department_id"/>
+        <field name="year_id"/>
+        <field name="company_id" optional="hide"/>
+        <field name="start_date"/>
+        <field name="end_date"/>
+        <field name="availability"/>
+        <field name="status" widget="badge" decoration-info="status == 'draft'" decoration-success="status in ('active', 'open')" decoration-muted="status == 'closed'" decoration-primary="status == 'completed'"/>
+      </list>
+    </field>
+  </record>
+  <record id="semester_search" model="ir.ui.view">
+    <field name="name">gt.cu.semester.search</field>
+    <field name="model">gt.cu.semester</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="name"/>
+        <field name="code"/>
+        <field name="number"/>
+        <field name="batch_id"/>
+        <field name="program_id"/>
+        <field name="department_id"/>
+        <field name="year_id"/>
+        <field name="company_id"/>
+        <filter name="draft" string="Draft" domain="[('status','=','draft')]"/>
+        <filter name="open" string="Open" domain="[('status','=','open')]"/>
+        <filter name="completed" string="Completed" domain="[('status','=','completed')]"/>
+        <filter name="closed" string="Closed" domain="[('status','=','closed')]"/>
+        <separator/>
+        <filter name="archived" string="Archived" domain="[('active','=',False)]"/>
+        <separator/>
+        <filter name="current" string="Current Academic Year" domain="[('year_id.is_current','=',True)]"/>
+        <separator/>
+        <filter name="mine" string="My Departments" domain="[('department_id.hod_id','=',uid)]"/>
+        <separator/>
+        <filter name="register" string="Registration Open" domain="[('availability','=','open')]"/>
+        <filter name="expired" string="Registration Deadline Passed" domain="[('availability','=','expired')]"/>
+        <group>
+          <filter name="by_company_id" string="Institution" context="{'group_by':'company_id'}"/>
+          <filter name="by_department_id" string="Department" context="{'group_by':'department_id'}"/>
+          <filter name="by_program_id" string="Program" context="{'group_by':'program_id'}"/>
+          <filter name="by_year_id" string="Academic Year" context="{'group_by':'year_id'}"/>
+          <filter name="by_batch_id" string="Batch" context="{'group_by':'batch_id'}"/>
+          <filter name="by_number" string="Semester Number" context="{'group_by':'number'}"/>
+          <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+  <record id="semester_form" model="ir.ui.view">
+    <field name="name">gt.cu.semester.form</field>
+    <field name="model">gt.cu.semester</field>
+    <field name="arch" type="xml">
+      <form duplicate="0" delete="0">
+        <header>
+          <button name="action_open" type="object" string="Open Semester" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'draft'" class="btn-primary"/>
+          <button name="action_complete" type="object" string="Mark Completed" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'open'"/>
+          <button name="action_close" type="object" string="Close Semester" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status != 'completed'"/>
+          <button name="action_reopen" type="object" string="Reopen Semester" groups="gt_college_university.group_registrar" invisible="not can_manage or not active or status not in ('completed','closed')"/>
+          <field name="status" widget="statusbar"/>
+        </header>
+        <sheet>
+          <field name="active" invisible="1"/>
+          <field name="can_manage" invisible="1"/>
+          <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+          <div name="button_box" class="oe_button_box">
+            <button type="object" name="action_batch" class="oe_stat_button" icon="fa-users" invisible="not batch_id">
+              <span class="o_stat_text">Batch</span>
+            </button>
+            <button type="object" name="action_year" class="oe_stat_button" icon="fa-calendar" groups="gt_college_university.group_registrar" invisible="not year_id">
+              <span class="o_stat_text">Academic Year</span>
+            </button>
+            <button type="object" name="action_history" class="oe_stat_button" icon="fa-history" groups="gt_college_university.group_registrar" invisible="not history_count">
+              <field name="history_count" widget="statinfo" string="Activity History"/>
+            </button>
+          </div>
+          <div class="oe_title">
+            <h1>
+              <field name="name" readonly="1" required="0" placeholder="New semester"/>
+            </h1>
+          </div>
+          <group>
+            <group string="Semester Information">
+              <field name="batch_id" domain="[('status','=','active')]" readonly="id" options="{'no_create':True}"/>
+              <field name="number" readonly="id"/>
+              <field name="code" readonly="1" required="0"/>
+              <field name="company_id" readonly="1"/>
+              <field name="program_id" readonly="1"/>
+              <field name="department_id" readonly="1"/>
+              <field name="requirement_version" readonly="1"/>
+            </group>
+            <group string="Academic Calendar">
+              <field name="year_id" readonly="status not in ('draft','open')" options="{'no_create':True,'no_open':True}"/>
+              <field name="start_date" readonly="status not in ('draft','open')"/>
+              <field name="end_date" readonly="status not in ('draft','open')"/>
+              <field name="teaching_start" readonly="status not in ('draft','open')"/>
+              <field name="teaching_end" readonly="status not in ('draft','open')"/>
+              <field name="duration"/>
+              <field name="change_reason" groups="gt_college_university.group_registrar" invisible="status != 'open'" placeholder="Required for calendar changes"/>
+            </group>
+          </group>
+          <group string="Subject Registration Period">
+            <group>
+              <field name="opens_at" readonly="status not in ('draft','open')"/>
+              <field name="closes_at" readonly="status not in ('draft','open')"/>
+              <field name="availability"/>
+            </group>
+            <group>
+              <field name="instructions" readonly="status not in ('draft','open')"/>
+              <field name="notes" readonly="status not in ('draft','open')"/>
+            </group>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="semester_calendar" model="ir.ui.view">
+    <field name="name">gt.cu.semester.calendar</field>
+    <field name="model">gt.cu.semester</field>
+    <field name="arch" type="xml">
+      <calendar string="Semester Calendar" date_start="start_date" date_stop="end_date" color="batch_id" mode="month" quick_create="0" create="0" edit="0" delete="0">
+        <field name="batch_id"/>
+        <field name="program_id"/>
+        <field name="year_id"/>
+        <field name="status"/>
+        <field name="code"/>
+      </calendar>
+    </field>
+  </record>
+  <record id="act_semester" model="ir.actions.act_window">
+    <field name="name">Semesters</field>
+    <field name="res_model">gt.cu.semester</field>
+    <field name="view_mode">list,calendar,form</field>
+  </record>
+  <menuitem id="go_semester" name="Semesters" action="act_semester" parent="menu2" sequence="4" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management"/>
+  <record id="period_wizard_form" model="ir.ui.view">
+    <field name="name">gt.cu.period.wizard.form</field>
+    <field name="model">gt.cu.period.wizard</field>
+    <field name="arch" type="xml">
+      <form>
+        <group>
+          <field name="operation" invisible="1"/>
+          <field name="batch_id" invisible="not batch_id"/>
+          <field name="semester_id" invisible="not semester_id"/>
+          <field name="program_id" invisible="not batch_id"/>
+          <field name="status" invisible="1"/>
+          <group invisible="operation != 'generate'">
+            <field name="total"/>
+            <field name="existing"/>
+            <field name="missing"/>
+          </group>
+          <field name="preview" invisible="operation == 'reopen'"/>
+          <field name="reason" invisible="operation == 'generate'" required="operation != 'generate'"/>
+        </group>
+        <p invisible="operation != 'generate' or status != 'draft'">Preview only. Activate the batch before generating semesters.</p>
+        <footer>
+          <button name="action_confirm" type="object" string="Generate" class="btn-primary" invisible="operation != 'generate' or status != 'active'"/>
+          <button name="action_confirm" type="object" string="Confirm" class="btn-primary" invisible="operation == 'generate'"/>
+          <button special="cancel" string="Cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="program_batches" model="ir.ui.view">
+    <field name="name">gt.cu.program.batches</field>
+    <field name="model">gt.cu.program</field>
+    <field name="inherit_id" ref="view_program_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button type="object" name="action_batches" class="oe_stat_button" icon="fa-users" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_principal,gt_college_university.group_management,gt_college_university.group_finance,gt_college_university.group_admissions" invisible="state != 'active' and not batch_count">
+          <field name="batch_count" widget="statinfo" string="Batches"/>
+        </button>
+      </xpath>
+    </field>
+  </record>
+  <record id="academic_year_periods" model="ir.ui.view">
+    <field name="name">gt.cu.academic.year.periods</field>
+    <field name="model">gt.cu.academic.year</field>
+    <field name="inherit_id" ref="year_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button type="object" name="action_batches" class="oe_stat_button" icon="fa-users" groups="gt_college_university.group_registrar">
+          <field name="batch_count" widget="statinfo" string="Admission Batches"/>
+        </button>
+        <button type="object" name="action_semesters" class="oe_stat_button" icon="fa-calendar" groups="gt_college_university.group_registrar">
+          <field name="semester_count" widget="statinfo" string="Semesters"/>
+        </button>
+      </xpath>
+    </field>
+  </record>
+  <record id="department_batches" model="ir.ui.view">
+    <field name="name">gt.cu.department.batches</field>
+    <field name="model">gt.cu.department</field>
+    <field name="inherit_id" ref="view_department_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button type="object" name="action_batches" class="oe_stat_button" icon="fa-users" invisible="not batch_count" groups="gt_college_university.group_registrar,gt_college_university.group_hod,gt_college_university.group_management,gt_college_university.group_principal,gt_college_university.group_finance">
+          <field name="batch_count" widget="statinfo" string="Batches"/>
+        </button>
+      </xpath>
+    </field>
+  </record>
 </odoo>
