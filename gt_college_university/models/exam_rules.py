@@ -70,6 +70,9 @@ class ExamRules(models.Model):
         self.check_access('create')
         rules = self.browse()
         for data in vals_list:
+            # New forms can send empty officer inputs alongside the two scope fields.
+            # Discard only empty defaults. Record.create rejects any supplied decision.
+            data = {key: value for key, value in data.items() if key not in self._editable.split() or value}
             policy = self.env['gt.cu.policy'].browse(data.get('policy_id'))
             term = self.env['gt.cu.term'].browse(data.get('term_id'))
             require(policy.exists() and term.exists(), self.env._("Select a policy and examination term."))

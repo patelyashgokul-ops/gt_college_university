@@ -98,6 +98,8 @@ class TestExamRules(AllocationCase):
         form = Form(self.model)
         form.policy_id = new
         form.term_id = self.term
+        with self.assertRaises(AccessError):
+            self.model.create(dict(self.data, policy_id=new.id, pass_total=55))
         second = form.save().with_user(self.officer)
         second.write(dict(self.settings, pass_total=66))
         second.action_validate()
