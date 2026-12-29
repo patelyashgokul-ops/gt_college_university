@@ -1,0 +1,97 @@
+<odoo>
+    <record id="merit_seat_form" model="ir.ui.view">
+        <field name="name">gt.cu.merit.run.seats</field>
+        <field name="model">gt.cu.merit.run</field>
+        <field name="inherit_id" ref="view_merit_run_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_allocate_seats" string="Allocate Seats" type="object" class="btn-primary"
+                        groups="gt_college_university.group_admissions"/>
+                <button name="action_refresh_waiting" string="Refresh Waiting List" type="object"
+                        groups="gt_college_university.group_admissions" invisible="not seat_list_ids"/>
+            </xpath>
+            <xpath expr="//field[@name='line_ids']" position="before">
+                <field name="seat_list_ids" nolabel="1" invisible="not seat_list_ids">
+                    <list create="0" edit="0" delete="0">
+                        <field name="name" string="Allocation"/><field name="current"/>
+                        <field name="selected_count"/><field name="waiting_count"/><field name="allocated_at"/>
+                    </list>
+                </field>
+            </xpath>
+        </field>
+    </record>
+    <record id="seat_list_view" model="ir.ui.view">
+        <field name="name">gt.cu.seat.list.list</field>
+        <field name="model">gt.cu.seat.list</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-muted="not current">
+                <field name="name" string="Allocation"/><field name="intake_id"/><field name="run_id"/>
+                <field name="selected_count"/><field name="waiting_count"/><field name="current"/>
+                <field name="officer_id"/><field name="allocated_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="seat_list_form" model="ir.ui.view">
+        <field name="name">gt.cu.seat.list.form</field>
+        <field name="model">gt.cu.seat.list</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_refresh_waiting" string="Refresh Waiting List" type="object"
+                            class="btn-primary" groups="gt_college_university.group_admissions"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <field name="current" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="current">Historical allocation. Check the latest merit version before using this list.</div>
+                    <div class="alert alert-info" role="alert" invisible="not current">Selection is provisional. Offers and admissions are separate decisions.</div>
+                    <group>
+                        <group string="Source">
+                            <field name="intake_id"/><field name="run_id"/><field name="officer_id"/><field name="allocated_at"/>
+                        </group>
+                        <group string="Allocation">
+                            <field name="capacity"/><field name="free_seats"/><field name="selected_count"/><field name="waiting_count"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Waiting List" name="waiting">
+                            <field name="waiting_ids" nolabel="1">
+                                <list create="0" edit="0" delete="0" open_form_view="0">
+                                    <field name="position"/><field name="rank"/><field name="name"/>
+                                    <field name="applicant"/><field name="score" string="Score (%)"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Selected" name="selected">
+                            <field name="selected_ids" nolabel="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="rank"/><field name="name"/><field name="applicant"/><field name="score" string="Score (%)"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="seat_list_search" model="ir.ui.view">
+        <field name="name">gt.cu.seat.list.search</field>
+        <field name="model">gt.cu.seat.list</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="intake_id"/><field name="run_id"/>
+                <filter name="current" string="Current" domain="[('current','=',True)]"/>
+                <filter name="history" string="Historical" domain="[('current','=',False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="seat_list_action" model="ir.actions.act_window">
+        <field name="name">Waiting List</field>
+        <field name="res_model">gt.cu.seat.list</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_current': 1}</field>
+        <field name="help" type="html"><p>Open the latest ranking in Merit Lists and choose Allocate Seats.</p></field>
+    </record>
+    <menuitem id="go_waiting" name="Waiting List" parent="menu1" action="seat_list_action" sequence="13"
+              groups="gt_college_university.group_admissions,gt_college_university.group_registrar"/>
+</odoo>
