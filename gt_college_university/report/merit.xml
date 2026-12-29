@@ -1,0 +1,70 @@
+<odoo>
+    <record id="merit_report" model="ir.actions.report">
+        <field name="name">R03 Merit List</field>
+        <field name="model">gt.cu.seat.list</field>
+        <field name="report_type">qweb-pdf-wkhtmltopdf</field>
+        <field name="paperformat_id" ref="paper_transcript"/>
+        <field name="report_name">gt_college_university.merit_pdf</field>
+        <field name="group_ids" eval="[Command.link(ref('group_registrar'))]"/>
+    </record>
+    <record id="waiting_report" model="ir.actions.report">
+        <field name="name">R04 Waiting List</field>
+        <field name="model">gt.cu.seat.list</field>
+        <field name="report_type">qweb-pdf-wkhtmltopdf</field>
+        <field name="paperformat_id" ref="paper_transcript"/>
+        <field name="report_name">gt_college_university.waiting_pdf</field>
+        <field name="group_ids" eval="[Command.link(ref('group_registrar'))]"/>
+    </record>
+    <template id="merit_pdf"><t t-call="gt_college_university.published_list"/></template>
+    <template id="waiting_pdf"><t t-call="gt_college_university.published_list"/></template>
+    <template id="published_list">
+        <html><head><meta charset="utf-8"/></head><body><main>
+            <div t-foreach="docs" t-as="doc" class="article" data-oe-model="gt.cu.seat.list" t-att-data-oe-id="doc.id">
+                <style>
+                    .register {font:15px Arial,sans-serif;color:#172f49;line-height:1.35}
+                    .register .bar {border-top:5px solid #127669;padding-top:13px;color:#12695e;font-weight:bold}
+                    .register .right {float:right}
+                    .register h1 {font-size:32px;margin:12px 0 4px}
+                    .register .detail {padding:11px 14px;background:#eff5f6;margin:15px 0;font-size:14px}
+                    .register table {width:100%;table-layout:fixed;border-collapse:collapse;font-size:15px}
+                    .register td,.register th {padding:7px 9px;text-align:left;word-wrap:break-word}
+                    .register th {background:#172f49;color:white;font-size:14px}
+                    .register tr {page-break-inside:avoid}
+                    .register tr:nth-child(even) {background:#f0f5f8}
+                    .register .num {text-align:right}
+                    .register .foot {margin-top:17px;border-top:2px solid #127669;padding-top:10px;font-size:13px}
+                </style>
+                <div t-foreach="pages" t-as="rows" class="register" t-att-style="'page-break-before:always' if rows_index else ''">
+                    <div class="bar"><span class="right" t-out="'R04' if waiting else 'R03'"/><span t-out="doc.institution_label"/></div>
+                    <h1 t-out="'Waiting List' if waiting else 'Merit List'"/>
+                    <b t-out="doc.intake_label"/> · <span t-out="doc.run_id.session_label"/>
+                    <div class="detail">
+                        <span class="right">Published <span t-out="str(doc.published_at)"/> UTC</span>
+                        <strong>Version <span t-out="doc.name"/></strong><br/>
+                        Approved <span t-out="str(doc.approved_at)"/> UTC by <span t-out="doc.approver_label"/>
+                    </div>
+                    <table>
+                        <thead><tr>
+                            <th t-if="waiting" style="width:11%">Position</th>
+                            <th style="width:9%">Rank</th><th style="width:23%">Reference</th>
+                            <th>Applicant</th><th class="num" style="width:14%">Score (%)</th>
+                        </tr></thead>
+                        <tbody>
+                            <tr t-foreach="rows" t-as="entry">
+                                <td t-if="waiting" t-out="entry.position"/>
+                                <td t-out="entry.rank"/><td t-out="entry.name"/>
+                                <td t-out="entry.applicant"/><td class="num" t-out="'%.2f' % entry.score"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p t-if="not rows">No applicants on this list.</p>
+                    <div class="foot">
+                        <span class="right">Page <span t-out="rows_index + 1"/> of <span t-out="len(pages)"/></span>
+                        <strong t-out="total"/> <span t-out="'waiting' if waiting else 'selected'"/> ·
+                        <span t-out="doc.capacity"/> seats · <span t-out="doc.run_id.name"/>
+                    </div>
+                </div>
+            </div>
+        </main></body></html>
+    </template>
+</odoo>
