@@ -92,11 +92,11 @@ class TestAllocation(FacultyCase):
     def test_p12_13_14_15_16_17(self):
         self.assertEqual(self.add().faculty_id, self.k)
         wrong = self.assign(self.n, batch=self.second)
-        with patch('odoo.addons.gt_college_university.models.roles.utc_today', return_value=date(2026, 8, 1)):
-            expired = self.assign(self.n, date_to='2026-08-31')
-        for t in (wrong, expired):
-            with self.assertRaises(ValidationError):
-                self.add('CS101', assignment_id=t.id)
+        expired = self.assign(self.n, date_to='2026-09-30')
+        with patch('odoo.addons.gt_college_university.models.roles.utc_today', return_value=date(2026, 10, 1)):
+            for t in (wrong, expired):
+                with self.assertRaises(ValidationError):
+                    self.add('CS101', assignment_id=t.id)
         future = self.assign(self.arjun, date_from='2026-11-01')
         line = self.add('DB101', assignment_id=future.id, date_from='2026-11-01')
         self.assertIn(future, line.eligible_ids)
@@ -174,11 +174,11 @@ class TestAllocation(FacultyCase):
         ta = self.assign(self.n)
         old, new = self.k.user_id, self.n.user_id
         self.assertTrue(l.with_user(old)._can_teach())
-        self.assertFalse(l.with_user(new)._can_teach())
+        self.assertFalse(l.with_context(allowed_company_ids=self.a.ids).with_user(new)._can_teach())
         l._change(ta, date(2026, 9, 15), 'Faculty rotation')
         self.assertEqual(l.period_ids[-1].date_to, date(2026, 9, 14))
         self.assertFalse(l.with_user(old)._can_teach())
-        self.assertTrue(l.with_user(new)._can_teach())
+        self.assertTrue(l.with_context(allowed_company_ids=self.a.ids).with_user(new)._can_teach())
 
     def test_p12_31_32_33(self):
         for user in (self.k.user_id, self.reg, self.admin, self.principal):
@@ -213,9 +213,9 @@ class TestAllocation(FacultyCase):
             count = record.env[action['res_model']].search_count(action['domain'])
             self.assertEqual((record.allocation_count, count), (1, 1))
         self.assertEqual(self.ta.with_user(self.k.user_id).allocation_count, 1)
-        self.assertEqual(self.k.with_user(self.n.user_id).allocation_count, 0)
+        self.assertEqual(self.k.with_context(allowed_company_ids=self.a.ids).with_user(self.n.user_id).allocation_count, 0)
         with self.assertRaises(AccessError):
-            self.k.with_user(self.n.user_id).action_allocations()
+            self.k.with_context(allowed_company_ids=self.a.ids).with_user(self.n.user_id).action_allocations()
 
     def test_cancel_and_access(self):
         line = self.add()
