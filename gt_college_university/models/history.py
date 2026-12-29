@@ -16,6 +16,8 @@ CATEGORIES = [
     ('notification', 'Notification Management'),
 ]
 ACTIONS = [
+    ('exam_assigned', 'Examination Term Assigned'), ('exam_saved', 'Examination Rules Saved'),
+    ('exam_validated', 'Examination Rules Validated'),
     ('credit_created', 'Credit Configuration Created'), ('credit_saved', 'Credit Limits Saved'),
     ('credit_validated', 'Credit Limits Validated'), ('credit_review', 'Credit Review Required'),
     ('credit_refreshed', 'Credit Feasibility Refreshed'), ('policy_revision', 'Policy Revision Created'),
@@ -56,6 +58,10 @@ MASK = set('administrative_notes phone alternate_phone email administrative_emai
 POLICY = {'gt.cu.institution': ('institution', PROFILE), 'gt.cu.assignment': ('roles', GRANT)}
 MASK.update(('academic_notes', 'consultation', 'qualifications', 'notes', 'photo'))
 POLICY.update({
+    'gt.cu.exam.rules': ('academic', (
+        'name policy_id term_id version program batch semester date_from date_to internal_max external_max '
+        'pass_total internal_min external_min absence repeat_limit carry selection tie_break denominator '
+        'status validated_by validated_on').split()),
     'gt.cu.policy': ('academic', (
         'name year_id department_id program_id batch_id semester_id version date_from date_to minimum maximum '
         'previous_id allocation_id allocation_version status validated_by validated_on').split()),
