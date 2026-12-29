@@ -148,6 +148,10 @@ class TestApplication(AcademicCase):
         self.raj.name = 'Changed name'
         self.assertEqual(app.applicant_name, 'Raj Patel')
         self.assertEqual(app.action_print_application()['report_name'], 'gt_college_university.application_pdf')
+        html, _ = app.env['ir.actions.report']._render_qweb_html('gt_college_university.application_pdf', app.ids)
+        self.assertIn(b'Raj Patel', html)
+        self.assertIn(app.name.encode(), html)
+        self.assertNotIn(b'Changed name', html)
         report = self.apps.env['report.gt_college_university.application_pdf']
         with self.assertRaises(ValidationError):
             report._get_report_values([app.id, app.id])

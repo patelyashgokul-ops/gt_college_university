@@ -27,7 +27,7 @@
                     <h2>Applicant</h2>
                     <table>
                         <tr><td>Name</td><td t-out="doc.applicant_name"/></tr>
-                        <tr><td>Date of birth</td><td t-field="doc.birth_date"/></tr>
+                        <tr><td>Date of birth</td><td><span t-field="doc.birth_date"/></td></tr>
                         <tr><td>Email</td><td t-out="doc.email"/></tr>
                         <tr><td>Phone</td><td t-out="doc.phone"/></tr>
                     </table>
