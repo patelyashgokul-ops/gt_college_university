@@ -605,20 +605,20 @@
                     <field name="company_id"/>
                 </group>
                 <footer>
-                    <button name="action_rank" type="object" string="Rank" groups="gt_college_university.group_admissions" class="btn-primary"/>
+                    <button name="action_rank" type="object" string="Generate Merit" groups="gt_college_university.group_admissions" class="btn-primary"/>
                     <button string="Cancel" special="cancel"/>
                 </footer>
             </form>
         </field>
     </record>
     <record id="act_merit_wizard" model="ir.actions.act_window">
-        <field name="name">Rank applicants</field>
+        <field name="name">Generate Merit</field>
         <field name="res_model">gt.cu.merit.wizard</field>
         <field name="domain">[]</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
     </record>
-    <menuitem id="go_merit_wizard" name="Rank applicants" parent="menu1" groups="gt_college_university.group_admissions" action="act_merit_wizard" sequence="10"/>
+    <menuitem id="go_merit_wizard" name="Generate Merit" parent="menu1" groups="gt_college_university.group_admissions" action="act_merit_wizard" sequence="10"/>
     <record id="view_merit_line_list" model="ir.ui.view">
         <field name="name">gt.cu.merit.line.list</field>
         <field name="model">gt.cu.merit.line</field>
@@ -683,8 +683,15 @@
                 <field name="name"/>
                 <field name="intake_id"/>
                 <field name="number"/>
+                <field name="ranked_count"/>
+                <field name="free_seats"/>
+                <field name="tie_count"/>
+                <field name="generated_by"/>
                 <field name="create_date"/>
                 <field name="company_id" optional="hide"/>
+                <header>
+                    <button name="%(act_merit_wizard)d" type="action" string="Generate Merit" display="always" groups="gt_college_university.group_admissions"/>
+                </header>
             </list>
         </field>
     </record>
@@ -705,29 +712,43 @@
         <field name="name">gt.cu.merit.run.form</field>
         <field name="model">gt.cu.merit.run</field>
         <field name="arch" type="xml">
-            <form>
-                <header/>
+            <form create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_recalculate" type="object" string="Recalculate" class="btn-primary" groups="gt_college_university.group_admissions" confirm="Create a new ranking and keep this version in history?"/>
+                </header>
                 <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <div class="alert alert-info" role="alert"><field name="review" nolabel="1"/></div>
                     <group>
-                        <field name="name"/>
-                        <field name="intake_id"/>
-                        <field name="number"/>
-                        <field name="create_date"/>
-                        <field name="company_id" readonly="id"/>
+                        <group string="Ranking inputs">
+                            <field name="intake_id"/><field name="session_label"/><field name="minimum"/>
+                            <field name="rule"/><field name="generated_by"/><field name="create_date" string="Generated"/>
+                        </group>
+                        <group string="Capacity projection">
+                            <field name="capacity"/><field name="free_seats"/><field name="ranked_count"/>
+                            <field name="inside"/><field name="outside"/><field name="boundary"/><field name="tie_count"/>
+                        </group>
                     </group>
-                    <field name="line_ids"/>
+                    <field name="line_ids" nolabel="1">
+                        <list create="0" edit="0" delete="0" decoration-warning="tied">
+                            <field name="rank"/><field name="name"/><field name="applicant"/>
+                            <field name="marks"/><field name="maximum"/><field name="score" string="Score (%)"/>
+                            <field name="tied"/><field name="projection" widget="badge"/>
+                            <field name="approved_at" optional="hide"/><field name="submitted_at" optional="hide"/>
+                        </list>
+                    </field>
                 </sheet>
             </form>
         </field>
     </record>
     <record id="act_merit_run" model="ir.actions.act_window">
-        <field name="name">Merit history</field>
+        <field name="name">Merit Lists</field>
         <field name="res_model">gt.cu.merit.run</field>
         <field name="domain">[]</field>
         <field name="view_mode">list,form</field>
         <field name="target">current</field>
     </record>
-    <menuitem id="go_merit_run" name="Merit history" parent="menu1" groups="gt_college_university.group_admissions,gt_college_university.group_registrar" action="act_merit_run" sequence="12"/>
+    <menuitem id="go_merit_run" name="Merit Lists" parent="menu1" groups="gt_college_university.group_admissions,gt_college_university.group_registrar" action="act_merit_run" sequence="12"/>
     <record id="view_enrollment_list" model="ir.ui.view">
         <field name="name">gt.cu.enrollment.list</field>
         <field name="model">gt.cu.enrollment</field>

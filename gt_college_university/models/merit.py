@@ -10,6 +10,8 @@ from .history import atomic
 class MeritIntake(models.Model):
     _inherit = 'gt.cu.intake'
 
+    merit_application_ids = fields.One2many('gt.cu.application', 'intake_id', readonly=True)
+
     def _merit_pool(self):
         return self._applications(['verified', 'waitlisted']).filtered('approved_at')
 
@@ -93,7 +95,7 @@ class MeritRun(models.Model):
     def _can_offer(self):
         return not self.tie_count and self._current_pool()
 
-    @api.depends('intake_id.capacity', 'line_ids.application_id.state', 'line_ids.application_id.run_id',
+    @api.depends('intake_id.merit_application_ids.approved_at', 'intake_id.capacity', 'line_ids.application_id.state', 'line_ids.application_id.run_id',
                  'line_ids.application_id.identity_status', 'tie_count')
     def _compute_review(self):
         for run in self:
