@@ -127,6 +127,7 @@ class TestProcessing(IdentityCase):
         reg.write({'reason':'Applicant withdrew'})
         reg.action_withdraw()
         self.assertEqual(a.processing_status, 'cancelled')
+        self.assertIn('withdrawn', a.public_outcome)
         self.assertEqual(a.decision_ids.outcome, 'cancelled')
         with self.assertRaises(ValidationError):
             a.action_approve()

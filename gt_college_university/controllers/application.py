@@ -113,7 +113,7 @@ class CollegeAdmissions(http.Controller):
 
     def _receipt(self, row, error=''):
         corrections = [(d.id, dict(KINDS)[d.kind], dict(REASONS)[d.correction])
-                       for d in row.document_ids if d.current and d.status == 'returned']
+                       for d in row.document_ids if d.current and d.status == 'returned'] if row.state == 'returned' else []
         return self._render(mode='receipt', reference=row.name, applicant=row.applicant_name,
                             outcome=row.public_outcome, processing=row.processing_status,
                             corrections=corrections, application_id=row.id, error=error,

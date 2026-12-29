@@ -109,6 +109,7 @@ class Application(models.Model):
         self._decision('registrar', ['submitted', 'returned', 'verified', 'waitlisted', 'offered'])
         released = self.state == 'offered'
         self._change('withdrawn', self.reason)
+        self._put(public_outcome=self.env._("This application has been withdrawn."))
         self._record_decision('cancelled', self.reason)
         if released and self.intake_id.active:
             following = self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1]
@@ -127,6 +128,7 @@ class Application(models.Model):
         enrollment = self._new('enrollment', name=f'{intake.code}-{self.id:06}', partner_id=self._admission_partner().id,
                                application_id=self.id, program_id=intake.program_id.id, version=intake.version)
         self._change('admitted', 'Admission '+enrollment.name)
+        self._put(public_outcome=self.env._("Admission confirmed."))
         return enrollment._open()
 
 
