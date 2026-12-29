@@ -1,3 +1,4 @@
+from odoo.tools.binary import BinaryBytes
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import new_test_user
 
@@ -182,7 +183,7 @@ class TestSubject(ProgramCase):
     def test_p11_26(self):
         row = self.make(description='Algebra', objectives='Solve equations')
         self.assertEqual((row.description, row.objectives), ('Algebra', 'Solve equations'))
-        row.write(dict(syllabus_filename='outline.txt', syllabus=b'YWJj', administrative_notes='Private'))
+        row.write(dict(syllabus_filename='outline.txt', syllabus=BinaryBytes(b'abc', 'outline.txt'), administrative_notes='Private'))
         row.action_activate()
         with self.assertRaises(AccessError):
             row.with_user(self.principal).read(['administrative_notes', 'syllabus'])
@@ -240,6 +241,8 @@ class TestSubject(ProgramCase):
 
     def test_p11_34(self):
         row = self.make().with_user(self.officer)
+        self.assertNotIn(self.env.ref('gt_college_university.go_subject').id,
+                         row.env['ir.ui.menu']._visible_menu_ids())
         self.assertFalse(row.has_access('read'))
         with self.assertRaises(AccessError):
             row.write(dict(credits=7))
@@ -300,3 +303,4 @@ class TestSubject(ProgramCase):
         row.action_unarchive()
         self.assertEqual(self.subjects.search([]), row)
         self.assertEqual((row.version, row.state), (1, 'active'))
+
