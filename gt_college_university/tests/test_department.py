@@ -130,9 +130,7 @@ class TestDepartment(TransactionCase):
         self.art.action_activate()
         self.assertEqual(self.art.state, 'active')
         with self.assertRaises(ValidationError):
-            with self.assertRaises(ValidationError):
-            self.art.env['gt.cu.program'].create(dict(name='Draft link', code='DL', department_id=self.art.id))
-        self.art.action_activate()
+            self.art.action_activate()
 
     def test_p07_11_appoint(self):
         self.wizard(self.math, self.anita).action_confirm()
