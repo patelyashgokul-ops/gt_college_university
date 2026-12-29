@@ -7,6 +7,7 @@ from odoo.http import request
 from odoo.tools.binary import BinaryBytes
 
 from ..models.foundation import require
+from ..models.document_review import KINDS, REASONS
 
 TEXT = ('full_name', 'email', 'phone', 'birth_date', 'prior_exam', 'marks', 'maximum')
 FILES = ('photo', 'identity_proof', 'evidence')
@@ -85,7 +86,7 @@ class CollegeAdmissions(http.Controller):
         return self._render(mode='form', guest=guest, choices=choices, selected=selected, data=values,
                             account_name='' if guest else request.env.user.partner_id.name,
                             has_open=any(c[2] for c in choices), saved=saved, error=error,
-                            previous=[(r.id, r.name, r.state == 'draft') for r in owned])
+                            previous=[(r.id, r.name, r.state) for r in owned])
 
     @http.route('/apply/received', type='http', auth='public', website=True, methods=['GET'], sitemap=False)
     def received(self, **kwargs):
@@ -108,6 +109,33 @@ class CollegeAdmissions(http.Controller):
             return self._form(False, choices, owned, values, row.intake_id.id, [f for f in FILES if row[f]], '')
         if not row.submitted_at:
             return request.not_found()
+        return self._receipt(row)
+
+    def _receipt(self, row, error=''):
+        corrections = [(d.id, dict(KINDS)[d.kind], dict(REASONS)[d.correction])
+                       for d in row.document_ids if d.current and d.status == 'returned']
         return self._render(mode='receipt', reference=row.name, applicant=row.applicant_name,
+                            corrections=corrections, application_id=row.id, error=error,
                             program=row.program_name, session_name=row.session_name, marks=row.marks,
                             maximum=row.maximum, score='%.2f' % row.score, submitted=row.submitted_at)
+
+    @http.route('/apply/<int:application_id>/replace/<int:document_id>', type='http', auth='public',
+                website=True, methods=['POST'], csrf=True, sitemap=False, readonly=False)
+    def replace(self, application_id, document_id, **kwargs):
+        owned = request.env['gt.cu.application']._owned_applications(request.env.website)
+        row = owned.filtered(lambda a: a.id == application_id and a.state == 'returned')
+        if not row:
+            return request.not_found()
+        document = row.document_ids.filtered(
+            lambda d: d.id == document_id and d.current and d.status == 'returned')
+        if not document:
+            return request.not_found()
+        try:
+            upload = request.httprequest.files.get('replacement')
+            require(upload and upload.filename, request.env._("Select a replacement file."))
+            value = upload.read(5 * 1024 * 1024 + 1)
+            require(value, request.env._("Choose a non-empty file."))
+            document._replace(BinaryBytes(value))
+        except ValidationError as exc:
+            return self._receipt(row, str(exc))
+        return request.redirect('/apply/%s' % application_id, code=303)
