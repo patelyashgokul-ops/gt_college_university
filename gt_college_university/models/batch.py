@@ -177,6 +177,7 @@ class Batch(models.Model):
     program_code = fields.Char(readonly=True)
     degree_title = fields.Char(readonly=True)
     level = fields.Char(readonly=True)
+    approved_department_id = link('department', required=False, readonly=True)
     approved_months = fields.Integer(readonly=True)
     approved_semesters = fields.Integer(readonly=True)
     approved_credits = fields.Float(readonly=True, digits=(12, 2))
@@ -196,11 +197,10 @@ class Batch(models.Model):
                                       ('ready', 'Configured')], compute='_counts')
     _unique_code = models.Constraint('UNIQUE(company_id,code)', 'Batch code already exists in this institution.')
 
-    @api.depends('program_id.department_id', 'status')
+    @api.depends('program_id.department_id', 'approved_department_id')
     def _department(self):
         for row in self:
-            if row.status == 'draft' or not row.department_id:
-                row.department_id = row.program_id.department_id
+            row.department_id = row.approved_department_id or row.program_id.department_id
 
     @api.depends('status', 'program_id.duration_months', 'program_id.total_semesters', 'program_id.required_credits',
                  'approved_months', 'approved_semesters', 'approved_credits')
@@ -217,7 +217,8 @@ class Batch(models.Model):
                  'semester_ids.start_date', 'semester_ids.end_date', 'total_semesters')
     def _counts(self):
         for row in self:
-            terms = row.with_context(active_test=True).semester_ids
+            terms = (row.with_context(active_test=True).semester_ids if self.env['gt.cu.semester'].has_access('read')
+                     else self.env['gt.cu.semester'])
             row.semester_count = len(terms)
             row.planned_count = len(terms.filtered(lambda t: t.status == 'draft'))
             row.open_count = len(terms.filtered(lambda t: t.status == 'open'))
@@ -330,7 +331,7 @@ class Batch(models.Model):
         if versions:
             keys = data.keys() - {'policy_version', 'effective_date'}
             require(any(snapshot[k] != versions[-1][k] for k in keys), self.env._("The requirements are unchanged."))
-        values = dict(program_name=data['name'], program_code=data['code'], degree_title=data['degree_title'],
+        values = dict(approved_department_id=data['department_id'], program_name=data['name'], program_code=data['code'], degree_title=data['degree_title'],
                       level=data['level'], approved_months=data['duration_months'],
                       approved_semesters=data['total_semesters'], approved_credits=data['required_credits'],
                       requirement_version=version, revisions=versions + [snapshot])
@@ -371,3 +372,286 @@ class Batch(models.Model):
         self.check_access('read')
         self.program_id.check_access('read')
         return self.program_id._open()
+
+
+CALENDAR = {'year_id', 'start_date', 'end_date', 'teaching_start', 'teaching_end', 'opens_at', 'closes_at'}
+WINDOW = [('unconfigured', 'Not Configured'), ('upcoming', 'Upcoming'), ('open', 'Open for Registration'),
+          ('expired', 'Deadline Passed'), ('closed', 'Closed')]
+
+
+class Semester(models.Model):
+    _name = 'gt.cu.semester'
+    _inherit = 'gt.cu.period'
+    _description = 'Academic Semester'
+    _order = 'batch_id, number'
+    _running = 'open'
+    _editable = 'year_id start_date end_date teaching_start teaching_end opens_at closes_at instructions notes active'
+    _inputs = 'batch_id number name code ' + _editable
+
+    batch_id = link('batch', index=True)
+    number = fields.Integer('Semester Number', required=True, aggregator=False)
+    department_id = fields.Many2one(related='batch_id.department_id', store=True)
+    program_id = fields.Many2one(related='batch_id.program_id', store=True)
+    requirement_version = fields.Char(related='batch_id.requirement_version')
+    year_id = link('academic.year', required=False, string='Academic Year', index=True)
+    status = fields.Selection([('draft', 'Draft'), ('open', 'Open'), ('completed', 'Completed'),
+                               ('closed', 'Closed')], default='draft', required=True, readonly=True)
+    teaching_start = fields.Date()
+    teaching_end = fields.Date()
+    duration = fields.Integer('Duration in Days', compute='_duration')
+    opens_at = fields.Datetime('Registration Opening')
+    closes_at = fields.Datetime('Registration Closing')
+    availability = fields.Selection(WINDOW, string='Registration Availability', compute='_availability',
+                                    search='_search_availability')
+    instructions = fields.Text('Registration Instructions')
+    notes = fields.Text('Academic Notes')
+    _unique_number = models.Constraint('UNIQUE(batch_id,number)', 'Semester number already exists for this batch.')
+    _positive = models.Constraint('CHECK(number > 0)', 'Semester number must be greater than zero.')
+
+    @api.depends('name', 'batch_id.name', 'status')
+    def _compute_display_name(self):
+        for row in self:
+            row.display_name = f'{row.batch_id.name} · {row.name} · {dict(row._fields["status"]._description_selection(row.env)).get(row.status)}'
+
+    @api.depends('start_date', 'end_date')
+    def _duration(self):
+        for row in self:
+            row.duration = (row.end_date - row.start_date).days + 1 if row.start_date and row.end_date else 0
+
+    def _prepare(self, values):
+        vals = super()._prepare(values)
+        if not self:
+            require(vals.get('batch_id'), self.env._("Select a batch."))
+            batch = self.env['gt.cu.batch'].browse(vals['batch_id'])
+            raw = vals.get('number')
+            require(str(raw).isascii() and str(raw).isdigit() and int(raw) > 0,
+                    self.env._("Semester number must be greater than zero and a whole number."))
+            n = int(raw)
+            require(n <= batch.total_semesters,
+                    self.env._("This batch supports a maximum of %s semesters.", batch.total_semesters))
+            require(not self.with_context(active_test=False).search_count([('batch_id', '=', batch.id), ('number', '=', n)]),
+                    self.env._("Semester %s already exists for this batch.", n))
+            vals.update(number=n, name=self.env._("Semester %s", n), code=f'{batch.code}-S{n:02d}')
+        return vals
+
+    def _before_edit(self, vals):
+        require('active' in vals or self.status in ('draft', 'open'),
+                self.env._("Reopen this semester before editing."))
+
+    def _validate(self):
+        super()._validate()
+        for row in self:
+            b = row.batch_id
+            require(b.active and (b.status == 'active' or row.status == 'closed'),
+                    self.env._("Choose an active batch."))
+            start, end = row.start_date, row.end_date
+            require(not (start and end) or start <= end, self.env._("Semester start cannot follow its end."))
+            require(not (row.teaching_start and row.teaching_end) or row.teaching_start <= row.teaching_end,
+                    self.env._("Teaching start cannot follow teaching end."))
+            require(not (row.opens_at and row.closes_at) or row.opens_at <= row.closes_at,
+                    self.env._("Registration opening cannot follow closing."))
+            for day in (row.teaching_start, row.teaching_end):
+                if day:
+                    require(start and end and start <= day <= end, self.env._("Teaching must fall within the semester."))
+            for day in (start, end):
+                if day:
+                    require(b.start_date <= day <= b.end_date, self.env._("Choose dates within the batch period."))
+                    require(not row.year_id or row.year_id.start_date <= day <= row.year_id.end_date,
+                            self.env._("Semester dates must fall within the selected academic year."))
+            for other in b.with_context(active_test=False).semester_ids - row:
+                earlier, later = (other, row) if other.number < row.number else (row, other)
+                left = earlier.end_date or earlier.start_date
+                right = later.start_date or later.end_date
+                require(not left or not right or left < right,
+                        self.env._("Dates overlap or conflict with the sequence of %s.", other.name))
+            if row.status == 'open':
+                row._check_start()
+
+    def _check_start(self):
+        self.year_id._lock()
+        require(self.batch_id.active and self.batch_id.status == 'active' and self.company_id.active,
+                self.env._("Activate or reopen the batch first."))
+        require(self.year_id.active and self.year_id.status == 'open' and self.start_date and self.end_date,
+                self.env._("Select an open academic year and enter both semester dates."))
+
+    @atomic
+    def action_open(self):
+        self._transition(['draft'])
+        self._validate()
+        self._check_start()
+        self._change('opened', 'open')
+
+    def _check_completion(self):
+        require(self.batch_id.active and self.batch_id.status in ('active', 'completed'),
+                self.env._("Reopen the batch before continuing."))
+
+    def action_batch(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.batch_id.check_access('read')
+        return self.batch_id._open()
+
+    def action_year(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.year_id.ensure_one()
+        self.year_id.check_access('read')
+        return self.year_id._open()
+
+    def _decision(self, now):
+        year = self.year_id.sudo()
+        if not (self.company_id == self.env.company and self.company_id.active and self.active
+                and self.batch_id.active and self.batch_id.status == 'active' and self.status == 'open'
+                and year.active and year.status == 'open'):
+            return 'closed'
+        if not self.opens_at or not self.closes_at:
+            return 'unconfigured'
+        return 'upcoming' if now < self.opens_at else 'expired' if now > self.closes_at else 'open'
+
+    def registration_availability(self):
+        self.ensure_one()
+        self.check_access('read')
+        return self._decision(fields.Datetime.now())
+
+    @api.depends_context('company')
+    @api.depends('active', 'status', 'company_id.active', 'batch_id.active', 'batch_id.status',
+                 'year_id.status', 'year_id.active', 'opens_at', 'closes_at')
+    def _availability(self):
+        now = fields.Datetime.now()
+        for row in self:
+            row.availability = row._decision(now)
+
+    def _search_availability(self, operator, value):
+        if operator not in ('in', 'not in'):
+            return NotImplemented
+        now = fields.Datetime.now()
+        ready = Domain([('company_id', '=', self.env.company.id), ('active', '=', True),
+                        ('company_id.active', '=', True), ('batch_id.active', '=', True),
+                        ('batch_id.status', '=', 'active'), ('status', '=', 'open'),
+                        ('year_id.active', '=', True), ('year_id.status', '=', 'open')])
+        configured = Domain('opens_at', '!=', False) & Domain('closes_at', '!=', False)
+        choices = {'closed': ~ready, 'unconfigured': ready & ~configured,
+                   'upcoming': ready & configured & Domain('opens_at', '>', now),
+                   'expired': ready & configured & Domain('closes_at', '<', now),
+                   'open': ready & Domain('opens_at', '<=', now) & Domain('closes_at', '>=', now)}
+        domain = Domain.OR(choices[v] for v in value if v in choices)
+        return domain if operator == 'in' else ~domain
+
+
+class PeriodWizard(models.TransientModel):
+    _name = 'gt.cu.period.wizard'
+    _description = 'Review Academic Period'
+
+    operation = fields.Selection([('generate', 'Generate'), ('correct', 'Correct'), ('reopen', 'Reopen')],
+                                 required=True, readonly=True)
+    batch_id = fields.Many2one('gt.cu.batch', readonly=True)
+    semester_id = fields.Many2one('gt.cu.semester', readonly=True)
+    program_id = fields.Many2one(related='batch_id.program_id', compute_sudo=False)
+    status = fields.Selection(related='batch_id.status', compute_sudo=False)
+    total = fields.Integer(related='batch_id.total_semesters', compute_sudo=False)
+    existing = fields.Integer(compute='_preview')
+    missing = fields.Integer(compute='_preview')
+    preview = fields.Text(compute='_preview')
+    reason = fields.Text()
+
+    @api.depends('batch_id', 'operation')
+    def _preview(self):
+        for row in self:
+            b = row.batch_id
+            missing = b._missing() if b else []
+            row.missing = len(missing)
+            row.existing = b.total_semesters - len(missing)
+            if row.operation == 'correct':
+                p = b.program_id
+                row.preview = self.env._("Adopt %s · %s months · %s semesters · %s credits",
+                                         p.display_name, p.duration_months, p.total_semesters, p.required_credits)
+            else:
+                row.preview = '\n'.join(self.env._("Semester %s", n) + f' · {b.code}-S{n:02d}' for n in missing
+                                        ) or self.env._("No missing semesters.")
+
+    def action_confirm(self):
+        self.ensure_one()
+        self.check_access('read')
+        require(bool(self.batch_id) != bool(self.semester_id), self.env._("Select one record."))
+        if self.operation == 'generate':
+            return self.batch_id._generate()
+        if self.operation == 'correct':
+            self.batch_id._correct(self.reason)
+        else:
+            (self.batch_id or self.semester_id)._reopen(self.reason)
+        return {'type': 'ir.actions.act_window_close'}
+
+
+class Program(models.Model):
+    _inherit = 'gt.cu.program'
+
+    batch_ids = fields.One2many('gt.cu.batch', 'program_id')
+    batch_count = fields.Integer(compute='_batch_count')
+
+    @api.depends_context('company', 'uid')
+    @api.depends('batch_ids.active')
+    def _batch_count(self):
+        for row in self:
+            row.batch_count = len(row.with_context(active_test=True).batch_ids) if row.env['gt.cu.batch'].has_access('read') else 0
+
+    def action_batches(self):
+        return related_list(self, 'batch', self.env._("Batches"), program_id=self.id)
+
+    def _archive_dependencies(self):
+        require(not self.sudo().batch_ids.filtered(lambda b: b.status in ('active', 'completed')),
+                self.env._("This program has active or completed batches. Close them first."))
+        super()._archive_dependencies()
+
+
+class AcademicYear(models.Model):
+    _inherit = 'gt.cu.academic.year'
+
+    batch_ids = fields.One2many('gt.cu.batch', 'year_id')
+    semester_ids = fields.One2many('gt.cu.semester', 'year_id')
+    batch_count = fields.Integer(compute='_period_counts', groups=REG)
+    semester_count = fields.Integer(compute='_period_counts', groups=REG)
+
+    @api.depends_context('company', 'uid')
+    @api.depends('batch_ids.active', 'semester_ids.active')
+    def _period_counts(self):
+        for row in self.with_context(active_test=True):
+            row.batch_count = len(row.batch_ids)
+            row.semester_count = len(row.semester_ids)
+
+    def action_batches(self):
+        return related_list(self, 'batch', self.env._("Admission Batches"), year_id=self.id)
+
+    def action_semesters(self):
+        return related_list(self, 'semester', self.env._("Semesters"), year_id=self.id)
+
+    def _before_edit(self, vals):
+        if vals.keys() & {'start_date', 'end_date'}:
+            year = self.with_context(active_test=False)
+            require(not year.batch_ids and not year.semester_ids, self.env._("Review linked batches and semesters first."))
+        super()._before_edit(vals)
+
+    def _check_dependencies(self):
+        super()._check_dependencies()
+        opened = self.semester_ids.filtered(lambda t: t.status == 'open')
+        require(not opened, self.env._("Complete open semesters first. %s", ', '.join(opened.mapped('code'))))
+
+
+class Session(models.Model):
+    _inherit = 'gt.cu.admission.session'
+
+    def _before_edit(self, vals):
+        if 'program_id' in vals and vals['program_id'] != self.program_id.id:
+            require(not self.env['gt.cu.batch'].with_context(active_test=False).search_count(
+                [('session_id', '=', self.id)]), self.env._("Review linked batches before changing the program."))
+        super()._before_edit(vals)
+
+
+class Department(models.Model):
+    _inherit = 'gt.cu.department'
+
+    def _archive_dependencies(self):
+        require(not self.env['gt.cu.batch'].sudo().search_count([
+            ('department_id', '=', self.id), ('status', 'in', ['active', 'completed'])]),
+            self.env._("Close dependent batches first."))
+        super()._archive_dependencies()
+

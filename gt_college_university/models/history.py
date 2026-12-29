@@ -16,6 +16,8 @@ CATEGORIES = [
     ('notification', 'Notification Management'),
 ]
 ACTIONS = [
+    ('batch_activated', 'Batch Activated and Requirements Preserved'),
+    ('generated', 'Semesters Generated'), ('completed', 'Completed'),
     ('program_activated', 'Program Activated'),
     ('activated', 'Department Activated'), ('recoded', 'Department Code Changed'),
     ('appointed', 'HOD Assigned'), ('scheduled', 'HOD Assignment Scheduled'), ('ended', 'HOD Assignment Ended'),
@@ -40,6 +42,13 @@ MASK = set('administrative_notes phone alternate_phone email administrative_emai
            'contact_id document_contact registration_number'.split())
 POLICY = {'gt.cu.institution': ('institution', PROFILE), 'gt.cu.assignment': ('roles', GRANT)}
 POLICY.update({
+    'gt.cu.batch': ('academic', (
+        'name code program_id department_id year_id session_id start_date end_date coordinator_id description '
+        'administrative_notes status active program_name program_code degree_title level approved_months '
+        'approved_semesters approved_credits requirement_version activated_by activated_on semester_count').split()),
+    'gt.cu.semester': ('academic', (
+        'name code batch_id year_id number start_date end_date teaching_start teaching_end opens_at closes_at '
+        'instructions notes status active').split()),
     'gt.cu.program': ('academic', (
         'name code short_name level degree_title department_id duration duration_unit total_semesters '
         'required_credits mode medium description admissions_enabled eligibility instructions coordinator_id '
