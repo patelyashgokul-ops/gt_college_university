@@ -9,7 +9,7 @@
     }
 }
 
-.gt_batch_board .o_kanban_record {
+.gt_batch_board .o_kanban_record:not(.o_kanban_ghost) {
     border-top: 3px solid #C29D56;
     background: #FAF8F1;
     color: #122E47;
