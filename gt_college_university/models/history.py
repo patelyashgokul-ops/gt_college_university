@@ -16,6 +16,8 @@ CATEGORIES = [
     ('notification', 'Notification Management'),
 ]
 ACTIONS = [
+    ('activated', 'Department Activated'), ('recoded', 'Department Code Changed'),
+    ('appointed', 'HOD Assigned'), ('scheduled', 'HOD Assignment Scheduled'), ('ended', 'HOD Assignment Ended'),
     ('opened', 'Opened'), ('closed', 'Closed'), ('reopened', 'Reopened'),
     ('current', 'Current Academic Year Changed'), ('extended', 'Deadline Extended'),
     ('created', 'Created'), ('updated', 'Updated'), ('submitted', 'Submitted'),
@@ -33,10 +35,12 @@ PROFILE = ('name code institution_type short_name established_year affiliated_un
            'admission_contact_id contact_id header_text footer_text signatory_name signatory_designation '
            'document_contact logo status').split()
 GRANT = 'user_id role department_id intake_id term_id date_from date_to status'.split()
-MASK = set('phone alternate_phone email administrative_email examination_contact_id admission_contact_id '
+MASK = set('administrative_notes phone alternate_phone email administrative_email examination_contact_id admission_contact_id '
            'contact_id document_contact registration_number'.split())
 POLICY = {'gt.cu.institution': ('institution', PROFILE), 'gt.cu.assignment': ('roles', GRANT)}
 POLICY.update({
+    'gt.cu.department': ('academic', ('name code short_name email phone office established_year '
+                                      'description responsibilities administrative_notes state active').split()),
     'gt.cu.academic.year': ('academic', 'name code start_date end_date status is_current active description'.split()),
     'gt.cu.admission.session': ('academic', (
         'name code year_id program_id admission_type opens_at closes_at status active description instructions '
@@ -120,7 +124,7 @@ class HistorySource(models.AbstractModel):
 
     def _record_event(self, action, before, *, keys=None, reason=None, operation=None, origin=None,
                       automated=False, approval=None, version=None, reference=None, role=None,
-                      mandatory=False, effective=None):
+                      mandatory=False, effective=None, leadership=None):
         self.ensure_one()
         if mandatory or action in ('revoked', 'changed', 'cancelled', 'corrected'):
             reason = required_reason(self, reason)
@@ -136,6 +140,12 @@ class HistorySource(models.AbstractModel):
             elif old == new and self._fields[key].type == 'many2one':
                 old, new = f'{old} (#{old_id})', f'{new} (#{identity})'
             changes.append(dict(field_name=key, label=self._fields[key].string, previous=old, updated=new))
+        if leadership:
+            old, new = leadership
+            changes.append(dict(field_name='hod_id', label='Head of Department',
+                                previous=old.user_id.name if old else '', updated=new.user_id.name if new else ''))
+            changes.append(dict(field_name='appointment_ids', label='Appointment',
+                                previous=old.name if old else '', updated=new.name if new else ''))
         if not changes and action == 'updated':
             return
         company = self.company_id
@@ -163,7 +173,8 @@ class HistorySource(models.AbstractModel):
             record_name=self.user_id.name if category == 'roles' else self.display_name,
             reference=reference, reason=reason, approval=approval, version=version,
             origin_id=origin.id if origin else False, effective=effective,
-            previous_status=before.get('status', (None, None))[1], updated_status=after['status'][1],
+            previous_status=before.get('status', before.get('state', (None, None)))[1],
+            updated_status=after.get('status', after.get('state'))[1],
             description=dict(ACTIONS)[action] + ' · ' + dict(CATEGORIES)[category],
         )
         event = super(ProtectedHistory, events).create(values)

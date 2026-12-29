@@ -39,6 +39,12 @@ class TestRoles(TransactionCase):
         cls.grant(cls.dual, 'hod', department_id=cls.dept.id)
         cls.grant(cls.reviewer, 'examiner')
         cls.grant(cls.reviewer, 'registrar')
+        cls.grant(cls.reviewer, 'registrar', cls.b)
+        # A role alone no longer appoints a department head.
+        for department, actor in ((cls.dept, cls.dual), (cls.other, cls.kamal)):
+            row = department.with_user(cls.reviewer).with_context(allowed_company_ids=[department.company_id.id])
+            row.action_activate()
+            row.env['gt.cu.hod.wizard'].create(dict(department_id=row.id, user_id=actor.id)).action_confirm()
 
     @classmethod
     def grant(cls, user, role, company=None, **kw):
@@ -134,7 +140,7 @@ class TestRoles(TransactionCase):
         self.assertFalse(env['gt.cu.subject'].search([]))
         registrar = self.policy(self.users['registrar']).env
         program = registrar['gt.cu.program'].create(dict(name='Arts', code='BA', department_id=self.dept.id))
-        program.department_id.action_activate()
+        self.assertEqual(program.department_id.state, 'active')
         program.action_activate()
         subject = registrar['gt.cu.subject'].create(dict(name='History', code='HIS', credits=4))
         subject.action_activate()

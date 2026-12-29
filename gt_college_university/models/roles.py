@@ -181,13 +181,20 @@ class Assignment(models.Model):
                                    ('status', '=', 'active')])
         return rows.filtered(lambda r: user.has_group(PREFIX + r.role))
 
+    def _headed(self):
+        return self.env['gt.cu.hod']._effective().filtered(
+            lambda h: h.grant_id in self).department_id
+
+    def _scoped(self):
+        return bool(self._headed()) if self.role == 'hod' else self[SCOPES[self.role]].active
+
     def _require(self, role, responsible):
         if (not responsible or responsible == self.env.user or role not in self._current().mapped('role')):
             raise AccessError(self.env._("This operation requires an authorized independent reviewer."))
 
     def _approve_marks(self, author, department):
         self._require('hod', author)
-        if not department or department not in self._current().mapped('department_id') or not department.sudo().active:
+        if not department or department not in self._current()._headed() or not department.sudo().active:
             raise AccessError(self.env._("No department assigned."))
 
     def _approve_correction(self, requester):

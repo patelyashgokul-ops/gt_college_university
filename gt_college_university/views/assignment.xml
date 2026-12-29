@@ -76,7 +76,7 @@
                         </group>
                     </group>
                     <p class="text-muted" invisible="role != 'faculty'">Only active teaching assignments grant access to classes and marks.</p>
-                    <p class="text-muted" invisible="role != 'hod' or department_id">No department assigned. Department records remain unavailable.</p>
+                    <p class="text-muted" invisible="role != 'hod' or department_id">Eligibility only. A Registrar must appoint the HOD under Academics → Departments.</p>
                     <p class="text-muted" invisible="role != 'admissions' or intake_id">No admission session assigned. Applications remain unavailable.</p>
                     <p class="text-muted" invisible="role != 'examiner' or term_id">No examination term assigned. Examination records remain unavailable.</p>
                     <p class="text-muted" invisible="role not in ('management','principal')">Summary access only. Individual records remain private.</p>

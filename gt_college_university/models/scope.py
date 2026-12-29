@@ -25,16 +25,22 @@ class Scope(models.AbstractModel):
         company = self.env.company
         if role == 'registrar' or role == 'finance':
             return Domain.TRUE
+        if name == 'department' and role in ('principal', 'management'):
+            return Domain.TRUE
         if role == 'faculty':
             offers = self.env['gt.cu.offering'].sudo().search([
                 ('company_id', '=', company.id), ('faculty_id', '=', self.env.uid), ('state', '=', 'active')])
+            if name == 'department':
+                return Domain('id', 'in', offers.line_id.program_id.department_id.ids)
             if name in TEACHING:
                 return Domain(TEACHING[name], 'in', offers.ids)
             related = {'term': 'term_id', 'curriculum.line': 'line_id', 'subject': 'line_id.subject_id'}
             return Domain('id', 'in', offers.mapped(related[name]).ids) if name in related else Domain.FALSE
         if role not in SCOPES:
             return Domain.FALSE
-        scope = grants.mapped(SCOPES[role]).filtered('active')
+        if role == 'hod' and name == 'hod':
+            return Domain('user_id', '=', self.env.uid) & Domain('status', '=', 'active')
+        scope = (grants._headed() if role == 'hod' else grants.mapped(SCOPES[role]).filtered('active'))
         if not scope:
             return Domain.FALSE
         if role == 'hod':
@@ -82,7 +88,7 @@ class Scope(models.AbstractModel):
             return False
         if not self.env.su and field.groups and PREFIX in field.groups:
             return any(PREFIX + row.role in field.groups.split(',')
-                       and (row.role not in SCOPES or row[SCOPES[row.role]].active)
+                       and (row.role not in SCOPES or row._scoped())
                        for row in self.env['gt.cu.assignment']._current())
         return True
 
@@ -103,7 +109,7 @@ class Menu(models.Model):
             return super()._visible_menu_ids(debug)
         visible = super()._visible_menu_ids.__wrapped__(self, debug)
         grants = self.env['gt.cu.assignment']._current()
-        active = {groups[r.role] for r in grants if r.role not in SCOPES or r[SCOPES[r.role]].active}
+        active = {groups[r.role] for r in grants if r.role not in SCOPES or r._scoped()}
         root = self.env.ref('gt_college_university.college')
         branch = self.sudo().search([('id', 'child_of', root.id), ('id', 'in', list(visible))])
         keep = set()
