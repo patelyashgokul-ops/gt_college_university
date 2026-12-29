@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from odoo import fields
 from odoo.exceptions import AccessError, ValidationError
+from odoo.tests import Form
 from odoo.tests.common import new_test_user
 from odoo.tools.binary import BinaryBytes
 
@@ -27,6 +28,30 @@ class TestApplication(AcademicCase):
         clock = patch.object(fields.Datetime, 'now', return_value=self.session.opens_at)
         self.now = clock.start()
         self.addCleanup(clock.stop)
+
+    def test_save_minimal_draft(self):
+        with Form(self.apps, view='gt_college_university.view_application_form') as form:
+            form.intake_id = self.intake.with_user(self.officer)
+            form.partner_id = self.raj.with_user(self.officer)
+        draft = form.record
+        self.assertTrue(draft.name.startswith('APP-'))
+        self.assertEqual(draft.state, 'draft')
+        self.assertFalse(draft.submitted_at)
+
+    def test_other_intake_officer(self):
+        other = self.sessions.env['gt.cu.intake'].create(dict(
+            name='Additional seats', code='AD2', capacity=5, program_id=self.program.id,
+            session_id=self.session.id, cohort='2026', version='1', start_date='2026-05-01', end_date='2026-06-30'))
+        other.action_activate()
+        user = new_test_user(self.env, login='p17_other', groups='base.group_user',
+                             company_id=self.ids_ab[0], company_ids=[(6, 0, self.ids_ab)])
+        self.grants.create(dict(user_id=user.id, role='admissions', intake_id=other.id))
+        app = self.apps.create(self.payload)
+        app.action_submit()
+        with self.assertRaises(AccessError):
+            app.with_user(user).read(['identity_proof'])
+        with self.assertRaises(AccessError):
+            self.apps.with_user(user).env['report.gt_college_university.application_pdf']._get_report_values(app.ids)
 
     def test_t01_submit(self):
         app = self.apps.create(self.payload)
