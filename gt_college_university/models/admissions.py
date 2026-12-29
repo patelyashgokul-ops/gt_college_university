@@ -18,28 +18,16 @@ class Intake(models.Model):
     def _applications(self, states):
         return self.env['gt.cu.application'].search([
             ('intake_id', '=', self.id), ('state', 'in', states)],
-            order='score desc, submitted_at, name')
+            order='rank, name')
 
     def _available(self):
         return self.capacity - len(self._applications(['offered', 'admitted']))
 
-    @atomic
     def action_rank(self):
-        self._authorize('admissions')
-        self._lock()
-        require(self.state == 'active' and self.active, 'Activate this intake first.')
-        apps = self._applications(['verified', 'waitlisted']).filtered('approved_at')
-        require(apps, 'Approve eligible applications before ranking.')
-        for app in apps:
-            app._require_identity()
-        number = self.env['gt.cu.merit.run'].search_count([('intake_id', '=', self.id)]) + 1
-        run = self._new('merit.run', name=f'{self.code}/{number}', intake_id=self.id, number=number)
-        for rank, app in enumerate(apps, 1):
-            self._new('merit.line', run_id=run.id, application_id=app.id, rank=rank,
-                      score=app.score, submitted_at=app.submitted_at, name=app.name)
-            app._put(state='waitlisted', rank=rank, run_id=run.id)
-        self._audit('Merit ranking', number-1, run.name)
-        return run._open()
+        return self._generate_merit(allow_empty=False)
+
+    def action_generate_merit(self):
+        return self._generate_merit()
 
 
 class Application(models.Model):
@@ -98,6 +86,7 @@ class Application(models.Model):
         self._decision('registrar', ['waitlisted'])
         require(self.approved_at, self.env._("An eligibility approval is required."))
         self._require_identity()
+        require(self.run_id and self.run_id._can_offer(), 'Recalculate merit and resolve any ties before offering.')
         require(self.intake_id.active and self.intake_id._available() > 0, 'No seats available.')
         require(self.partner_id.active, 'The applicant contact is archived.')
         require(self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1] == self,
@@ -109,11 +98,12 @@ class Application(models.Model):
         self._decision('registrar', ['submitted', 'returned', 'verified', 'waitlisted', 'offered'])
         released = self.state == 'offered'
         self._change('withdrawn', self.reason)
+        self._put(rank=0, run_id=False)
         self._put(public_outcome=self.env._("This application has been withdrawn."))
         self._record_decision('cancelled', self.reason)
         if released and self.intake_id.active:
             following = self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1]
-            if following:
+            if following and following.run_id and following.run_id._can_offer():
                 following.action_offer()
 
     def action_admit(self):
@@ -192,5 +182,5 @@ class MeritWizard(models.TransientModel):
 
     def action_rank(self):
         self._check()
-        return self.intake_id.action_rank()
+        return self.intake_id.action_generate_merit()
 
