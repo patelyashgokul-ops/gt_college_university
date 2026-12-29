@@ -40,6 +40,12 @@
         <field name="arch" type="xml">
             <form class="gt_cu_curriculum" create="0" delete="0" duplicate="0">
                 <header>
+                    <field name="validated_on" invisible="1"/>
+                    <field name="previous_policy_state" invisible="1" groups="gt_college_university.group_registrar"/>
+                    <button name="action_defer_policy" string="Move Start to Today" type="object"
+                        groups="gt_college_university.group_registrar"
+                        invisible="previous_policy_state != 'active' or not validated_on or policy_state in ('active','superseded') or date_from >= today or date_to &lt; today"
+                        confirm="Move the missed replacement start to today and clear any prior review?"/>
                     <button name="action_review_policy" string="Review" type="object" class="btn-primary"
                         groups="gt_college_university.group_registrar" invisible="policy_state in ('active','superseded')"/>
                     <button name="action_activate_policy" string="Activate Policy" type="object" class="btn-primary"

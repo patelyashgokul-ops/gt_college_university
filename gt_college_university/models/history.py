@@ -18,6 +18,7 @@ CATEGORIES = [
 ACTIONS = [
     ('policy_settings', 'Policy Settings Saved'), ('policy_reviewed', 'Academic Policy Reviewed'),
     ('policy_activated', 'Academic Policy Activated'),
+    ('policy_deferred', 'Replacement Start Deferred'),
     ('scale_changed', 'Grade Bands Changed'), ('scale_validated', 'Grading Scale Validated'),
     ('scale_activated', 'Grading Scale Activated'),
     ('exam_assigned', 'Examination Term Assigned'), ('exam_saved', 'Examination Rules Saved'),

@@ -193,8 +193,9 @@ class AcademicPolicy(models.Model):
             message = self.env._("Validate the limits against the confirmed curriculum.")
             if validating or self.validated_on:
                 status = 'valid'
+                minimum = max(self.minimum, self.sudo().promotion_credits) if self.activated_on else self.minimum
                 for row in rows:
-                    result = row._feasibility(self.minimum, self.maximum)
+                    result = row._feasibility(minimum, self.maximum)
                     focus = row
                     message = result['message']
                     if not result['feasible']:

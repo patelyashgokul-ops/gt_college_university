@@ -1,4 +1,5 @@
 from datetime import date
+from unittest.mock import patch
 
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import Form
@@ -124,13 +125,32 @@ class TestPolicyActivation(ExamRulesCase):
         decisions = [self.rule._grade(20, 41), self.rule._grade(20, 45)]
         self.assertIs(self.rule._effective_attempt(decisions), decisions[0])
 
-    def test_t104_cutover(self):
-        old = self.activate()
-        original = old.policy_snapshot
+    def stage(self, old):
         action = old.action_revision()
         wizard = old.env[action['res_model']].with_context(**action['context'])
         new = old.browse(wizard.create(dict(date_from='2026-10-01', reason='New grading cutoffs')).action_confirm()['res_id'])
         new.action_validate()
+        return new
+
+    def test_missed_start(self):
+        old = self.activate()
+        new = self.stage(old)
+        with self.assertRaises(ValidationError):
+            new.action_defer_policy()
+        with patch('odoo.addons.gt_college_university.models.roles.utc_today', return_value=date(2026, 10, 2)):
+            new.action_defer_policy()
+        self.assertEqual(new.date_from, date(2026, 10, 2))
+        self.assertEqual(old._active_for(self.first, new.date_from), old)
+
+    def test_unactivated_predecessor(self):
+        old = self.policy
+        self.stage(old)
+        self.assertFalse(old._active_for(self.first, old.date_from))
+
+    def test_t104_cutover(self):
+        old = self.activate()
+        original = old.policy_snapshot
+        new = self.stage(old)
         self.assertEqual(old.status, 'valid')
         self.assertEqual(old._applicable(self.first, new.date_from), old)
         self.assertEqual(old._active_for(self.first, new.date_from), old)

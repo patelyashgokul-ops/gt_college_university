@@ -31,6 +31,7 @@ class PolicyActivation(models.Model):
     activated_by = fields.Many2one('res.users', readonly=True, ondelete='restrict')
     activated_on = fields.Datetime(readonly=True)
     policy_snapshot = fields.Json(readonly=True, groups=REGISTRAR, copy=False)
+    previous_policy_state = fields.Selection(related='previous_id.policy_state', groups=REGISTRAR)
 
     @api.onchange('backlog_mode')
     def _reset_limit(self):
@@ -108,6 +109,21 @@ class PolicyActivation(models.Model):
                     examination=rule._snapshot_scale())
 
     @atomic
+    def action_defer_policy(self):
+        """Keep the active predecessor in force when a staged start was missed."""
+        self._guard()
+        today = roles.utc_today()
+        require(self.previous_id.policy_state == 'active' and self.validated_on and not self.activated_on
+                and self.date_from < today <= self.date_to,
+                self.env._("Only a pending replacement with a missed start can move to today."))
+        before = self._snapshot()
+        self._put(date_from=today)
+        self._validate()
+        self._refresh()
+        self._event('policy_deferred', before, self.env._("Planned activation date passed."))
+        return True
+
+    @atomic
     def action_review_policy(self):
         self._guard()
         require(not self.activated_on, self.env._("Use a new version to change an activated policy."))
@@ -150,6 +166,7 @@ class PolicyActivation(models.Model):
         semester.ensure_one()
         semester.check_access('read')
         policy = self.search([('semester_id', '=', semester.id), ('company_id', '=', self.env.company.id),
+                              ('activated_on', '!=', False),
                               ('policy_state', 'in', ('active', 'superseded')), ('date_from', '<=', on),
                               ('date_to', '>=', on)])
         if len(policy) != 1:
