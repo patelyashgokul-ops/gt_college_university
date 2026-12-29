@@ -16,3 +16,4 @@ from . import test_online_application
 from . import test_document_review
 from . import test_duplicate_review
 from . import test_processing
+from . import test_merit
