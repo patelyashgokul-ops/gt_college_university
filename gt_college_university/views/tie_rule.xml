@@ -1,0 +1,60 @@
+<odoo>
+    <record id="merit_tie_form" model="ir.ui.view">
+        <field name="name">gt.cu.merit.run.ties</field>
+        <field name="model">gt.cu.merit.run</field>
+        <field name="inherit_id" ref="view_merit_run_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_set_tie_rule" type="object" string="Set Tie Rule" groups="gt_college_university.group_registrar"/>
+                <button name="action_resolve_ties" type="object" string="Resolve Ties" class="btn-primary"
+                        groups="gt_college_university.group_registrar" invisible="not tie_rule or not has_equal_scores"/>
+                <field name="has_equal_scores" invisible="1"/>
+            </xpath>
+            <xpath expr="//field[@name='line_ids']" position="before">
+                <group string="Tie-break approval" invisible="not tie_rule">
+                    <group>
+                        <field name="tie_rule"/><field name="rule_by"/><field name="rule_at"/>
+                        <field name="rule_reason" groups="gt_college_university.group_registrar"/>
+                    </group>
+                    <group invisible="not evidence_by">
+                        <field name="evidence_by"/><field name="evidence_at"/>
+                        <field name="evidence_note" groups="gt_college_university.group_registrar"/>
+                    </group>
+                </group>
+            </xpath>
+            <xpath expr="//field[@name='tied']" position="before">
+                <field name="tie_values" column_invisible="not parent.tie_rule"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="tie_wizard_form" model="ir.ui.view">
+        <field name="name">gt.cu.tie.wizard.form</field>
+        <field name="model">gt.cu.tie.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="operation" invisible="1"/>
+                <group>
+                    <field name="run_id" options="{'no_open': True}"/>
+                    <field name="subjects" readonly="operation == 'values'" placeholder="Mathematics, Physics"/>
+                </group>
+                <p invisible="operation != 'rule'">Enter subjects in priority order, separated by commas. Higher percentages rank first. Changing the rule requires fresh approval of the scores.</p>
+                <p invisible="operation != 'values'">Check each verified marksheet. Enter percentages in the approved order, separated by commas. Equal values keep a shared rank.</p>
+                <field name="entry_ids" invisible="operation != 'values'" nolabel="1">
+                    <list create="0" delete="0" editable="bottom">
+                        <field name="line_id" string="Application" force_save="1" options="{'no_open': True}"/>
+                        <field name="applicant"/>
+                        <field name="percentages" required="1"/>
+                    </list>
+                </field>
+                <group>
+                    <field name="reason" placeholder="Record the rule justification or verified marksheet reference."/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Approve Rule" invisible="operation != 'rule'" class="btn-primary"/>
+                    <button name="action_confirm" type="object" string="Approve Scores" invisible="operation != 'values'" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
