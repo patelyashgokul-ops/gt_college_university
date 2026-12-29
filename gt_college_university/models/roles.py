@@ -1,3 +1,4 @@
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from .history import atomic, required_reason
@@ -15,8 +16,11 @@ SCOPES = {'admissions': 'intake_id', 'hod': 'department_id', 'examiner': 'term_i
 STATUS = [('scheduled', 'Scheduled'), ('active', 'Active'), ('expired', 'Expired'), ('revoked', 'Revoked')]
 
 
+_demo_date = ContextVar('gt_cu_demo_date', default=None)
+
+
 def utc_today(*args):
-    return datetime.now(timezone.utc).date()
+    return _demo_date.get() or datetime.now(timezone.utc).date()
 
 
 class Assignment(models.Model):

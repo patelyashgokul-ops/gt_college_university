@@ -8,4 +8,4 @@ from . import awards
 from . import records
 from . import dashboard
 from . import res_company
-from . import academic, department, program, batch, faculty, subject, allocation
+from . import academic, department, program, batch, faculty, subject, allocation, allocation_demo

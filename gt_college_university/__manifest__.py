@@ -22,6 +22,7 @@
         'views/institution.xml', 'report/institution.xml', 'views/assignment.xml', 'views/history.xml',
         'views/academic.xml', 'views/department.xml', 'views/batch.xml', 'views/faculty.xml', 'views/subject.xml',
     ],
+    'demo': ['demo/allocation.xml'],
     'assets': {
         'web.assets_backend': [
             'gt_college_university/static/src/js/institution.js',
