@@ -1,0 +1,109 @@
+<odoo>
+    <record id="processing_list" model="ir.ui.view">
+        <field name="name">gt.cu.application.processing.list</field>
+        <field name="model">gt.cu.application</field>
+        <field name="priority">65</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name"/><field name="applicant_name"/><field name="intake_id"/>
+                <field name="score"/><field name="admission_minimum"/><field name="identity_status"/>
+                <field name="documents_verified"/>
+                <field name="processing_status" widget="badge" decoration-success="processing_status == 'eligible'"
+                       decoration-warning="processing_status == 'returned'" decoration-danger="processing_status == 'rejected'"/>
+                <field name="submitted_at" optional="hide"/><field name="approved_at" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="processing_form" model="ir.ui.view">
+        <field name="name">gt.cu.application.processing.form</field>
+        <field name="model">gt.cu.application</field>
+        <field name="priority">65</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <field name="state" invisible="1"/>
+                    <button name="action_approve" string="Approve" type="object" class="btn-primary" invisible="state != 'submitted'"
+                            confirm="Approve this application for merit consideration?"/>
+                    <button name="action_return_for_correction" string="Return for Correction" type="object" invisible="state != 'submitted' or documents_verified"/>
+                    <button name="action_reject" string="Reject" type="object" invisible="state != 'submitted'"/>
+                    <button name="action_document_review" string="Document Review" type="object"/>
+                    <button name="action_check_duplicate" string="Check Duplicate" type="object" invisible="state != 'submitted'"/>
+                    <field name="processing_status" widget="statusbar" statusbar_visible="pending,returned,eligible,rejected,cancelled"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <div class="alert alert-info" role="alert" groups="gt_college_university.group_admissions">
+                        <field name="review_message" nolabel="1"/>
+                    </div>
+                    <group>
+                        <group string="Application">
+                            <field name="applicant_name"/><field name="intake_id"/><field name="program_id"/>
+                            <field name="session_id"/><field name="submitted_at"/>
+                        </group>
+                        <group string="Eligibility checks">
+                            <field name="marks"/><field name="maximum"/><field name="score"/>
+                            <field name="admission_minimum"/><field name="documents_verified"/>
+                            <field name="identity_status"/>
+                        </group>
+                    </group>
+                    <separator string="Decision history"/>
+                    <field name="decision_ids" nolabel="1">
+                        <list create="0" delete="0" edit="0">
+                            <field name="outcome"/><field name="document_id"/><field name="reason"/>
+                            <field name="actor_id"/><field name="decided_at"/><field name="name" optional="hide"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="processing_search" model="ir.ui.view">
+        <field name="name">gt.cu.application.processing.search</field>
+        <field name="model">gt.cu.application</field>
+        <field name="priority">65</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="applicant_name"/><field name="intake_id"/><field name="session_id"/>
+                <filter name="pending" string="Pending" domain="[('processing_status','=','pending')]"/>
+                <filter name="returned" string="Returned" domain="[('processing_status','=','returned')]"/>
+                <filter name="eligible" string="Eligible" domain="[('processing_status','=','eligible')]"/>
+                <filter name="rejected" string="Rejected" domain="[('processing_status','=','rejected')]"/>
+                <filter name="cancelled" string="Cancelled" domain="[('processing_status','=','cancelled')]"/>
+                <group>
+                    <filter name="by_status" string="Processing Status" context="{'group_by':'processing_status'}"/>
+                    <filter name="by_intake" string="Intake" context="{'group_by':'intake_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_processing" model="ir.actions.act_window">
+        <field name="name">Application Processing</field>
+        <field name="res_model">gt.cu.application</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state','!=','draft')]</field>
+        <field name="search_view_id" ref="processing_search"/>
+        <field name="view_ids" eval="[Command.clear(),Command.create({'sequence':1,'view_mode':'list','view_id':ref('processing_list')}),Command.create({'sequence':2,'view_mode':'form','view_id':ref('processing_form')})]"/>
+    </record>
+    <menuitem id="go_processing" name="Application Processing" parent="menu1" sequence="12"
+              action="action_processing" groups="gt_college_university.group_admissions"/>
+    <record id="processing_wizard" model="ir.ui.view">
+        <field name="name">gt.cu.processing.wizard.form</field>
+        <field name="model">gt.cu.processing.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="operation" invisible="1"/>
+                    <field name="application_id" options="{'no_open':True}"/>
+                    <field name="document_id" domain="[('application_id','=',application_id),('current','=',True),('status','=','pending')]"
+                           invisible="operation != 'return'" required="operation == 'return'" options="{'no_create':True}"/>
+                    <field name="correction" invisible="operation != 'return'" required="operation == 'return'"/>
+                    <field name="reason" placeholder="Explain this decision. This note remains private."/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

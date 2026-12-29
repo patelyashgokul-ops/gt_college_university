@@ -115,6 +115,7 @@ class CollegeAdmissions(http.Controller):
         corrections = [(d.id, dict(KINDS)[d.kind], dict(REASONS)[d.correction])
                        for d in row.document_ids if d.current and d.status == 'returned']
         return self._render(mode='receipt', reference=row.name, applicant=row.applicant_name,
+                            outcome=row.public_outcome, processing=row.processing_status,
                             corrections=corrections, application_id=row.id, error=error,
                             program=row.program_name, session_name=row.session_name, marks=row.marks,
                             maximum=row.maximum, score='%.2f' % row.score, submitted=row.submitted_at)

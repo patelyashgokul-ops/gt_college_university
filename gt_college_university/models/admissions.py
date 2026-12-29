@@ -96,6 +96,7 @@ class Application(models.Model):
 
     def action_offer(self):
         self._decision('registrar', ['waitlisted'])
+        require(self.approved_at, self.env._("An eligibility approval is required."))
         self._require_identity()
         require(self.intake_id.active and self.intake_id._available() > 0, 'No seats available.')
         require(self.partner_id.active, 'The applicant contact is archived.')
@@ -119,6 +120,7 @@ class Application(models.Model):
         if self.state == 'admitted':
             return self.env['gt.cu.enrollment'].search([('application_id', '=', self.id)])._open()
         intake = self.intake_id
+        require(self.approved_at, self.env._("An eligibility approval is required."))
         self._require_identity()
         require(intake.active and intake._available() >= 0 and self.run_id and self.partner_id.active,
                 'Check capacity and student eligibility.')

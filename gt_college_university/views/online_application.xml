@@ -36,7 +36,7 @@
                         <p>We received your submission. Contact the admissions office if you need help.</p>
                     </t>
                     <section t-elif="mode == 'receipt'" class="cu-panel">
-                        <p class="cu-kicker" t-out="'Correction requested' if corrections else 'Application submitted'"/>
+                        <p class="cu-kicker" t-out="{'eligible':'Eligible','cancelled':'Cancelled','rejected':'Rejected','returned':'Correction requested'}.get(processing,'Application submitted')"/>
                         <h1 t-out="reference"/>
                         <p class="cu-note">Submitted <span t-out="submitted"/> UTC</p>
                         <hr/>
@@ -56,7 +56,9 @@
                                 <button type="submit" class="btn cu-submit">Upload and Resubmit</button>
                             </form>
                         </div>
-                        <p t-if="not corrections" class="cu-note">Your documents were received. Admission requires separate approval.</p>
+                        <p t-if="processing == 'cancelled'" class="cu-note">This application has been withdrawn.</p>
+                        <p t-elif="outcome" class="cu-note" t-out="outcome"/>
+                        <p t-elif="not corrections" class="cu-note">Your documents were received. Admission requires separate approval.</p>
                         <button type="button" class="btn cu-submit" onclick="window.print()">Print receipt</button>
                         <a class="btn btn-link" href="/apply">My applications</a>
                     </section>
