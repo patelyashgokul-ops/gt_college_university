@@ -108,7 +108,7 @@
                         <div class="d-flex align-items-center gap-2 p-2 mb-2" style="background:#FAF8F1;color:#122E47;border-left:4px solid #C29D56">
                             <strong class="text-break"><field name="code"/></strong>
                             <span class="ms-auto badge text-bg-secondary" t-if="!record.active.raw_value">Archived</span>
-                            <field t-else="" name="state" widget="badge"/>
+                            <t t-else=""><field name="state" widget="badge"/></t>
                         </div>
                         <strong class="fs-5 text-break"><field name="name"/></strong>
                         <field name="company_id" class="text-muted mb-2"/>
@@ -208,5 +208,6 @@
         </field>
     </record>
 </odoo>
+
 
 
