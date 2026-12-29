@@ -39,7 +39,8 @@ class TestAcademic(TransactionCase):
         def program(years):
             dept = years.env['gt.cu.department'].create(dict(name='Computing', code='IT'))
             dept.action_activate()
-            p = years.env['gt.cu.program'].create(dict(name='Computer Applications', code='BCA', department_id=dept.id))
+            p = years.env['gt.cu.program'].create(dict(name='Computer Applications', code='BCA', department_id=dept.id,
+                level='undergraduate', duration=3, total_semesters=6, required_credits=120, admissions_enabled=True))
             p.action_activate()
             return p
 

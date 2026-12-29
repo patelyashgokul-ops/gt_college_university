@@ -52,6 +52,10 @@
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
+                        <button type="object" name="action_programs" class="oe_stat_button" icon="fa-graduation-cap"
+                                invisible="not id or (not program_count and (not can_manage or not active or state != 'active'))">
+                            <field name="program_count" widget="statinfo" string="Programs"/>
+                        </button>
                         <button type="object" name="action_hod_history" class="oe_stat_button" icon="fa-users" invisible="not hod_count">
                             <field name="hod_count" widget="statinfo" string="HOD History"/>
                         </button>

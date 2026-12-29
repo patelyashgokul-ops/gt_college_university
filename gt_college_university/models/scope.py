@@ -25,11 +25,13 @@ class Scope(models.AbstractModel):
         company = self.env.company
         if role == 'registrar' or role == 'finance':
             return Domain.TRUE
-        if name == 'department' and role in ('principal', 'management'):
+        if name in ('department', 'program') and role in ('principal', 'management'):
             return Domain.TRUE
         if role == 'faculty':
             offers = self.env['gt.cu.offering'].sudo().search([
                 ('company_id', '=', company.id), ('faculty_id', '=', self.env.uid), ('state', '=', 'active')])
+            if name == 'program':
+                return Domain('id', 'in', offers.line_id.program_id.ids)
             if name == 'department':
                 return Domain('id', 'in', offers.line_id.program_id.department_id.ids)
             if name in TEACHING:
@@ -51,7 +53,7 @@ class Scope(models.AbstractModel):
             if name == 'academic.year':
                 return Domain('id', 'in', scope.session_id.year_id.ids)
             if name == 'program':
-                return Domain('id', 'in', scope.program_id.ids)
+                return Domain('id', 'in', scope.program_id.ids) & Domain('admissions_ready', '=', True)
             path = INTAKE.get(name)
         else:
             if name == 'enrollment':

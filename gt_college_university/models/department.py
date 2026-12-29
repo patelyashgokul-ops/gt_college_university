@@ -59,6 +59,27 @@ class Department(models.Model):
             row.hod_count = counts.get(row, 0)
             row.can_manage = manage and row.company_id == self.env.company
 
+    program_count = fields.Integer(compute='_program_count')
+
+    @api.depends_context('uid', 'company', 'active_test')
+    def _program_count(self):
+        programs = self.env['gt.cu.program']
+        counts = dict(programs._read_group([('department_id', 'in', self.ids)],
+                                           ['department_id'], ['__count'])) if (
+            self.ids and programs.has_access('read')) else {}
+        for row in self:
+            row.program_count = counts.get(row, 0)
+
+    def action_programs(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.env['gt.cu.program'].check_access('read')
+        return dict(type='ir.actions.act_window', name=self.env._("Programs"), res_model='gt.cu.program',
+                    views=[(False, 'list'), (False, 'kanban'), (False, 'form')],
+                    domain=[('department_id', '=', self.id)],
+                    context={'default_department_id': self.id, 'default_company_id': self.company_id.id,
+                             'create': self.can_manage and self.active and self.state == 'active'})
+
     def _head_sql(self, table):
         # Use the same live policy for grouping and domains as for the form.
         heads = self.env[HOD]._effective()

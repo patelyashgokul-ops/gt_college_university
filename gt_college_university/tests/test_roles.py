@@ -139,7 +139,8 @@ class TestRoles(TransactionCase):
         self.assertFalse(self.other.with_env(env).has_access('read'))
         self.assertFalse(env['gt.cu.subject'].search([]))
         registrar = self.policy(self.users['registrar']).env
-        program = registrar['gt.cu.program'].create(dict(name='Arts', code='BA', department_id=self.dept.id))
+        program = registrar['gt.cu.program'].create(dict(name='Arts', code='BA', department_id=self.dept.id,
+                level='undergraduate', duration=3, total_semesters=6, required_credits=120, admissions_enabled=True))
         self.assertEqual(program.department_id.state, 'active')
         program.action_activate()
         subject = registrar['gt.cu.subject'].create(dict(name='History', code='HIS', credits=4))
