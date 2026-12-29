@@ -1,5 +1,6 @@
 from odoo import fields, models
 from .foundation import Window, link, require
+from .history import atomic
 
 
 class Intake(models.Model):
@@ -22,16 +23,18 @@ class Intake(models.Model):
     def _available(self):
         return self.capacity - len(self._applications(['offered', 'admitted']))
 
+    @atomic
     def action_rank(self):
         self._authorize('admissions')
         self._lock()
         require(self.state == 'active' and self.active, 'Activate this intake first.')
         apps = self._applications(['verified', 'waitlisted'])
         require(apps, 'Verify applications before ranking.')
+        for app in apps:
+            app._require_identity()
         number = self.env['gt.cu.merit.run'].search_count([('intake_id', '=', self.id)]) + 1
         run = self._new('merit.run', name=f'{self.code}/{number}', intake_id=self.id, number=number)
         for rank, app in enumerate(apps, 1):
-            app._require_identity()
             self._new('merit.line', run_id=run.id, application_id=app.id, rank=rank,
                       score=app.score, submitted_at=app.submitted_at, name=app.name)
             app._put(state='waitlisted', rank=rank, run_id=run.id)

@@ -1,0 +1,103 @@
+<odoo>
+    <record id="duplicate_application_list" model="ir.ui.view">
+        <field name="name">gt.cu.application.duplicates.list</field>
+        <field name="model">gt.cu.application</field>
+        <field name="priority">60</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" edit="0">
+                <field name="name"/><field name="applicant_name"/><field name="intake_id"/>
+                <field name="session_id"/><field name="program_id"/><field name="documents_verified"/>
+                <field name="identity_status" widget="badge" decoration-warning="identity_status == 'pending'"
+                       decoration-danger="identity_status == 'duplicate'" decoration-success="identity_status in ('clear','linked')"/>
+            </list>
+        </field>
+    </record>
+    <record id="duplicate_application_form" model="ir.ui.view">
+        <field name="name">gt.cu.application.duplicates.form</field>
+        <field name="model">gt.cu.application</field>
+        <field name="priority">60</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_check_duplicate" string="Check Duplicate" type="object" class="btn-primary"
+                            invisible="identity_status in ('duplicate','linked')"/>
+                    <button name="action_document_review" string="Document Review" type="object"/>
+                    <field name="identity_status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group string="Applicant">
+                            <field name="applicant_name"/><field name="birth_date"/><field name="phone"/><field name="email"/>
+                        </group>
+                        <group string="Admission">
+                            <field name="company_id"/><field name="session_id"/><field name="program_id"/><field name="intake_id"/>
+                            <field name="documents_verified"/><field name="key_checked_by"/><field name="key_checked_at"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-info" role="alert" groups="gt_college_university.group_admissions" invisible="key_checked_by">
+                        Verify the identity proof in Document Review. Enter the institutional person key in Check Duplicate to complete the identity check.
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="identity_status != 'duplicate'">
+                        This verified person already has an application for this session and program. This submission cannot proceed to merit.
+                    </div>
+                    <separator string="Possible matches"/>
+                    <field name="match_ids" nolabel="1" readonly="1">
+                        <list create="0" delete="0" edit="0">
+                            <field name="candidate_id"/><field name="candidate_name"/><field name="candidate_intake"/>
+                            <field name="signals"/><field name="decision" widget="badge"/>
+                            <field name="justification"/><field name="decided_by"/><field name="decided_at" optional="hide"/>
+                            <button type="object" name="action_link" string="Link Existing"
+                                    invisible="decision != 'pending' or parent.identity_status != 'pending'"/>
+                            <button type="object" name="action_distinct" string="Mark Distinct"
+                                    invisible="decision != 'pending' or parent.identity_status != 'pending'"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="duplicate_application_search" model="ir.ui.view">
+        <field name="name">gt.cu.application.duplicates.search</field>
+        <field name="model">gt.cu.application</field>
+        <field name="priority">60</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="applicant_name"/><field name="intake_id"/>
+                <filter name="todo" string="Needs Review" domain="[('identity_status','in',('unchecked','pending'))]"/>
+                <filter name="duplicates" string="Duplicate Submissions" domain="[('identity_status','=','duplicate')]"/>
+                <group><filter name="by_status" string="Identity Review" context="{'group_by':'identity_status'}"/></group>
+            </search>
+        </field>
+    </record>
+    <record id="duplicate_review_action" model="ir.actions.act_window">
+        <field name="name">Duplicate Review</field>
+        <field name="res_model">gt.cu.application</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state','in',('submitted','returned','verified','waitlisted','offered'))]</field>
+        <field name="search_view_id" ref="duplicate_application_search"/>
+        <field name="view_ids" eval="[Command.clear(),Command.create({'sequence':1,'view_mode':'list','view_id':ref('duplicate_application_list')}),Command.create({'sequence':2,'view_mode':'form','view_id':ref('duplicate_application_form')})]"/>
+    </record>
+    <menuitem id="go_duplicate_review" name="Duplicate Review" parent="menu1" sequence="11"
+              action="duplicate_review_action" groups="gt_college_university.group_admissions"/>
+    <record id="duplicate_wizard_form" model="ir.ui.view">
+        <field name="name">gt.cu.duplicate.wizard.form</field>
+        <field name="model">gt.cu.duplicate.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="operation" invisible="1"/>
+                    <field name="application_id" options="{'no_open':True}"/>
+                    <field name="review_id" invisible="operation == 'check'" options="{'no_open':True}"/>
+                    <field name="verified_key" invisible="operation != 'check'" placeholder="Institutional key after proof verification"/>
+                    <field name="reason" invisible="operation == 'check'" required="operation != 'check'" placeholder="Describe the evidence without recording sensitive numbers."/>
+                </group>
+                <p invisible="operation != 'check'">Leave blank for an initial search. Use the same institutional key across programs. Never enter a government ID.</p>
+                <footer>
+                    <button type="object" name="action_confirm" string="Confirm" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

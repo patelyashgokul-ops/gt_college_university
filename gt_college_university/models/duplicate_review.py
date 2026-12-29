@@ -8,7 +8,7 @@ from .foundation import link, require
 from .history import atomic
 
 OFFICER = 'gt_college_university.group_admissions'
-DECISIONS = [('pending', 'Pending'), ('distinct', 'Distinct'), ('linked', 'Linked')]
+DECISIONS = [('pending', 'Pending'), ('distinct', 'Distinct'), ('linked', 'Linked'), ('source', 'Linked to this person')]
 OPERATIONS = [('check', 'Check Duplicate'), ('linked', 'Link Existing'), ('distinct', 'Mark Distinct')]
 
 
@@ -38,6 +38,9 @@ class ApplicationIdentity(models.Model):
         require(self.identity_status in ('clear', 'linked') and self.sudo().person_key and self.documents_verified,
                 self.env._("Complete document and duplicate review before proceeding."))
         require(self._admission_partner().active, self.env._("The verified contact is archived."))
+        source = self.sudo().identity_source_id
+        require(not source or (source.identity_status == 'clear' and source.person_key == self.sudo().person_key),
+                self.env._("Resolve the linked identity before proceeding."))
 
     def _identity_lock(self):
         self._authorize('admissions')
@@ -164,25 +167,37 @@ class DuplicateReview(models.Model):
             return True
         require(self.decision == 'pending' and not app.sudo().identity_source_id,
                 self.env._("This identity decision is already recorded."))
-        require(other.id in app._matches(), self.env._("Run Check Duplicate again."))
+        matches = app._matches()
+        require(other.id in matches, self.env._("Run Check Duplicate again."))
         key = app.sudo().person_key
         require(key, self.env._("Check the verified person key first."))
         same_key = key == other.sudo().person_key
         if decision == 'linked':
             require(same_key, self.env._("Link Existing requires matching verified person keys."))
+            distinct = app.match_ids.filtered(lambda m: m.decision == 'distinct').candidate_id
+            require(set(matches) - {other.id} <= set(distinct.ids),
+                    self.env._("Resolve the other possible matches before linking this person."))
             require(other.identity_status == 'clear' or other.id < app.id,
                     self.env._("Resolve the existing application first."))
             repeated = app.sudo().search_count([
                 ('company_id', '=', app.company_id.id), ('id', '!=', app.id),
                 ('intake_id.session_id', '=', app.session_id.id), ('intake_id.program_id', '=', app.program_id.id),
                 ('person_key', '=', key), ('state', 'not in', ('withdrawn', 'rejected')),
-                ('identity_status', '!=', 'duplicate')], limit=1)
+                ('identity_status', 'in', ('clear', 'linked'))], limit=1)
+            repeated = repeated or (app.session_id == other.session_id and app.program_id == other.program_id)
             app._put(identity_source_id=other.id, identity_status='duplicate' if repeated else 'linked')
+            inverse = other.match_ids.filtered(lambda m: m.candidate_id == app and m.decision == 'pending')
+            if inverse:
+                inverse._put(decision='source', justification=reason.strip(), decided_by=self.env.uid,
+                             decided_at=fields.Datetime.now(), signals=matches[other.id])
+                other._audit('Identity link received', app.name, other.name)
+                if other.identity_status == 'pending':
+                    other._check_identity()
         else:
             require(not same_key and app.partner_id != other.partner_id,
                     self.env._("A shared verified key or contact cannot be marked distinct."))
         self._put(decision=decision, justification=reason.strip(), decided_by=self.env.uid,
-                  decided_at=fields.Datetime.now())
+                  decided_at=fields.Datetime.now(), signals=matches[other.id])
         app._audit('Duplicate review: ' + dict(DECISIONS)[decision], app.name, other.name)
         if decision == 'distinct':
             app._check_identity()

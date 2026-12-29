@@ -1,0 +1,160 @@
+from unittest.mock import patch
+
+from odoo import fields
+from odoo.exceptions import AccessError, ValidationError
+from odoo.tests.common import new_test_user
+
+from .test_academic import AcademicCase, application_data
+
+
+class TestDuplicateReview(AcademicCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.intake = cls.sessions.env['gt.cu.intake'].create(dict(
+            name='BCA review', code='ID1', capacity=1, program_id=cls.program.id,
+            session_id=cls.session.id, cohort='2026', version='1', start_date='2026-05-01', end_date='2026-06-30'))
+        cls.intake.action_activate()
+        cls.grant = cls.grants.create(dict(user_id=cls.officer.id, role='admissions', intake_id=cls.intake.id))
+        cls.apps = cls.intake.with_user(cls.officer).env['gt.cu.application']
+
+    def candidate(self, name='Raj Patel', verify=True, intake=None, **kw):
+        intake = intake or self.intake
+        person = self.env['res.partner'].create(dict(name=name))
+        with patch.object(fields.Datetime, 'now', return_value=intake.session_id.opens_at):
+            app = self.apps.create(dict(application_data(intake, person), **kw))
+            app.action_submit()
+        if verify:
+            for doc in app.document_ids:
+                doc.action_verify()
+        return app
+
+    def confirm(self, action, **vals):
+        wizard = self.apps.env[action['res_model']].with_context(**action['context']).create(vals)
+        wizard.action_confirm()
+        return wizard
+
+    def test_t33_shared_family(self):
+        a = self.candidate()
+        b = self.candidate(verify=False, phone='99999 00123')
+        b.document_ids.filtered(lambda d: d.kind == 'identity_proof')._return_file('unreadable', 'Blurred')
+        wizard = self.confirm(a.action_check_duplicate(), verified_key='P-101')
+        self.assertFalse(wizard.verified_key)
+        self.assertEqual(a.identity_status, 'pending')
+        self.assertEqual(a.match_ids.candidate_id, b)
+        self.assertIn('Name', a.match_ids.signals)
+        self.assertIn('Phone', a.match_ids.signals)
+        with self.assertRaises(ValidationError):
+            self.confirm(a.match_ids.action_link(), reason='Same family phone')
+        with self.assertRaises(ValidationError):
+            self.confirm(a.match_ids.action_distinct(), reason='  ')
+        self.confirm(a.match_ids.action_distinct(), reason='Separate records confirmed against school register')
+        self.assertEqual(a.identity_status, 'clear')
+        self.assertEqual(a.match_ids.decided_by, self.officer)
+        self.assertEqual(b.state, 'returned')
+        a._require_identity()
+        with self.assertRaises(ValidationError):
+            b._require_identity()
+        self.assertNotEqual(a.partner_id, b.partner_id)
+
+    def test_t31_same_person(self):
+        a = self.candidate()
+        a._check_identity('College-0001')
+        b = self.candidate('Different spelling', phone='7777777777', email='alt@example.com')
+        original = b.partner_id
+        b._check_identity(' college-0001 ')
+        b._check_identity()
+        self.assertEqual(len(b.match_ids), 1)
+        self.assertEqual(b.match_ids.signals, 'Verified key')
+        with self.assertRaises(ValidationError):
+            b.match_ids._resolve('distinct', 'Different spelling')
+        self.confirm(b.match_ids.action_link(), reason='Same verified institutional register entry')
+        b.match_ids._resolve('linked', 'Repeat')
+        self.assertEqual(b.identity_status, 'duplicate')
+        self.assertEqual(b._admission_partner(), a.partner_id)
+        self.assertEqual(b.partner_id, original)
+        self.assertEqual(b.match_ids.justification, 'Same verified institutional register entry')
+        with self.assertRaises(ValidationError):
+            b._require_identity()
+        self.assertEqual(self.intake._available(), 1)
+
+    def test_t97_two_candidates(self):
+        a, b, c = self.candidate(), self.candidate(), self.candidate()
+        a._check_identity('SRC-1')
+        c._check_identity('SRC-1')
+        self.assertEqual(len(c.match_ids), 2)
+        exact = c.match_ids.filtered(lambda m: m.candidate_id == a)
+        with self.assertRaises(ValidationError):
+            exact._resolve('linked', 'Same register entry')
+        with self.assertRaises(ValidationError):
+            c._require_identity()
+        self.assertEqual(self.intake._available(), 1)
+        (c.match_ids - exact)._resolve('distinct', 'Separate school entry')
+        exact._resolve('linked', 'Verified register entry')
+        self.assertEqual(c.identity_status, 'duplicate')
+        self.assertEqual(a.identity_status, 'pending')
+        self.assertEqual(a.match_ids.filtered(lambda m: m.candidate_id == c).decision, 'source')
+        a.match_ids.filtered(lambda m: m.candidate_id == b)._resolve('distinct', 'Different birth register')
+        self.assertEqual(a.identity_status, 'clear')
+        self.assertFalse(self.env['gt.cu.enrollment'].search_count([('application_id', 'in', [a.id,b.id,c.id])]))
+
+    def test_key_proof_and_freeze(self):
+        a = self.candidate(verify=False)
+        a._check_identity()
+        self.assertEqual(a.identity_status, 'pending')
+        with self.assertRaises(ValidationError):
+            a._check_identity('USER-1')
+        a.document_ids.filtered(lambda d: d.kind == 'identity_proof').action_verify()
+        a._check_identity('USER-1')
+        with self.assertRaises(ValidationError):
+            a._check_identity('USER-2')
+        with self.assertRaises(ValidationError):
+            a._require_identity()
+        with self.assertRaises(AccessError):
+            a.write(dict(identity_status='clear'))
+
+    def test_admission_gate(self):
+        app = self.candidate()
+        app._put(state='waitlisted')
+        with self.assertRaises(ValidationError):
+            app.with_user(self.reg).action_offer()
+        self.assertEqual(self.intake._available(), 1)
+        with self.assertRaises(ValidationError):
+            self.intake.with_user(self.officer).action_rank()
+        self.assertFalse(self.env['gt.cu.merit.run'].search_count([('intake_id', '=', self.intake.id)]))
+
+    def test_scope(self):
+        a, b = self.candidate(), self.candidate()
+        a._check_identity('ID-112')
+        m = a.match_ids
+        portal = new_test_user(self.env, login='p20_portal', groups='base.group_portal')
+        for actor in (portal, self.reg, self.admin):
+            with self.assertRaises(AccessError):
+                m.with_user(actor).read(['justification'])
+            with self.assertRaises(AccessError):
+                a.with_user(actor).action_check_duplicate()
+        with self.assertRaises(AccessError):
+            m.with_context(allowed_company_ids=self.ids_ab[::-1]).action_link()
+        with self.assertRaises(AccessError):
+            m.write(dict(decision='linked'))
+        with self.assertRaises(AccessError):
+            m.unlink()
+        self.grant._revoke('Officer changed')
+        with self.assertRaises(AccessError):
+            m.action_distinct()
+
+    def test_same_session_second_intake(self):
+        second = self.sessions.env['gt.cu.intake'].create(dict(
+            name='BCA second intake', code='ID2', capacity=2, program_id=self.program.id,
+            session_id=self.session.id, cohort='2026', version='1', start_date='2026-05-01', end_date='2026-06-30'))
+        second.action_activate()
+        grant = self.grants.create(dict(user_id=self.officer.id, role='admissions', intake_id=second.id))
+        a = self.candidate()
+        a._check_identity('REG-1')
+        b = self.candidate(intake=second)
+        b._check_identity('REG-1')
+        self.assertEqual(b.match_ids.candidate_id, a)
+        grant._revoke('Change assignment')
+        self.assertFalse(a.env['gt.cu.duplicate.review'].search([]))
+        with self.assertRaises(AccessError):
+            a._check_identity()
