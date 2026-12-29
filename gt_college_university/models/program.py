@@ -185,7 +185,10 @@ class Program(models.Model):
     @atomic
     def create(self, vals_list):
         self.check_access('create')
-        rows = super().create([self._normalize(v) for v in vals_list])
+        prepared = [self._normalize(v) for v in vals_list]
+        for vals in prepared:
+            vals.pop('change_reason', None)
+        rows = super().create(prepared)
         for row in rows:
             row._authorize('registrar')
             require(row.active, self.env._("Create a draft before archiving."))
