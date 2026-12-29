@@ -203,6 +203,9 @@ class Allocation(models.Model):
                     previous_id=previous.id if previous else False, revision_reason=reason)
         data.setdefault('date_from', term.teaching_start or term.start_date)
         data.setdefault('date_to', term.teaching_end or term.end_date)
+        require(data['date_from'] and data['date_to'] and
+                fields.Date.to_date(data['date_from']) <= fields.Date.to_date(data['date_to']),
+                self.env._("Check the allocation start and end dates."))
         row = super().create(data)
         row._event('allocation_revision' if previous else 'created', {}, reason)
         return row
@@ -211,6 +214,9 @@ class Allocation(models.Model):
     def write(self, vals):
         for a in self.sorted('id'):
             a._guard('draft')
+            start, end = vals.get('date_from', a.date_from), vals.get('date_to', a.date_to)
+            require(start and end and fields.Date.to_date(start) <= fields.Date.to_date(end),
+                    self.env._("Check the allocation start and end dates."))
         return super().write(vals)
 
     @api.depends('group_ids.code', 'group_ids.required_count', 'group_ids.name', 'line_ids.assignment_id',
@@ -228,7 +234,8 @@ class Allocation(models.Model):
                                   version=str(self.version), reference=self.name, role='Head of Department')
 
     def _eligible(self, start, end):
-        if not self or not self.semester_id or not start or not end:
+        if (not self or not self.semester_id or not start or not end or start > end
+                or not self.env['gt.cu.teaching'].has_access('read')):
             return self.env['gt.cu.teaching']
         term = self.semester_id
         users = self.env['gt.cu.faculty']._eligible_users()
@@ -335,7 +342,9 @@ class Allocation(models.Model):
 
     def _wizard(self, operation):
         self._guard('confirmed' if operation != 'cancel' else None)
-        return dict(type='ir.actions.act_window', res_model='gt.cu.allocation.change', target='new',
+        titles = {'faculty': self.env._("Change Faculty"), 'revision': self.env._("Create Revision"),
+                  'cancel': self.env._("Cancel Allocation")}
+        return dict(name=titles[operation], type='ir.actions.act_window', res_model='gt.cu.allocation.change', target='new',
                     views=[(False, 'form')], context=dict(default_allocation_id=self.id, default_operation=operation))
 
     def action_revision(self):
@@ -480,7 +489,7 @@ class AllocationLine(models.Model):
     group_id = link('elective', required=False, index=True, string='Elective Group')
     assignment_id = link('teaching', required=False, index=True, string='Faculty Assignment')
     eligible_ids = fields.Many2many('gt.cu.teaching', compute='_options')
-    faculty_id = fields.Many2one('gt.cu.faculty', compute='_faculty', string='Primary Faculty')
+    faculty_id = fields.Many2one('gt.cu.faculty', compute='_faculty', compute_sudo=True, string='Primary Faculty')
     date_from = fields.Date('Teaching Start', required=True)
     date_to = fields.Date('Teaching End', required=True)
     remarks = fields.Text()
@@ -524,6 +533,10 @@ class AllocationLine(models.Model):
         if not self:
             vals.setdefault('date_from', parent.date_from)
             vals.setdefault('date_to', parent.date_to)
+        start = vals.get('date_from') if 'date_from' in vals else self.date_from
+        end = vals.get('date_to') if 'date_to' in vals else self.date_to
+        require(start and end and fields.Date.to_date(start) <= fields.Date.to_date(end),
+                self.env._("Check the teaching start and end dates."))
         return vals
 
     def _dates_valid(self):
@@ -635,7 +648,17 @@ class AllocationChange(models.TransientModel):
     operation = fields.Selection([('faculty', 'Change Faculty'), ('revision', 'Create Revision'),
                                   ('cancel', 'Cancel Allocation')], required=True)
     line_id = link('allocation.line', required=False, string='Subject')
-    existing_id = fields.Many2one(related='line_id.assignment_id.faculty_id', string='Existing Faculty')
+    existing_id = fields.Many2one(related='line_id.assignment_id.faculty_id', compute_sudo=False,
+                                  string='Existing Faculty')
+    actor_id = fields.Many2one('res.users', string='Changed By', compute='_actor')
+    change_date = fields.Datetime('Change Date', compute='_actor')
+
+    @api.depends_context('uid')
+    def _actor(self):
+        for row in self:
+            row.actor_id = self.env.user
+            row.change_date = fields.Datetime.now()
+
     assignment_id = link('teaching', required=False, string='New Faculty Assignment')
     eligible_ids = fields.Many2many('gt.cu.teaching', compute='_options')
     effective = fields.Date(default=roles.utc_today)

@@ -150,6 +150,8 @@
                 </group>
                 <group>
                     <field name="reason" placeholder="Explain the change"/>
+                    <field name="actor_id"/>
+                    <field name="change_date"/>
                 </group>
                 <footer><button type="object" name="action_apply" string="Apply" class="btn-primary"/><button special="cancel" string="Close"/></footer>
             </form>
