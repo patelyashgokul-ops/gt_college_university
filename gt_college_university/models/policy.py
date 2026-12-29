@@ -160,8 +160,9 @@ class AcademicPolicy(models.Model):
             require(not p.validated_on, self.env._("Create a revision to change validated limits."))
             p._dates(vals.get('date_from', p.date_from), vals.get('date_to', p.date_to))
             before = p._snapshot()
+            old_remarks = p.remarks
             super(AcademicPolicy, p).write(p._clean(vals))
-            if before != p._snapshot():
+            if before != p._snapshot() or old_remarks != p.remarks:
                 if vals.keys() & {'minimum', 'maximum', 'date_from', 'date_to'}:
                     p._refresh()
                 p._event('credit_saved', before)
@@ -181,7 +182,7 @@ class AcademicPolicy(models.Model):
     def _refresh(self, validating=False):
         """Assess every curriculum segment. Pin prior approvals even across future cutovers."""
         rows, complete = self._coverage()
-        focus = rows[:1]
+        focus = rows[:1].filtered(lambda row: row.date_from <= self.date_from)
         message = self.env._("A confirmed subject allocation is required to validate these credit limits.")
         example = False
         status = 'pending'
@@ -208,6 +209,8 @@ class AcademicPolicy(models.Model):
             values['approved_ids'] = [fields.Command.link(a.id) for a in rows - self.approved_ids]
             if validating:
                 values.update(validated_by=self.env.uid, validated_on=fields.Datetime.now())
+        if self.status == 'superseded':
+            status = 'superseded'
         self._put(status=status, allocation_id=focus.id, message=message, example=example, **values)
 
     def action_save_limits(self):
@@ -225,9 +228,10 @@ class AcademicPolicy(models.Model):
         self._refresh(validating=True)
         if self.status == 'valid':
             prev = self.previous_id
-            if prev:
+            if prev and prev.status != 'superseded':
                 old = prev._snapshot()
                 prev._put(date_to=self.date_from - DAY, status='superseded')
+                prev._refresh()
                 prev._event('policy_superseded', old, self.revision_reason, effective=self.date_from)
             self._event('credit_validated', before, self.revision_reason)
         return True
@@ -323,6 +327,8 @@ class CreditService(models.Model):
             return error('STALE_ALLOCATION', self.env._("Refresh the subject list for the applicable curriculum version."))
         if current not in policy.approved_ids:
             return error('INVALID_POLICY', self.env._("The current curriculum requires credit review."))
+        if any(type(i) is not int for i in line_ids):
+            return error('INELIGIBLE_SUBJECT', self.env._("Use allocation line identifiers."))
         if len(set(line_ids)) != len(line_ids):
             return error('DUPLICATE_SUBJECT', self.env._("Select each subject only once."))
         chosen = current.line_ids.filtered(lambda line: line.id in line_ids)

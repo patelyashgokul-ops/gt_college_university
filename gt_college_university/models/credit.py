@@ -33,11 +33,6 @@ def combine(base, groups):
 class AllocationCredits(models.Model):
     _inherit = 'gt.cu.allocation'
 
-    def _credit_signature(self):
-        return sorted((line.subject_id.id, units(line.credits), line.requirement,
-                       line.group_id.code or '', line.group_id.required_count or 0)
-                      for line in self.line_ids)
-
     def _feasibility(self, minimum, maximum):
         self.ensure_one()
         self.check_access('read')
