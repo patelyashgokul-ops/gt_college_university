@@ -198,3 +198,162 @@ class Department(models.Model):
     def action_end(self):
         return self._wizard('end')
 
+class Appointment(models.Model):
+    _name = 'gt.cu.hod'
+    _inherit = 'gt.cu.record'
+    _description = 'HOD Assignment'
+    _order = 'date_from desc, id desc'
+
+    name = fields.Char('Assignment Reference', required=True)
+    company_id = fields.Many2one(string='Institution', ondelete='restrict')
+    department_id = fields.Many2one('gt.cu.department', required=True, check_company=True, ondelete='restrict', index=True)
+    grant_id = fields.Many2one('gt.cu.assignment', required=True, check_company=True, ondelete='restrict', groups=REG)
+    user_id = fields.Many2one('res.users', required=True, ondelete='restrict', string='Head of Department')
+    date_from = fields.Date('Effective Start Date', required=True)
+    date_to = fields.Date('Effective End Date')
+    notes = fields.Text('Assignment Notes', groups=REG)
+    previous_id = fields.Many2one('gt.cu.hod', check_company=True, ondelete='restrict', groups=REG)
+    ended_by = fields.Many2one('res.users', ondelete='restrict', groups=REG)
+    ended_on = fields.Datetime(groups=REG)
+    end_reason = fields.Text(groups=REG)
+    cancelled = fields.Boolean()
+    status = fields.Selection([('scheduled', 'Scheduled'), ('active', 'Active'), ('ended', 'Ended'),
+                               ('cancelled', 'Cancelled'), ('suspended', 'Suspended')],
+                              compute='_status', compute_sql='_status_sql')
+    _dates = models.Constraint('CHECK(date_to >= date_from)', 'Invalid appointment period.')
+    _reference = models.Constraint('UNIQUE(name)', 'Assignment reference already used.')
+
+    def write(self, vals):
+        raise AccessError(self.env._("Use the HOD workflow to preserve assignment history."))
+
+    @api.model
+    def _grants(self, department=None):
+        domain = [('role', '=', 'hod'), ('company_id', '=', self.env.company.id), ('status', '=', 'active'),
+                  ('user_id.active', '=', True), ('user_id.share', '=', False),
+                  ('user_id.company_ids', 'in', [self.env.company.id])]
+        if department:
+            domain += [('department_id', 'in', [False, department.id])]
+        return self.env['gt.cu.assignment'].sudo().search(domain).filtered(
+            lambda g: g.user_id.has_group(roles.PREFIX + 'hod') and g.user_id.has_group('base.group_user'))
+
+    @api.model
+    def _effective(self):
+        return self.sudo().search([('company_id', '=', self.env.company.id), ('status', '=', 'active'),
+                                   ('department_id.active', '=', True), ('department_id.state', '=', 'active')])
+
+    def _status_sql(self, table):
+        today = roles.utc_today()
+        return SQL("CASE WHEN %s THEN 'cancelled' WHEN %s < %s THEN 'ended' "
+                   "WHEN %s > %s THEN 'scheduled' WHEN %s IN %s THEN 'active' ELSE 'suspended' END",
+                   table.cancelled, table.date_to, today, table.date_from, today,
+                   table.grant_id, tuple(self._grants().ids or [0]))
+
+    @api.depends('date_from', 'date_to', 'cancelled', 'grant_id.revoked_on',
+                 'user_id.active', 'user_id.company_ids', 'user_id.group_ids')
+    def _status(self):
+        today = roles.utc_today()
+        eligible = set(self._grants().ids)
+        for row in self:
+            row.status = ('cancelled' if row.cancelled else 'ended' if row.date_to and row.date_to < today
+                          else 'scheduled' if row.date_from > today else 'active' if row.sudo().grant_id.id in eligible
+                          else 'suspended')
+
+    def action_cancel(self):
+        self.ensure_one()
+        self.check_access('read')
+        return self.department_id._wizard('cancel', self)
+
+    def action_end(self):
+        self.ensure_one()
+        self.check_access('read')
+        return self.department_id._wizard('end', self)
+
+
+class AppointmentWizard(models.TransientModel):
+    _name = 'gt.cu.hod.wizard'
+    _description = 'Assign Head of Department'
+
+    mode = fields.Selection([('assign', 'Assign'), ('change', 'Change'), ('end', 'End'), ('cancel', 'Cancel')],
+                            required=True, default='assign')
+    department_id = fields.Many2one('gt.cu.department', required=True, readonly=True)
+    company_id = fields.Many2one(related='department_id.company_id', compute_sudo=False)
+    current_id = fields.Many2one(related='department_id.hod_id', string='Current HOD', compute_sudo=False)
+    appointment_id = fields.Many2one(HOD, readonly=True)
+    old_start = fields.Date(related='appointment_id.date_from', compute_sudo=False)
+    eligible_ids = fields.Many2many('res.users', compute='_eligible')
+    user_id = fields.Many2one('res.users', 'New Head of Department')
+    date_from = fields.Date('Effective Start Date', default=lambda self: roles.utc_today())
+    date_to = fields.Date('Effective End Date')
+    reason = fields.Text()
+    notes = fields.Text('Assignment Notes')
+
+    @api.depends('department_id')
+    def _eligible(self):
+        for row in self:
+            row.eligible_ids = False
+            if row.department_id:
+                row.department_id._authorize('registrar')
+                row.eligible_ids = self.env[HOD]._grants(row.department_id).user_id.ids
+
+    @atomic
+    def action_confirm(self):
+        self.ensure_one()
+        self.check_access('read')
+        dept, old = self.department_id, self.appointment_id
+        dept._authorize('registrar')
+        dept._lock()
+        dept._operational()
+        today = roles.utc_today()
+        appointments = self.env[HOD]
+        reason = required_reason(self, self.reason) if self.mode != 'assign' else None
+        if self.mode == 'assign':
+            require(not old, self.env._("Choose Change HOD to replace a current appointment."))
+        else:
+            expected = {'cancel': ['scheduled'], 'end': ['active', 'suspended'], 'change': ['active']}[self.mode]
+            require(old and old.department_id == dept and old.status in expected,
+                    self.env._("The appointment has changed. Refresh and try again."))
+        before = dept._snapshot()
+        start, end = self.date_from, self.date_to
+        new = appointments
+        if self.mode in ('assign', 'change'):
+            require(start and (not end or end >= start), self.env._("Select a valid appointment period."))
+            require(not end or end >= today, self.env._("The appointment has already expired."))
+            if old:
+                require(start >= today and self.user_id != old.user_id and (not old.date_to or start <= old.date_to + DAY),
+                        self.env._("Choose a different HOD and a replacement date within the current term or immediately after it."))
+            grants = appointments._grants(dept).filtered(lambda g: g.user_id == self.user_id and g.date_from <= start
+                                                       and (not g.date_to or g.date_to >= start))
+            require(grants, self.env._("Select an active internal user with an eligible Head of Department role "
+                                       "for this institution and date. Ask an administrator to configure the role."))
+            grant = grants.sorted(lambda g: not bool(g.department_id))[:1]
+            end = end or grant.date_to
+            require(not grant.date_to or end <= grant.date_to, self.env._("The appointment exceeds the role period."))
+            domain = [('department_id', '=', dept.id), ('cancelled', '=', False), ('id', 'not in', old.ids),
+                      '|', ('date_to', '=', False), ('date_to', '>=', start)]
+            if end:
+                domain.append(('date_from', '<=', end))
+            require(not appointments.search_count(domain, limit=1),
+                    self.env._("An HOD assignment already exists for this period."))
+            action = 'changed' if old else 'scheduled' if start > today else 'appointed'
+            effective = start
+        else:
+            action = 'cancelled' if self.mode == 'cancel' else 'ended'
+            effective = today if self.mode == 'cancel' else end
+            if self.mode == 'end':
+                require(end and end >= old.date_from and (not old.date_to or end < old.date_to),
+                        self.env._("Choose a valid earlier end date. The last day is inclusive."))
+        if old:
+            last = start - DAY if self.mode == 'change' else end
+            # A same-day handover voids the first appointment without an inverted range.
+            cancel = self.mode == 'cancel' or last < old.date_from
+            old._put(date_to=old.date_to if cancel else last, cancelled=cancel, ended_by=self.env.uid,
+                     ended_on=fields.Datetime.now(), end_reason=reason)
+        if self.mode in ('assign', 'change'):
+            from uuid import uuid4
+            new = dept._new('hod', name='HOD-' + uuid4().hex[:16].upper(), department_id=dept.id,
+                            grant_id=grant.id, user_id=self.user_id.id, date_from=start, date_to=end,
+                            notes=self.notes, previous_id=old.id)
+        dept.invalidate_recordset(CURRENT + ['appointment_ids'])
+        dept._record_event(action, before, role='Registrar', reference=(new or old).name, reason=reason,
+                           effective=effective, leadership=(old, new))
+        return {'type': 'ir.actions.act_window_close'}
