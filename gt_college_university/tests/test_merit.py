@@ -75,6 +75,16 @@ class TestMerit(IdentityCase):
         self.assertEqual(self.generate().inside, 2)
         self.assertEqual(run.capacity, 1)
 
+    def test_release_keeps_rank_order(self):
+        first = self.approved(1).with_user(self.reg)
+        second = self.approved(2, '400')
+        run = self.generate()
+        first.action_offer()
+        first.write({'reason': 'Release reserved seat'})
+        first.action_withdraw()
+        self.assertEqual((first.rank, second.state, self.pool._available()), (0, 'offered', 0))
+        self.assertEqual(run.line_ids.mapped('rank'), [1, 2])
+
     def test_empty_and_rights(self):
         run = self.generate()
         self.assertEqual((run.ranked_count, run.inside, run.outside, run.boundary), (0, 0, 0, 0))

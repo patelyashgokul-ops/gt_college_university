@@ -98,7 +98,8 @@ class Application(models.Model):
         self._decision('registrar', ['submitted', 'returned', 'verified', 'waitlisted', 'offered'])
         released = self.state == 'offered'
         self._change('withdrawn', self.reason)
-        self._put(rank=0, run_id=False)
+        # A released offer retains its source version for the existing promotion workflow.
+        self._put(rank=0, run_id=self.run_id.id if released else False)
         self._put(public_outcome=self.env._("This application has been withdrawn."))
         self._record_decision('cancelled', self.reason)
         if released and self.intake_id.active:

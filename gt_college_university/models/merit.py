@@ -87,15 +87,18 @@ class MeritRun(models.Model):
         if self.search_count([('intake_id', '=', intake.id), ('number', '>', self.number)], limit=1):
             return False
         pool = intake._merit_pool()
-        remaining = self.line_ids.filtered(lambda line: line.application_id.state not in ('offered', 'admitted'))
-        return (set(remaining.application_id.ids) == set(pool.ids)
+        remaining = self.line_ids.application_id.filtered(
+            lambda app: app.state not in ('offered', 'admitted')
+            and not (app.state == 'withdrawn' and app.run_id == self))
+        return (set(remaining.ids) == set(pool.ids)
                 and all(a.run_id == self and a.documents_verified and a.identity_status in ('clear', 'linked')
                         for a in pool))
 
     def _can_offer(self):
         return not self.tie_count and self._current_pool()
 
-    @api.depends('intake_id.merit_application_ids.approved_at', 'intake_id.capacity', 'line_ids.application_id.state', 'line_ids.application_id.run_id',
+    @api.depends('intake_id.merit_application_ids.approved_at', 'intake_id.capacity',
+                 'line_ids.application_id.state', 'line_ids.application_id.run_id',
                  'line_ids.application_id.identity_status', 'tie_count')
     def _compute_review(self):
         for run in self:
