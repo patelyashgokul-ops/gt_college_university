@@ -31,7 +31,7 @@ class PolicyActivation(models.Model):
     activated_by = fields.Many2one('res.users', readonly=True, ondelete='restrict')
     activated_on = fields.Datetime(readonly=True)
     policy_snapshot = fields.Json(readonly=True, groups=REGISTRAR, copy=False)
-    previous_policy_state = fields.Selection(related='previous_id.policy_state', groups=REGISTRAR)
+    previous_policy_state = fields.Selection(string='Previous Policy Status', related='previous_id.policy_state', groups=REGISTRAR)
 
     @api.onchange('backlog_mode')
     def _reset_limit(self):
