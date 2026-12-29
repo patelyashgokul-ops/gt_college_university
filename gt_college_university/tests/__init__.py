@@ -4,3 +4,4 @@ from . import test_roles
 from . import test_history
 from . import test_academic
 from . import test_department
+from . import test_program
