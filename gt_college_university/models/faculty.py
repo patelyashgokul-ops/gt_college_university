@@ -253,6 +253,13 @@ class Faculty(models.Model):
         action['domain'].append(('status', '=', 'active'))
         return action
 
+    @api.depends_context('uid', 'company')
+    def _compute_department_access(self):
+        for row in self:
+            row.can_department = row.department_id.has_access('read')
+
+    can_department = fields.Boolean(compute='_compute_department_access')
+
     def action_department(self):
         self.department_id.check_access('read')
         return self.department_id._open()
@@ -275,8 +282,8 @@ class Teaching(models.Model):
     semester_id = link('semester', required=False, index=True)
     date_from = fields.Date('Effective Start Date', required=True)
     date_to = fields.Date('Effective End Date', required=True)
-    assigned_by = fields.Many2one(related='create_uid')
-    assigned_on = fields.Datetime(related='create_date')
+    assigned_by = fields.Many2one(related='create_uid', string='Assigned By')
+    assigned_on = fields.Datetime(related='create_date', string='Assigned On')
     notes = fields.Text('Assignment Notes', groups=STAFF)
     ended_by = fields.Many2one('res.users', ondelete='restrict')
     ended_on = fields.Datetime()
@@ -285,7 +292,7 @@ class Teaching(models.Model):
     cancelled = fields.Boolean()
     status = fields.Selection([('scheduled', 'Scheduled'), ('active', 'Active'), ('ended', 'Ended'),
                                ('cancelled', 'Cancelled'), ('suspended', 'Suspended')],
-                              compute='_status', compute_sql='_status_sql')
+                              compute='_status', compute_sudo=False, compute_sql='_status_sql')
     can_change = fields.Boolean(compute='_access_buttons')
     can_batch = fields.Boolean(compute='_access_buttons')
     _dates = models.Constraint('CHECK(date_from <= date_to)', 'Check the assignment period.')
@@ -406,7 +413,7 @@ class TeachingWizard(models.TransientModel):
     effective = fields.Date('Effective Date', default=lambda s: roles.utc_today())
     reason = fields.Text()
     eligible_ids = fields.Many2many(FACULTY, compute='_options')
-    department_ids = fields.Many2many('gt.cu.department', compute='_options')
+    department_ids = fields.Many2many('gt.cu.department', string='Headed Departments', compute='_options')
 
     @api.depends('department_id', 'company_id')
     def _options(self):
