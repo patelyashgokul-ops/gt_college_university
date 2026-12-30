@@ -90,7 +90,7 @@
         <field name="name">Confirmations</field><field name="res_model">gt.cu.application</field>
         <field name="view_mode">list,form</field>
         <field name="domain">['|',('state','=','offered'),('enrollment_id','!=',False)]</field>
-        <field name="view_ids" eval="[(0,0,{'view_mode':'list','view_id':ref('confirmation_list')}),(0,0,{'view_mode':'form','view_id':ref('confirmation_form')})]"/>
+        <field name="view_ids" eval="[(5,0,0),(0,0,{'view_mode':'list','view_id':ref('confirmation_list')}),(0,0,{'view_mode':'form','view_id':ref('confirmation_form')})]"/>
     </record>
     <menuitem id="go_confirmations" name="Confirmations" parent="menu1" action="confirmation_action" sequence="14"
               groups="group_admissions,group_registrar"/>
