@@ -5,7 +5,7 @@ from odoo.tests.common import new_test_user
 from .test_duplicate_review import IdentityCase
 
 
-class TestFeePlan(IdentityCase):
+class FeeCase(IdentityCase):
     def setUp(self):
         super().setUp()
         c = self.year.company_id
@@ -37,6 +37,8 @@ class TestFeePlan(IdentityCase):
         return self.plans.create(dict(dict(structure_id=structure.id, enrollment_id=self.enrollment.id,
                                            effective_date='2026-09-01', first_due='2026-09-30'), **values))
 
+
+class TestFeePlan(FeeCase):
     def test_t43_confirm(self):
         s = self.structure()
         keys = {i['key'] for i in self.fees.env['gt.cu.department'].college_overview()['items']}

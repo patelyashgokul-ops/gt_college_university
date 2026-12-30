@@ -52,7 +52,7 @@ class Installment(models.Model):
     payer_id = fields.Many2one(related='enrollment_id.partner_id')
     allocation_ids = fields.One2many('gt.cu.fee.allocation', 'installment_id', readonly=True)
     bill_ids = fields.One2many('gt.cu.fee', 'installment_id', readonly=True)
-    bill_id = fields.Many2one('gt.cu.fee', compute='_bill')
+    bill_id = fields.Many2one('gt.cu.fee', string='Current charge', compute='_bill', store=True)
     invoice_id = fields.Many2one(related='bill_id.invoice_id', compute_sudo=False)
     invoice_state = fields.Selection(related='bill_id.invoice_state', compute_sudo=False)
     residual = fields.Monetary(related='bill_id.residual', compute_sudo=False)
@@ -101,7 +101,7 @@ class Installment(models.Model):
             require(item.product_id.active and item.product_id.sale_ok, f'Activate the sale product for {item.code}.')
             require(all(t.active and t.company_id == company and t.type_tax_use == 'sale' and not t.price_include
                         for t in taxes), f'Review the sales tax mapping for {item.code}.')
-            lines.append((row, dict(name=f'{item.code} · {item.product_id.name}', product_id=item.product_id.id,
+            lines.append((row, dict(name=f'{item.code} · {item.product_id.with_context(lang=None).name}', product_id=item.product_id.id,
                                     account_id=account.id, quantity=1, price_unit=cur.round(row.original - row.discount),
                                     taxes=taxes.ids)))
         return payer, position, lines
