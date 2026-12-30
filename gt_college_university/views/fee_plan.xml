@@ -1,0 +1,131 @@
+<odoo>
+    <record id="fee_structure_list" model="ir.ui.view">
+        <field name="name">gt.cu.fee.structure.list</field><field name="model">gt.cu.fee.structure</field>
+        <field name="arch" type="xml">
+            <list delete="0" duplicate="0">
+                <field name="name"/><field name="program_id"/><field name="batch_id"/><field name="semester_id"/>
+                <field name="version"/><field name="date_from"/><field name="date_to"/>
+                <field name="currency_id"/><field name="gross"/><field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="fee_structure_form" model="ir.ui.view">
+        <field name="name">gt.cu.fee.structure.form</field><field name="model">gt.cu.fee.structure</field>
+        <field name="arch" type="xml">
+            <form delete="0" duplicate="0">
+                <header>
+                    <button type="object" name="action_save" string="Save Structure" invisible="state != 'draft'"/>
+                    <button type="object" name="action_activate" string="Activate" class="btn-primary" invisible="state != 'draft'"/>
+                    <button type="object" name="action_revision" string="New Version" invisible="state != 'active'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h1><field name="name" placeholder="Structure name" readonly="state != 'draft'"/></h1>
+                    <group>
+                        <group>
+                            <field name="company_id" readonly="1"/>
+                            <field name="semester_id" readonly="state != 'draft'" options="{'no_create': True}" domain="[('company_id','=',company_id)]"/>
+                            <field name="batch_id"/><field name="program_id"/>
+                        </group>
+                        <group>
+                            <field name="date_from" readonly="state != 'draft'"/>
+                            <field name="date_to" readonly="state != 'draft'"/>
+                            <field name="currency_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="version" invisible="state == 'draft'"/>
+                        </group>
+                    </group>
+                    <separator string="Fee items before tax"/>
+                    <field name="item_ids" readonly="state != 'draft'">
+                        <list editable="bottom">
+                            <field name="code"/><field name="product_id" options="{'no_create': True}" domain="[('sale_ok','=',True)]"/>
+                            <field name="account_id" options="{'no_create': True}" domain="[('account_type','in',['income','income_other'])]"/>
+                            <field name="tax_ids" widget="many2many_tags" options="{'no_create': True}" domain="[('type_tax_use','=','sale')]"/>
+                            <field name="currency_id" column_invisible="True"/><field name="amount"/>
+                        </list>
+                    </field>
+                    <group><field name="gross"/><field name="activated_by" invisible="not activated_by"/>
+                        <field name="activated_at" invisible="not activated_at"/></group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="fee_plan_list" model="ir.ui.view">
+        <field name="name">gt.cu.fee.plan.list</field><field name="model">gt.cu.fee.plan</field>
+        <field name="arch" type="xml">
+            <list delete="0" duplicate="0">
+                <field name="enrollment_id"/><field name="structure_id"/><field name="semester_id"/>
+                <field name="effective_date"/><field name="currency_id"/><field name="gross"/>
+                <field name="discount"/><field name="tax"/><field name="net"/><field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="fee_plan_form" model="ir.ui.view">
+        <field name="name">gt.cu.fee.plan.form</field><field name="model">gt.cu.fee.plan</field>
+        <field name="arch" type="xml">
+            <form delete="0" duplicate="0">
+                <header>
+                    <button type="object" name="action_discount" string="Apply Discount" invisible="state != 'draft'"/>
+                    <button type="object" name="action_split" string="Split Installments" invisible="state != 'draft'"/>
+                    <button type="object" name="action_confirm" string="Confirm Plan" class="btn-primary" invisible="state != 'draft'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h2>Installment plan</h2>
+                    <group>
+                        <group>
+                            <field name="company_id" readonly="1"/>
+                            <field name="enrollment_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="structure_id" domain="[('state','=','active')]" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="semester_id"/>
+                            <field name="effective_date" readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="currency_id"/><field name="gross"/><field name="discount"/><field name="tax"/><field name="net"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Discount approval">
+                            <field name="discount_type" readonly="state != 'draft'"/>
+                            <field name="discount_value" readonly="state != 'draft'"/>
+                            <field name="evidence" placeholder="Approved decision reference" readonly="state != 'draft'"/>
+                            <field name="approved_by" invisible="not approved_by"/><field name="approved_at" invisible="not approved_at"/>
+                        </group>
+                        <group string="Schedule">
+                            <field name="first_due" readonly="state != 'draft'"/>
+                            <field name="count" readonly="state != 'draft'"/>
+                            <field name="difference" decoration-danger="difference != 0"/>
+                            <field name="confirmed_by" invisible="not confirmed_by"/><field name="confirmed_at" invisible="not confirmed_at"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Installments">
+                            <field name="installment_ids" readonly="state != 'draft'">
+                                <list editable="bottom">
+                                    <field name="due_date"/><field name="currency_id" column_invisible="True"/>
+                                    <field name="amount" sum="Total"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Component allocations" invisible="state != 'confirmed'">
+                            <field name="allocation_ids" readonly="1">
+                                <list><field name="installment_id"/><field name="item_id"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="original" sum="Original"/><field name="discount" sum="Discount"/>
+                                    <field name="tax" sum="Taxes"/><field name="amount" sum="Total"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_fee_structure" model="ir.actions.act_window">
+        <field name="name">Fee Structures</field><field name="res_model">gt.cu.fee.structure</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="act_fee_plan" model="ir.actions.act_window">
+        <field name="name">Installments</field><field name="res_model">gt.cu.fee.plan</field><field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="go_fee_structure" parent="menu3" action="act_fee_structure" groups="group_finance" sequence="5"/>
+    <menuitem id="go_fee_plan" parent="menu3" action="act_fee_plan" groups="group_finance" sequence="6"/>
+</odoo>

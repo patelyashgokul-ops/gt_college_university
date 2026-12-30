@@ -238,7 +238,7 @@ class FeePlan(models.Model):
     discount = fields.Monetary(compute='_amounts', store=True)
     tax = fields.Monetary(compute='_amounts', store=True)
     net = fields.Monetary(compute='_amounts', store=True)
-    difference = fields.Monetary(compute='_amounts')
+    difference = fields.Monetary(compute='_difference')
     _once = models.UniqueIndex("(student_term_id) WHERE state = 'confirmed'")
 
     def _components(self):
@@ -264,14 +264,18 @@ class FeePlan(models.Model):
             result.append((item, amount, reduction, base, tax))
         return result
 
-    @api.depends('structure_id', 'discount_value', 'discount_type', 'enrollment_id', 'installment_ids.amount')
+    @api.depends('net', 'installment_ids.amount')
+    def _difference(self):
+        for plan in self:
+            plan.difference = plan.net - sum(plan.installment_ids.mapped('amount'))
+
+    @api.depends('structure_id', 'discount_value', 'discount_type', 'enrollment_id')
     def _amounts(self):
         for plan in self:
             parts = plan._components() if plan.structure_id and plan.currency_id else []
             totals = [sum(r[i] for r in parts) for i in (1, 2, 4)]
             plan.gross, plan.discount, plan.tax = [money(plan.currency_id, n) if parts else 0 for n in totals]
             plan.net = plan.gross - plan.discount + plan.tax
-            plan.difference = plan.net - sum(plan.installment_ids.mapped('amount'))
 
     def _validate(self):
         super()._validate()
@@ -309,7 +313,8 @@ class FeePlan(models.Model):
         each = units(self.currency_id, self.net / self.count)
         last = total - each * (self.count - 1)
         require(each > 0 and last > 0, 'Use fewer installments for this amount.')
-        self.installment_ids.unlink()
+        if self.installment_ids:
+            self.installment_ids.unlink()
         for i in range(self.count):
             self.env['gt.cu.fee.installment'].create(dict(
                 plan_id=self.id, due_date=self.first_due + relativedelta(months=i),
