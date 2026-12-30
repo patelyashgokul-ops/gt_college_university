@@ -21,3 +21,5 @@ from . import merit
 from . import tie_rule
 from . import seat_list
 from . import merit_publication
+
+from . import confirmation

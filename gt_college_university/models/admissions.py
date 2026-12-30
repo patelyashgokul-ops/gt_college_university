@@ -18,7 +18,7 @@ class Intake(models.Model):
     def _applications(self, states):
         return self.env['gt.cu.application'].search([
             ('intake_id', '=', self.id), ('state', 'in', states)],
-            order='rank, name')
+            order='rank, name').filtered(lambda a: a.state != 'offered' or not a.offer_until or a.offer_until >= fields.Date.today())
 
     def _available(self):
         return self.capacity - len(self._applications(['offered', 'admitted']))
@@ -98,7 +98,10 @@ class Application(models.Model):
         require(self.partner_id.active, 'The applicant contact is archived.')
         require(self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1] == self,
                 'Offer the next ranked applicant first.')
-        self._put(offer_list_id=entry.list_id.id)
+        today = fields.Date.today()
+        deadline = self.offer_until or self.session_id.year_id.end_date
+        require(deadline and deadline >= today, 'The offer deadline has passed.')
+        self._put(offer_list_id=entry.list_id.id, offered_on=today, offer_until=deadline)
         self._change('offered', 'Approved offer')
         return True
 
@@ -115,24 +118,6 @@ class Application(models.Model):
             following = self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1]
             if following and following.run_id and following.run_id._can_offer() and following._published_entry():
                 following._offer_from_publication(promotion=True)
-
-    def action_admit(self):
-        self._decision('registrar', ['offered', 'admitted'])
-        if self.state == 'admitted':
-            return self.env['gt.cu.enrollment'].search([('application_id', '=', self.id)])._open()
-        intake = self.intake_id
-        require(self.approved_at, self.env._("An eligibility approval is required."))
-        self._require_identity()
-        require(self.offer_list_id and self.offer_list_id.publication_state == 'published'
-                and self.offer_list_id.run_id == self.run_id, self.env._("Verify the published offer first."))
-        require(intake.active and intake._available() >= 0 and self.run_id and self.partner_id.active,
-                'Check capacity and student eligibility.')
-        enrollment = self._new('enrollment', name=f'{intake.code}-{self.id:06}', partner_id=self._admission_partner().id,
-                               application_id=self.id, program_id=intake.program_id.id, version=intake.version)
-        self._change('admitted', 'Admission '+enrollment.name)
-        self._put(public_outcome=self.env._("Admission confirmed."))
-        return enrollment._open()
-
 
 class Run(models.Model):
     _name = 'gt.cu.merit.run'
@@ -164,7 +149,7 @@ class Enrollment(models.Model):
     _description = 'Enrollment'
     name = fields.Char('Admission number')
     partner_id = fields.Many2one('res.partner', check_company=True, ondelete='restrict')
-    application_id = link('application', groups='gt_college_university.group_registrar')
+    application_id = link('application', groups='gt_college_university.group_registrar,gt_college_university.group_admissions')
     program_id = link('program')
     version = fields.Char()
     active = fields.Boolean(default=True)

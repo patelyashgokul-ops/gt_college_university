@@ -8,7 +8,7 @@ from .history import atomic
 from .document_review import REASONS
 from .duplicate_review import OFFICER
 
-OUTCOMES = [('approved', 'Approved'), ('rejected', 'Rejected'), ('returned', 'Returned for Correction'),
+OUTCOMES = [('confirmed', 'Admission Confirmed'), ('approved', 'Approved'), ('rejected', 'Rejected'), ('returned', 'Returned for Correction'),
             ('cancelled', 'Cancelled'), ('disqualified', 'Disqualified')]
 STATUS = [('draft', 'Draft'), ('pending', 'Pending'), ('returned', 'Returned'), ('eligible', 'Eligible'),
           ('rejected', 'Rejected'), ('cancelled', 'Cancelled')]

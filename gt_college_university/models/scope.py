@@ -6,7 +6,10 @@ from odoo.http import request
 from .roles import PREFIX, ROLES, SCOPES
 
 # Relational paths from each existing business record to its authority.
-INTAKE = {'intake': 'id', 'application': 'intake_id', 'merit.run': 'intake_id',
+INTAKE = {'student': 'enrollment_ids.application_id.intake_id',
+          'enrollment': 'application_id.intake_id', 'student.term': 'enrollment_id.application_id.intake_id',
+          'confirmation.wizard': 'application_id.intake_id',
+          'intake': 'id', 'application': 'intake_id', 'merit.run': 'intake_id',
           'seat.list': 'intake_id', 'seat.entry': 'list_id.intake_id',
           'application.document': 'application_id.intake_id',
           'application.decision': 'application_id.intake_id',
