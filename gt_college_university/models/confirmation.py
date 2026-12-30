@@ -67,6 +67,7 @@ class Confirmation(models.Model):
     offer_until = fields.Date('Offer valid through')
     enrollment_id = link('enrollment', required=False, readonly=True)
     student_id = fields.Many2one(related='enrollment_id.student_id', compute_sudo=False, groups=ROLES)
+    _one_source = models.Constraint('UNIQUE(enrollment_id)', 'Enrollment already linked to another application.')
     cancellation_request = fields.Char(readonly=True)
     requested_by = fields.Many2one('res.users', readonly=True)
     requested_at = fields.Datetime(readonly=True)

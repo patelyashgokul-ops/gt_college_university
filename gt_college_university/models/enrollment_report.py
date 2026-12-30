@@ -1,9 +1,10 @@
 from io import BytesIO
 
+import xlsxwriter
+
 from odoo import api, fields, models
 from odoo.exceptions import AccessError
 from odoo.tools.binary import BinaryBytes
-import xlsxwriter
 
 from .foundation import link, require
 

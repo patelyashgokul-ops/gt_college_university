@@ -34,7 +34,7 @@
         <field name="model">gt.cu.enrollment</field>
         <field name="inherit_id" ref="view_enrollment_list"/>
         <field name="arch" type="xml">
-            <field name="partner_id" position="before"><field name="student_id"/></field>
+            <field name="partner_id" position="before"><field name="student_id" string="Student ID"/></field>
             <field name="program_id" position="after">
                 <field name="batch_id"/>
                 <field name="admission_date"/>
@@ -46,7 +46,7 @@
         <field name="model">gt.cu.enrollment</field>
         <field name="inherit_id" ref="view_enrollment_form"/>
         <field name="arch" type="xml">
-            <field name="partner_id" position="before"><field name="student_id"/></field>
+            <field name="partner_id" position="before"><field name="student_id" string="Student ID"/></field>
             <field name="program_id" position="after">
                 <field name="application_id"/>
                 <field name="batch_id"/>
@@ -79,9 +79,10 @@
                 <div role="status" class="alert alert-info" invisible="total">No enrollments match these filters.</div>
                 <field name="preview_ids" invisible="not total" nolabel="1">
                     <list create="0" edit="0" delete="0" limit="15">
-                        <field name="student_id"/><field name="partner_id" string="Student"/>
-                        <field name="name" string="Enrollment"/><field name="program_id"/>
-                        <field name="batch_id"/><field name="admission_date"/><field name="active"/>
+                        <field name="student_id" string="Student ID"/><field name="partner_id" string="Student"/>
+                        <field name="name" string="Enrollment"/><field name="program_id" column_invisible="parent.program_id"/>
+                        <field name="batch_id"/><field name="admission_date" string="Admitted"/>
+                        <field name="active" column_invisible="parent.status != 'all'"/>
                     </list>
                 </field>
                 <footer>
