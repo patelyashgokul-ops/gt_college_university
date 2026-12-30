@@ -29,3 +29,5 @@ from . import student_profile
 from . import student_status
 
 from . import student_import
+
+from . import subject_request

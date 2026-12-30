@@ -39,6 +39,10 @@ class Scope(models.AbstractModel):
                 path = 'term_id' if name == 'exam.rules' else 'rules_id.term_id'
                 return Domain(path, 'in', grants.term_id.filtered('active').ids)
             return Domain.TRUE if role == 'registrar' else Domain.FALSE
+        if name in ('subject.request', 'subject.return'):
+            if role == 'hod':
+                return Domain('department_id', 'in', grants._headed().ids)
+            return Domain.TRUE if role == 'registrar' else Domain.FALSE
         if name == 'policy':
             if role == 'hod':
                 return Domain('department_id', 'in', grants._headed().ids)

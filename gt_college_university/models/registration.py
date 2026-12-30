@@ -61,9 +61,9 @@ class Registration(models.Model):
     _description = 'Academic registration'
     name = fields.Char()
     enrollment_id = link('enrollment')
-    line_id = link('curriculum.line')
-    term_id = link('term')
-    credits = fields.Integer()
+    line_id = link('curriculum.line', required=False)
+    term_id = link('term', required=False)
+    credits = fields.Float(digits=(14, 2))
     snapshot = fields.Json()
     state = fields.Selection([('confirmed', 'Confirmed'), ('withdrawn', 'Withdrawn')], default='confirmed')
     _once = models.Constraint('UNIQUE(enrollment_id,line_id)', 'Subject already registered.')
@@ -121,6 +121,9 @@ class SelectionWizard(models.TransientModel):
         student._authorize('registrar')
         student._lock()
         student._require_active()
+        require(not self.env['gt.cu.allocation'].sudo().with_context(active_test=False).search_count([
+            ('semester_id', 'in', student.term_ids.semester_id.filtered(lambda s: s.number == self.semester).ids),
+            ('confirmed_on', '!=', False)], limit=1), 'Use Subject Registration for allocated semesters.')
         offers.check_access('read')
         offers._lock()
         require(term._is_open() and offers, 'Choose an active student and an open term.')

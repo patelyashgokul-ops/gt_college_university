@@ -130,7 +130,7 @@ class StudentProfile(models.Model):
         return True
 
     @api.model
-    def _portal_profile(self, company):
+    def _portal_student(self, company):
         user = self.env.user
         if not user._is_portal() or not user.active or company not in user.company_ids:
             return {}
@@ -139,6 +139,12 @@ class StudentProfile(models.Model):
         student = bindings.student_id
         if (len(bindings) != 1 or student.company_id != company or not student.partner_id.active
                 or student.partner_id != user.partner_id or student._matching_users() != user):
+            return {}
+        return student.with_company(company)
+
+    def _portal_profile(self, company):
+        student = self._portal_student(company)
+        if not student:
             return {}
         return dict(name=student.partner_id.name, number=student.name, institution=company.name,
                     email=student.email, phone=student.phone, photo=student.photo,

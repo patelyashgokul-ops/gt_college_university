@@ -88,7 +88,7 @@
                     </field>
                     <separator string="Subject registrations and published grades"/>
                     <field name="registration_ids" groups="gt_college_university.group_registrar">
-                        <list><field name="enrollment_id"/><field name="term_id"/><field name="line_id"/>
+                        <list><field name="enrollment_id"/><field name="student_term_id"/><field name="subject_id"/><field name="term_id" optional="hide"/><field name="line_id" optional="hide"/>
                             <field name="credits"/><field name="state"/><field name="published_grades"/></list>
                     </field>
                 </sheet>
@@ -118,6 +118,7 @@
                         <p class="mb-0"><span t-out="profile['email']"/> <span class="ms-3" t-out="profile['phone']"/></p>
                     </section>
                     <h2>My Program</h2>
+                    <a href="/my/studies/subjects" class="btn btn-primary mb-3">My Subjects</a>
                     <section t-foreach="profile['programs']" t-as="entry" class="card p-4 mb-3">
                         <h3 t-out="entry['program']"/>
                         <p><strong t-out="entry['number']"/> · <span t-out="entry['batch']"/></p>
