@@ -142,6 +142,7 @@ class FeeDetail(models.AbstractModel):
     _inherit = 'gt.cu.record'
     _description = 'Draft fee detail'
 
+    currency_id = fields.Many2one('res.currency')
     amount = fields.Monetary(required=True)
 
     @api.model_create_multi
