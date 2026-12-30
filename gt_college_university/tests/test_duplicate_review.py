@@ -105,6 +105,20 @@ class TestDuplicateReview(IdentityCase):
         a.match_ids.filtered(lambda m: m.candidate_id == b)._resolve('distinct', 'Different birth register')
         self.assertEqual(a.identity_status, 'clear')
         self.assertFalse(self.env['gt.cu.enrollment'].search_count([('application_id', 'in', [a.id,b.id,c.id])]))
+        self.intake.write(dict(minimum_percentage='35'))
+        a.action_approve()
+        self.intake.with_user(self.officer).action_rank()
+        seats = self.env['gt.cu.seat.list'].with_user(self.reg).browse(a.run_id.action_allocate_seats()['res_id'])
+        seats.action_review()
+        seats.action_approve()
+        with patch.object(type(seats), '_publication_pdf', return_value=False):
+            seats.action_publish()
+        a.with_user(self.reg).action_offer()
+        enrollment = a._confirm_admission(self.admission_batch(self.session), fields.Date.today(), True)
+        self.assertEqual((a | b | c).enrollment_id, enrollment)
+        self.assertEqual(enrollment.student_id.partner_id, a.partner_id)
+        self.assertEqual(len(a.env['gt.cu.student'].search([])), 1)
+        self.assertEqual(self.intake._available(), 0)
 
     def test_key_proof_and_freeze(self):
         a = self.candidate(verify=False)
