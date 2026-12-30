@@ -81,7 +81,8 @@ class Issue(models.TransientModel):
                                       credits=reg.credits if rev == winner else 0))
         require(snapshots, 'Publish at least one result first.')
         doc = student._new('transcript', name=f'TR-{student.id:06}-{len(docs)+1:03}', enrollment_id=student.id,
-                           institution=student.company_id.name, student=student.partner_id.name, student_number=student.student_id.name or student.name,
+                           institution=student.company_id.name, student=student.partner_id.name,
+                           student_number=student.student_id.name or student.name,
                            program=student.program_id.name, total=sum(x['credits'] for x in snapshots),
                            replaces_id=self.replaces_id.id, reason=self.reason)
         for line in snapshots:

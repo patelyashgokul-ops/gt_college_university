@@ -76,7 +76,7 @@
                     </group>
                 </group>
                 <group><field name="total" string="Matching enrollments"/></group>
-                <div class="alert alert-info" invisible="total">No enrollments match these filters.</div>
+                <div role="status" class="alert alert-info" invisible="total">No enrollments match these filters.</div>
                 <field name="preview_ids" invisible="not total" nolabel="1">
                     <list create="0" edit="0" delete="0" limit="15">
                         <field name="student_id"/><field name="partner_id" string="Student"/>
