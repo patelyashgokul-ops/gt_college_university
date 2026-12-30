@@ -1,0 +1,143 @@
+<odoo>
+    <record id="student_term_list" model="ir.ui.view">
+        <field name="name">gt.cu.student.term.list</field>
+        <field name="model">gt.cu.student.term</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="student_name"/><field name="enrollment_id"/><field name="semester_id"/>
+                <field name="stage"/><field name="selected"/><field name="registered"/><field name="earned"/>
+                <button name="action_select" type="object" string="Select Subjects" invisible="stage in ['submitted','approved']"/>
+                <button name="action_change" type="object" string="Request Change" invisible="stage != 'approved'"/>
+            </list>
+        </field>
+    </record>
+    <record id="subject_pick_form" model="ir.ui.view">
+        <field name="name">gt.cu.subject.pick.form</field>
+        <field name="model">gt.cu.subject.pick</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="student_term_id" readonly="1" force_save="1"/>
+                    <field name="version" invisible="1" force_save="1"/>
+                    <field name="available_ids" invisible="1"/>
+                    <field name="line_ids" string="Subjects" widget="many2many_checkboxes" domain="[('id','in',available_ids)]"/>
+                    <field name="selected" string="Selected credits"/>
+                </group>
+                <footer>
+                    <button name="action_save" type="object" string="Save Draft"/>
+                    <button name="action_validate" type="object" string="Validate"/>
+                    <button name="action_submit" type="object" string="Submit" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="subject_request_list" model="ir.ui.view">
+        <field name="name">gt.cu.subject.request.list</field>
+        <field name="model">gt.cu.subject.request</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-info="state == 'submitted'">
+                <field name="name"/><field name="student_name"/><field name="department_id"/>
+                <field name="selected"/><field name="registered"/><field name="earned"/><field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="subject_request_form" model="ir.ui.view">
+        <field name="name">gt.cu.subject.request.form</field>
+        <field name="model">gt.cu.subject.request</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_approve" string="Approve" type="object" class="btn-primary"
+                        groups="gt_college_university.group_hod" invisible="state != 'submitted'"/>
+                    <button name="action_return" string="Return" type="object"
+                        groups="gt_college_university.group_hod" invisible="state != 'submitted'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h2><field name="name"/></h2>
+                    <group>
+                        <group><field name="student_name"/><field name="department_id"/><field name="allocation_id"/></group>
+                        <group><field name="selected"/><field name="registered"/><field name="earned"/></group>
+                    </group>
+                    <field name="line_ids">
+                        <list><field name="code"/><field name="name"/><field name="requirement"/><field name="group_id"/><field name="credits"/></list>
+                    </field>
+                    <group>
+                        <field name="comparison"/><field name="reason" invisible="not reason"/>
+                        <field name="submitted_at"/><field name="reviewed_by"/><field name="reviewed_at"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="subject_return_form" model="ir.ui.view">
+        <field name="name">gt.cu.subject.return.form</field>
+        <field name="model">gt.cu.subject.return</field>
+        <field name="arch" type="xml">
+            <form>
+                <group><field name="request_id" readonly="1" force_save="1"/><field name="reason"/></group>
+                <footer><button name="action_confirm" type="object" string="Return to student" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/></footer>
+            </form>
+        </field>
+    </record>
+    <record id="act_subject_select" model="ir.actions.act_window">
+        <field name="name">Subject Registration</field><field name="res_model">gt.cu.student.term</field>
+        <field name="view_mode">list</field>
+    </record>
+    <record id="act_subject_review" model="ir.actions.act_window">
+        <field name="name">Subject Approvals</field><field name="res_model">gt.cu.subject.request</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="go_subject_select" parent="menu2" action="act_subject_select" sequence="14" groups="group_registrar"/>
+    <menuitem id="go_subject_review" parent="menu2" action="act_subject_review" sequence="15" groups="group_registrar,group_hod"/>
+    <template id="my_subjects" name="My Subjects">
+        <t t-call="portal.portal_layout">
+            <main class="container py-3" style="max-width:760px">
+                <a href="/my/studies">My Studies</a>
+                <h1 class="my-3">My Subjects</h1>
+                <p t-if="error" class="alert alert-danger" role="alert" t-out="error"/>
+                <p t-if="message" class="alert alert-success" t-out="message"/>
+                <p t-if="not cards">No available offerings. Contact the Registrar to check your account and semester.</p>
+                <form t-foreach="cards" t-as="card" method="post" action="/my/studies/subjects" class="card p-3 mb-4">
+                    <t t-set="term" t-value="card['term']"/>
+                    <t t-set="latest" t-value="card['latest']"/>
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="term" t-att-value="term.id"/>
+                    <input type="hidden" name="version" t-att-value="str(latest.version or 0)"/>
+                    <h2><span t-out="term.semester_id.batch_id.name"/> · <span t-out="term.name"/></h2>
+                    <p t-if="latest">Version <span t-out="latest.version"/> · <strong t-out="latest.state.title()"/></p>
+                    <p t-if="latest.reason" class="alert alert-warning text-break" t-out="latest.reason"/>
+                    <div class="row text-center bg-light rounded py-2 mb-3">
+                        <div class="col-4">Selected<br/><strong t-out="'%g' % card['total']"/></div>
+                        <div class="col-4">Registered<br/><strong t-out="'%g' % term.registered"/></div>
+                        <div class="col-4">Earned<br/><strong t-out="'%g' % term.earned"/></div>
+                    </div>
+                    <p t-if="term.registered">Approved subjects · <span t-out="', '.join(term._current().allocation_line_id.mapped('name'))"/></p>
+                    <p t-if="not card['lines']">No available offerings for this semester.</p>
+                    <p t-elif="not card['opened']">Registration is closed or your enrollment is not active.</p>
+                    <button t-elif="latest.state == 'approved'" class="btn btn-outline-primary" name="operation" value="change">Request Change</button>
+                    <div t-elif="latest.state == 'submitted'">
+                        <p>Awaiting HOD review</p>
+                        <div t-foreach="latest.line_ids" t-as="line" class="py-2 border-top" t-out="line.name"/>
+                    </div>
+                    <t t-else="">
+                        <label t-foreach="card['lines']" t-as="line" class="d-flex gap-3 align-items-center py-2 border-top">
+                            <input class="form-check-input flex-shrink-0" type="checkbox" name="subject" t-att-value="line.id" t-att-checked="line.id in card['ids']"/>
+                            <span class="flex-grow-1"><strong t-out="line.name"/><br/>
+                                <small t-out="('%s · choose %s' % (line.group_id.name, line.group_id.required_count)) if line.group_id else 'Compulsory'"/>
+                            </span>
+                            <span class="text-nowrap" t-out="'%g cr' % line.credits"/>
+                        </label>
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <button class="btn btn-outline-secondary" name="operation" value="draft">Save Draft</button>
+                            <button class="btn btn-outline-primary" name="operation" value="validate">Validate</button>
+                            <button class="btn btn-primary" name="operation" value="submit">Submit</button>
+                        </div>
+                    </t>
+                </form>
+            </main>
+        </t>
+    </template>
+</odoo>
