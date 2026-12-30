@@ -93,7 +93,8 @@ class StudentTerm(models.Model):
         latest = self._latest()
         require(operation in ('draft', 'validate', 'submit', 'change'), 'Unknown selection action.')
         require(all(type(i) is int for i in ids) and len(ids) == len(set(ids)), 'Select each subject only once.')
-        if latest.state == 'submitted' and operation == 'submit' and set(ids) == set(latest.line_ids.ids):
+        if (latest.state == 'submitted' and operation == 'submit' and version in (latest.version, latest.version - 1)
+                and set(ids) == set(latest.line_ids.ids)):
             return latest
         require(version == (latest.version or 0), 'Selection changed. Refresh and review the latest version.')
         if operation == 'change':
@@ -119,6 +120,12 @@ class StudentTerm(models.Model):
             latest._put(submitted_by=self.env.uid, submitted_at=fields.Datetime.now())
         latest._audit('Subject selection ' + operation, version, latest.version)
         return latest
+
+    def action_recalculate(self):
+        self._authorize('registrar')
+        self.invalidate_recordset(['registered', 'earned', 'selected', 'stage'])
+        self._credits()
+        return dict(type='ir.actions.client', tag='reload')
 
     def action_select(self):
         self._authorize('registrar')
@@ -206,7 +213,9 @@ class SubjectRequest(models.Model):
             rows._lock()
             for row in term._current().filtered(lambda r: r.subject_id not in req.line_ids.subject_id):
                 row._put(state='withdrawn')
-            snapshot = dict(result, version=req.version, registrations=[])
+            policy = self.env['gt.cu.policy'].sudo().browse(result['policy_id'])
+            snapshot = dict(result, version=req.version, minimum=policy.minimum, maximum=policy.maximum,
+                            registrations=[])
             for line in req.line_ids:
                 row = rows.filtered(lambda r: r.subject_id == line.subject_id)
                 values = dict(name=f'{term.enrollment_id.name} / {line.code}', enrollment_id=term.enrollment_id.id,
@@ -219,6 +228,8 @@ class SubjectRequest(models.Model):
                 else:
                     row = term._new('registration', **values)
                 snapshot['registrations'].append(dict(id=row.id, code=line.code, name=line.name, credits=line.credits))
+            require(round(sum(term._current().mapped('credits')), 2) == round(result['total'], 2),
+                    'Registration credits do not match the selection.')
             req._put(state='approved', snapshot=snapshot, **review)
         req._audit(reason or 'Approved subject registration', 'submitted', req.state)
         return dict(type='ir.actions.client', tag='reload')

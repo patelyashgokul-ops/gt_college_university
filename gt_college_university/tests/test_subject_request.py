@@ -46,6 +46,7 @@ class TestSubjectRequest(AllocationCase):
         second = term._choose('submit', web, 1).with_user(self.head)
         second.action_approve()
         second.action_approve()
+        term.with_user(self.reg).action_recalculate()
         original = term._current()
         self.assertEqual((len(original), term.registered, term.earned), (6, 20, 0))
         term._choose('change', [], 2)

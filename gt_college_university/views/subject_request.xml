@@ -6,6 +6,7 @@
             <list create="0" edit="0" delete="0">
                 <field name="student_name"/><field name="enrollment_id"/><field name="semester_id"/>
                 <field name="stage"/><field name="selected"/><field name="registered"/><field name="earned"/>
+                <button name="action_recalculate" type="object" string="Recalculate" invisible="not stage"/>
                 <button name="action_select" type="object" string="Select Subjects" invisible="stage in ['submitted','approved']"/>
                 <button name="action_change" type="object" string="Request Change" invisible="stage != 'approved'"/>
             </list>
@@ -100,7 +101,7 @@
                 <p t-if="error" class="alert alert-danger" role="alert" t-out="error"/>
                 <p t-if="message" class="alert alert-success" t-out="message"/>
                 <p t-if="not cards">No available offerings. Contact the Registrar to check your account and semester.</p>
-                <form t-foreach="cards" t-as="card" method="post" action="/my/studies/subjects" class="card p-3 mb-4">
+                <form t-foreach="cards" t-as="card" method="post" action="/my/studies/subjects" class="card p-3 mb-4 o_cu_subjects">
                     <t t-set="term" t-value="card['term']"/>
                     <t t-set="latest" t-value="card['latest']"/>
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -110,7 +111,7 @@
                     <p t-if="latest">Version <span t-out="latest.version"/> · <strong t-out="latest.state.title()"/></p>
                     <p t-if="latest.reason" class="alert alert-warning text-break" t-out="latest.reason"/>
                     <div class="row text-center bg-light rounded py-2 mb-3">
-                        <div class="col-4">Selected<br/><strong t-out="'%g' % card['total']"/></div>
+                        <div class="col-4">Selected<br/><strong class="o_selected_total" aria-live="polite" t-out="'%g' % card['total']"/></div>
                         <div class="col-4">Registered<br/><strong t-out="'%g' % term.registered"/></div>
                         <div class="col-4">Earned<br/><strong t-out="'%g' % term.earned"/></div>
                     </div>
@@ -124,7 +125,7 @@
                     </div>
                     <t t-else="">
                         <label t-foreach="card['lines']" t-as="line" class="d-flex gap-3 align-items-center py-2 border-top">
-                            <input class="form-check-input flex-shrink-0" type="checkbox" name="subject" t-att-value="line.id" t-att-checked="line.id in card['ids']"/>
+                            <input class="form-check-input flex-shrink-0" type="checkbox" name="subject" t-att-data-credits="line.credits" t-att-value="line.id" t-att-checked="line.id in card['ids']"/>
                             <span class="flex-grow-1"><strong t-out="line.name"/><br/>
                                 <small t-out="('%s · choose %s' % (line.group_id.name, line.group_id.required_count)) if line.group_id else 'Compulsory'"/>
                             </span>

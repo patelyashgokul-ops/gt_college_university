@@ -32,6 +32,7 @@
     ],
     'demo': ['demo/allocation.xml', 'demo/policy.xml'],
     'assets': {
+        'web.assets_frontend': ['gt_college_university/static/src/js/subjects.js'],
         'web.assets_backend': [
             'gt_college_university/static/src/scss/allocation.scss',
             'gt_college_university/static/src/js/institution.js',

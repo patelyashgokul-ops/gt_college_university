@@ -20,6 +20,10 @@ class StudentPortal(http.Controller):
         picked = None
         target = None
         if request.httprequest.method == 'POST':
+            if student:
+                student._lock()
+                if request.env['gt.cu.student']._portal_student(request.env.website.company_id) != student:
+                    return request.not_found()
             form = request.httprequest.form
             target = next((t for t in terms if str(t.id) == form.get('term')), None)
             if not target:
@@ -42,8 +46,10 @@ class StudentPortal(http.Controller):
             latest = term._latest()
             ids = picked if term == target and picked is not None else term._defaults(allocation).ids
             lines = allocation.line_ids
+            total = (latest.selected if latest.state in ('submitted', 'approved')
+                     else sum(l.credits for l in lines if l.id in ids))
             cards.append(dict(term=term, latest=latest, lines=lines, ids=ids,
-                              total=sum(l.credits for l in lines if l.id in ids),
+                              total=total,
                               opened=term.enrollment_id.student_status == 'active'
                               and term.semester_id.registration_availability() == 'open'))
         response = request.render('gt_college_university.my_subjects',
