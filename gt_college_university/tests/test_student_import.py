@@ -113,3 +113,15 @@ class TestStudentImport(IdentityCase):
             run.action_import()
         self.assertFalse(self.students.search([]))
         self.assertEqual(run.ready, 2)
+
+    def test_t73_import_company(self):
+        run = self.preview(self.row(1))
+        foreign = run.with_context(allowed_company_ids=[self.ids_ab[1]])
+        self.assertFalse(foreign.search([('id', '=', run.id)]))
+        with self.assertRaises(AccessError):
+            foreign.action_import()
+        with self.assertRaises(AccessError):
+            run.row_ids.with_user(self.officer).read(['email'])
+        with self.assertRaises(AccessError):
+            run.row_ids.read(['person_key'])
+        self.assertEqual(run.ready, 1)

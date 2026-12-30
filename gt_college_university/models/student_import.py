@@ -221,10 +221,10 @@ class StudentImport(models.Model):
         self.batch_id.semester_ids._lock()
         # Serialize against the identity review workflow and other imports.
         self.env.cr.execute('UPDATE res_company SET write_date=write_date WHERE id=%s', (self.company_id.id,))
-        self.sudo()._review(commit=True)
+        self.sudo().with_context({}, allowed_company_ids=[self.company_id.id])._review(commit=True)
         self._put(state='done')
         self._audit('Student profile import', self.total, self.created)
-        return self._open()
+        return dict(type='ir.actions.client', tag='reload')
 
 
 class StudentImportRow(models.Model):
