@@ -8,8 +8,8 @@
         <field name="group_ids" eval="[Command.link(ref('group_admissions'))]"/>
     </record>
     <template id="confirmation_pdf">
-        <t t-call="web.html_container">
-            <t t-foreach="docs" t-as="doc">
+        <html><head><meta charset="utf-8"/></head><body><main>
+            <div t-foreach="docs" t-as="doc" class="article" data-oe-model="gt.cu.application" t-att-data-oe-id="doc.id">
                 <t t-set="e" t-value="doc.enrollment_id"/>
                 <t t-set="info" t-value="e.letter_data"/>
                 <div class="page" style="font:18px/1.6 Arial,sans-serif;color:#193448;padding:36px">
@@ -34,7 +34,7 @@
                     <p>Welcome to <t t-out="info['institution']"/>.</p>
                     <strong style="color:#15776e">Admissions Office</strong>
                 </div>
-            </t>
-        </t>
+            </div>
+        </main></body></html>
     </template>
 </odoo>
