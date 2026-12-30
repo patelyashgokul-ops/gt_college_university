@@ -32,3 +32,5 @@ from . import test_student_import
 from . import test_subject_request
 
 from . import test_fee_plan
+
+from . import test_fee_invoice

@@ -42,6 +42,8 @@ class Department(models.Model):
             add('fee_structure', 'fee.structure', 'Fee structures', 'Review fee items and effective dates.')
             add('fee_plan', 'fee.plan', 'Installments', 'Review discounts and payment schedules.')
         if role('finance') and self.env['account.move'].has_access('read'):
+            add('fee_invoice', 'fee.installment', 'Invoices', 'Review confirmed installments and linked invoices.',
+                [('plan_id.state', '=', 'confirmed')])
             add('unpaid', 'fee', 'Outstanding invoices', 'Review posted charges with an open balance.',
                 [('invoice_id.state', '=', 'posted'), ('invoice_id.amount_residual', '>', 0)])
             add('fee', 'fee', 'Term charges', 'Open linked invoices and credit notes.')

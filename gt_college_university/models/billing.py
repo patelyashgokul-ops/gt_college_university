@@ -8,7 +8,7 @@ class Fee(models.Model):
     _description = 'Term charge'
     _rec_name = 'code'
     enrollment_id = link('enrollment')
-    term_id = link('term')
+    term_id = link('term', required=False)
     code = fields.Char(required=True)
     invoice_id = fields.Many2one('account.move', required=True, ondelete='restrict', check_company=True)
     currency_id = fields.Many2one(related='invoice_id.currency_id')
