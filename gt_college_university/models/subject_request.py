@@ -124,7 +124,7 @@ class StudentTerm(models.Model):
     def action_recalculate(self):
         self._authorize('registrar')
         self.invalidate_recordset(['registered', 'earned', 'selected', 'stage'])
-        self._credits()
+        self.read(['registered', 'earned', 'selected', 'stage'])
         return dict(type='ir.actions.client', tag='reload')
 
     def action_select(self):
