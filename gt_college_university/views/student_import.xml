@@ -1,0 +1,81 @@
+<odoo>
+    <record id="student_import_wizard_form" model="ir.ui.view">
+        <field name="name">gt.cu.student.import.wizard.form</field>
+        <field name="model">gt.cu.student.import.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <p>Create basic student profiles only. Batch and semester are references. No seats or enrollments are assigned.</p>
+                <button name="action_template" type="object" string="Download Template" icon="fa-download" class="btn-link"/>
+                <p>Use text in all nine columns, including identifiers and dates (YYYY-MM-DD). Supply verified person keys and stable source IDs. Maximum 500 rows.</p>
+                <group>
+                    <field name="company_id" readonly="1"/>
+                    <field name="batch_id" domain="[('company_id','=',company_id),('status','=','active')]" options="{'no_create': True}"/>
+                    <field name="upload" options="{'accepted_file_extensions': '.xlsx'}"/>
+                </group>
+                <footer>
+                    <button name="action_validate" type="object" string="Validate" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="student_import_form" model="ir.ui.view">
+        <field name="name">gt.cu.student.import.form</field>
+        <field name="model">gt.cu.student.import</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_import" type="object" string="Import" class="btn-primary"
+                            invisible="state != 'preview' or not ready or owner_id != uid"
+                            confirm="Create profiles for all rows that still pass validation? Existing profiles will remain unchanged."/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h2>Student import</h2>
+                    <group>
+                        <group>
+                            <field name="company_id"/><field name="batch_id"/><field name="owner_id"/><field name="create_date"/>
+                        </group>
+                        <group>
+                            <field name="total"/><field name="ready"/><field name="created"/><field name="prior"/><field name="rejected"/>
+                        </group>
+                    </group>
+                    <p>Review the rows below. To retry, correct the workbook and validate it again with the same source IDs.</p>
+                    <field name="row_ids">
+                        <list create="0" edit="0" delete="0" decoration-danger="state == 'rejected'" decoration-success="state == 'created'">
+                            <field name="number"/><field name="source"/><field name="full_name"/>
+                            <field name="state"/><field name="reason"/><field name="student_id"/>
+                            <field name="program"/><field name="batch"/><field name="term"/>
+                            <field name="birth_date" optional="hide"/><field name="email" optional="hide"/><field name="phone" optional="hide"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="student_import_list" model="ir.ui.view">
+        <field name="name">gt.cu.student.import.list</field>
+        <field name="model">gt.cu.student.import</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="create_date"/><field name="company_id"/><field name="batch_id"/><field name="owner_id"/>
+                <field name="state"/><field name="total"/><field name="ready"/><field name="created"/><field name="prior"/><field name="rejected"/>
+            </list>
+        </field>
+    </record>
+    <record id="student_import_action" model="ir.actions.act_window">
+        <field name="name">Import student profiles</field>
+        <field name="res_model">gt.cu.student.import.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="student_import_history" model="ir.actions.act_window">
+        <field name="name">Import history</field>
+        <field name="res_model">gt.cu.student.import</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="go_student_import" name="Import" parent="menu_students" action="student_import_action"
+              sequence="60" groups="gt_college_university.group_registrar"/>
+    <menuitem id="go_student_import_history" parent="menu_students" action="student_import_history"
+              sequence="61" groups="gt_college_university.group_registrar"/>
+</odoo>
