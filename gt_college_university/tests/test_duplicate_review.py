@@ -258,11 +258,20 @@ class TestDuplicateReview(IdentityCase):
                               faculty_id=self.officer.id, capacity=1)
             exam = e._new('exam', name=code, date=term.end_date, offering_id=offering.id, reviewer_id=self.reg.id)
             registration = e._new('registration', enrollment_id=e.id, line_id=line.id, term_id=term.id)
-            e._new('attempt', registration_id=registration.id, exam_id=exam.id, number=1, written=mark)
+            attempt = e._new('attempt', registration_id=registration.id, exam_id=exam.id, number=1, written=mark)
+            if e == first:
+                revision = e._new('result.revision', attempt_id=attempt.id, author_id=self.officer.id,
+                                  grade='B', state='published', published_at=fields.Datetime.now())
+                attempt._put(current_id=revision.id, state='published')
             invoice = accounts.with_context(default_move_type='out_invoice').create(dict(
                 move_type='out_invoice', partner_id=e.partner_id.id, invoice_origin=e.name,
                 invoice_line_ids=[Command.create(dict(name=code, quantity=1, price_unit=100))]))
             e._new('fee', code='TUITION', term_id=term.id, enrollment_id=e.id, invoice_id=invoice.id)
+        profile = first.student_id.with_user(self.reg)
+        profile.write(dict(phone='9999900022'))
+        self.assertEqual(set(profile.registration_ids.ids), set((first | second).registration_ids.ids))
+        self.assertEqual(first.registration_ids.published_grades, 'B')
+        self.assertFalse(second.registration_ids.published_grades)
         self.assertEqual(first.registration_ids.attempt_ids.written, '41')
         self.assertEqual(second.registration_ids.attempt_ids.written, '52')
         fees = self.env['gt.cu.fee'].search([('enrollment_id', 'in', (first | second).ids)])

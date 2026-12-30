@@ -24,16 +24,17 @@ class StudentProfile(models.Model):
     emergency_phone = fields.Char(groups=REG)
     internal_notes = fields.Text(groups=REG)
     source_id = fields.Many2one('gt.cu.application', compute='_source', groups=REG)
-    birth_date = fields.Date(related='source_id.birth_date', groups=REG, compute_sudo=False)
+    birth_date = fields.Date(compute='_source', groups=REG)
     registration_ids = fields.Many2many('gt.cu.registration', compute='_registrations', groups=REG)
     binding_ids = fields.One2many('gt.cu.student.binding', 'student_id', readonly=True, groups=REG)
     portal_login = fields.Char(compute='_account', groups=REG)
     linked = fields.Boolean(compute='_account', groups=REG)
 
-    @api.depends('enrollment_ids.application_id')
+    @api.depends('enrollment_ids.application_id.birth_date')
     def _source(self):
         for student in self:
             student.source_id = student.enrollment_ids.sorted('id')[:1].application_id
+            student.birth_date = student.source_id.birth_date
 
     @api.depends('enrollment_ids.registration_ids')
     def _registrations(self):
