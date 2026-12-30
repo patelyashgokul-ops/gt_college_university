@@ -26,3 +26,4 @@ from . import confirmation
 from . import enrollment_report
 
 from . import student_profile
+from . import student_status

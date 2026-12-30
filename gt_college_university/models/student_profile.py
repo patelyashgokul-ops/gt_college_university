@@ -143,7 +143,7 @@ class StudentProfile(models.Model):
         return dict(name=student.partner_id.name, number=student.name, institution=company.name,
                     email=student.email, phone=student.phone, photo=student.photo,
                     programs=[dict(number=e.name, program=e.program_id.name, batch=e.batch_id.name,
-                                   terms=', '.join(e.term_ids.mapped('name')), active=e.active)
+                                   terms=', '.join(e.term_ids.mapped('name')), status=dict(e._fields['student_status'].selection)[e.student_status])
                               for e in student.enrollment_ids])
 
 

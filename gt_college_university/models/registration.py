@@ -120,9 +120,10 @@ class SelectionWizard(models.TransientModel):
         student, term, offers = self.enrollment_id, self.term_id, self.offering_ids
         student._authorize('registrar')
         student._lock()
+        student._require_active()
         offers.check_access('read')
         offers._lock()
-        require(student.active and term._is_open() and offers, 'Choose an active student and an open term.')
+        require(term._is_open() and offers, 'Choose an active student and an open term.')
         curriculum = student.application_id.intake_id.with_context(active_test=False).curriculum_ids
         lines = curriculum.filtered(lambda x: x.semester == self.semester)
         existing = student.registration_ids.filtered(lambda r: r.state == 'confirmed' and r.term_id == term)

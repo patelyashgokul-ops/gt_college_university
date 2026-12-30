@@ -164,6 +164,7 @@ class Confirmation(models.Model):
             letter_data=dict(institution=self.company_id.name, student=student.partner_id.name,
                              program=intake.program_id.name, batch=batch.name, semester=semester.name,
                              reference=self.name, publication=self.offer_list_id.name))
+        enrollment._record_status('enrolled', date, 'Admission confirmed ' + self.name)
         self._new('student.term', enrollment_id=enrollment.id, semester_id=semester.id, name=semester.name)
         self._put(enrollment_id=enrollment.id, public_outcome=self.env._("Admission confirmed."))
         self._change('admitted', 'Admission ' + enrollment.name)
@@ -189,7 +190,9 @@ class Confirmation(models.Model):
                 self._audit(reason, 'admitted', 'cancellation requested')
             return
         require(self.requested_at and self.requested_by != self.env.user, 'A separate officer must request cancellation.')
-        enrollment._put(active=False, cancelled_at=fields.Datetime.now(), cancelled_by=self.env.uid,
+        require(enrollment.student_status in ('enrolled', 'active', 'hold'), 'Review the current enrollment status.')
+        enrollment._record_status('cancelled', fields.Date.today(), reason)
+        enrollment._put(cancelled_at=fields.Datetime.now(), cancelled_by=self.env.uid,
                         cancellation_reason=reason)
         self._change('withdrawn', reason)
         self._put(rank=0, public_outcome=self.env._("Admission cancelled."))

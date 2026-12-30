@@ -7,6 +7,7 @@ from odoo.exceptions import AccessError
 from odoo.tools.binary import BinaryBytes
 
 from .foundation import link, require
+from .student_status import STATES
 
 
 class EnrollmentReport(models.TransientModel):
@@ -18,8 +19,8 @@ class EnrollmentReport(models.TransientModel):
     batch_id = link('batch', required=False)
     date_from = fields.Date('Admitted from')
     date_to = fields.Date('Admitted through')
-    status = fields.Selection([('active', 'Active'), ('cancelled', 'Cancelled'), ('all', 'All')],
-                              default='active', required=True)
+    status = fields.Selection([('current', 'Current enrollments'), *STATES, ('all', 'All')],
+                              default='current', required=True)
     preview_ids = fields.Many2many('gt.cu.enrollment', compute='_preview', compute_sudo=False,
                                    context={'active_test': False})
     total = fields.Integer(compute='_preview', compute_sudo=False)
@@ -40,8 +41,10 @@ class EnrollmentReport(models.TransientModel):
         require(not self.batch_id or not self.program_id or self.batch_id.program_id == self.program_id,
                 'Select a batch in the chosen program.')
         domain = [('company_id', '=', self.company_id.id), ('student_id', '!=', False)]
-        if self.status != 'all':
-            domain.append(('active', '=', self.status == 'active'))
+        if self.status == 'current':
+            domain.append(('active', '=', True))
+        elif self.status != 'all':
+            domain.append(('student_status', '=', self.status))
         for key, op, value in [('program_id', '=', self.program_id.id), ('batch_id', '=', self.batch_id.id),
                                ('admission_date', '>=', self.date_from), ('admission_date', '<=', self.date_to)]:
             if value:
@@ -95,7 +98,7 @@ class EnrollmentReport(models.TransientModel):
                     sheet.write_string(index, col, value or '')
                 sheet.write_datetime(index, 5, row.admission_date, date)
                 sheet.write_string(index, 6, row.application_id.name)
-                sheet.write_string(index, 7, 'Active' if row.active else 'Cancelled')
+                sheet.write_string(index, 7, dict(STATES)[row.student_status])
             sheet.autofilter(4, 0, len(rows) + 4, 7)
             sheet.freeze_panes(5, 0)
             sheet.set_landscape()

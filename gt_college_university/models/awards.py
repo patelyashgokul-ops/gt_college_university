@@ -77,6 +77,7 @@ class RepeatWizard(models.TransientModel):
         reg = self.registration_id
         reg._authorize('examiner')
         reg.enrollment_id._lock()
+        reg.enrollment_id._require_active()
         self.exam_id.offering_id._lock()
         reg._lock()
         attempts = reg.attempt_ids.sorted('number')

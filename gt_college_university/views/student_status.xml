@@ -1,0 +1,82 @@
+<odoo>
+    <record id="student_status_wizard" model="ir.ui.view">
+        <field name="name">gt.cu.status.wizard.form</field>
+        <field name="model">gt.cu.status.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="enrollment_id" readonly="1"/>
+                    <field name="operation" invisible="1"/>
+                    <field name="expected_version" invisible="1"/>
+                    <field name="effective_date"/>
+                    <field name="reason" placeholder="Record the reason for this change"/>
+                </group>
+                <p invisible="operation != 'withdraw'" role="alert" class="alert alert-warning">
+                    Withdrawal ends this enrollment and releases its seat. Academic and payment records remain available.
+                </p>
+                <footer>
+                    <button name="action_apply" string="Apply Status" type="object" class="btn-primary"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="enrollment_status_form" model="ir.ui.view">
+        <field name="name">gt.cu.enrollment.status.form</field>
+        <field name="model">gt.cu.enrollment</field>
+        <field name="inherit_id" ref="view_enrollment_form"/>
+        <field name="arch" type="xml">
+            <header position="inside">
+                <field name="cancellation_pending" invisible="1" groups="gt_college_university.group_registrar"/>
+                <button type="object" name="action_activate" string="Activate" class="btn-primary"
+                        invisible="student_status != 'enrolled'" groups="gt_college_university.group_registrar"/>
+                <button type="object" name="action_hold" string="Put On Hold"
+                        invisible="student_status != 'active'" groups="gt_college_university.group_registrar"/>
+                <button type="object" name="action_resume" string="Resume" class="btn-primary"
+                        invisible="student_status != 'hold'" groups="gt_college_university.group_registrar"/>
+                <button type="object" name="action_withdraw" string="Withdraw"
+                        invisible="student_status not in ['active','hold'] or cancellation_pending"
+                        groups="gt_college_university.group_registrar"/>
+                <button type="object" name="action_cancel" string="Authorize Cancellation"
+                        invisible="not cancellation_pending" groups="gt_college_university.group_registrar"/>
+                <field name="student_status" widget="statusbar" statusbar_visible="enrolled,active,hold"/>
+            </header>
+            <field name="registration_ids" position="before">
+                <separator string="Status history" groups="gt_college_university.group_registrar"/>
+                <field name="status_ids" groups="gt_college_university.group_registrar">
+                    <list create="0" edit="0" delete="0">
+                        <field name="sequence" string="#"/>
+                        <field name="effective_date"/><field name="old_status"/><field name="new_status"/>
+                        <field name="reason"/><field name="actor_id"/><field name="recorded_at"/>
+                    </list>
+                </field>
+                <separator string="Academic registrations" groups="gt_college_university.group_registrar"/>
+            </field>
+        </field>
+    </record>
+    <record id="enrollment_status_list" model="ir.ui.view">
+        <field name="name">gt.cu.enrollment.status.list</field>
+        <field name="model">gt.cu.enrollment</field>
+        <field name="inherit_id" ref="view_enrollment_list"/>
+        <field name="arch" type="xml">
+            <field name="version" position="after">
+                <field name="student_status" widget="badge" decoration-success="student_status == 'active'"
+                       decoration-warning="student_status == 'hold'" decoration-info="student_status == 'enrolled'"/>
+                <field name="status_since"/>
+            </field>
+        </field>
+    </record>
+    <record id="enrollment_status_search" model="ir.ui.view">
+        <field name="name">gt.cu.enrollment.status.search</field>
+        <field name="model">gt.cu.enrollment</field>
+        <field name="inherit_id" ref="view_enrollment_search"/>
+        <field name="arch" type="xml">
+            <search position="inside">
+                <field name="student_status"/>
+                <filter name="on_hold" string="On Hold" domain="[('student_status','=','hold')]"/>
+                <filter name="inactive" string="Ended enrollments" domain="[('active','=',False)]"/>
+                <group><filter name="by_status" string="Student status" context="{'group_by':'student_status'}"/></group>
+            </search>
+        </field>
+    </record>
+</odoo>

@@ -53,7 +53,7 @@
                 <field name="term_ids" widget="many2many_tags" options="{'no_open':True}"/>
                 <field name="admission_date"/>
                 <field name="seat_number"/>
-                <field name="active"/>
+                <field name="student_status"/>
             </field>
         </field>
     </record>
@@ -82,7 +82,7 @@
                         <field name="student_id" string="Student ID"/><field name="partner_id" string="Student"/>
                         <field name="name" string="Enrollment"/><field name="program_id" column_invisible="parent.program_id"/>
                         <field name="batch_id"/><field name="admission_date" string="Admitted"/>
-                        <field name="active" column_invisible="parent.status != 'all'"/>
+                        <field name="student_status"/>
                     </list>
                 </field>
                 <footer>

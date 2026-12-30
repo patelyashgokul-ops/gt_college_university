@@ -41,7 +41,7 @@
                         <list>
                             <field name="name" string="Enrollment"/><field name="application_id"/>
                             <field name="program_id"/><field name="batch_id"/><field name="admission_date"/>
-                            <field name="seat_number"/><field name="term_ids" widget="many2many_tags"/><field name="active"/>
+                            <field name="seat_number"/><field name="term_ids" widget="many2many_tags"/><field name="student_status"/>
                         </list>
                     </field>
                 </sheet>

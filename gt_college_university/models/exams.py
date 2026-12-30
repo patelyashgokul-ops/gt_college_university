@@ -84,13 +84,15 @@ class Exam(models.Model):
 
     def action_schedule(self):
         self._authorize('examiner')
-        self.offering_id._lock()
         roster = self.env['gt.cu.selection'].search([
             ('offering_id', '=', self.offering_id.id), ('state', '=', 'confirmed')])
         require(roster, 'No confirmed students on this roster.')
         regs = roster.registration_id
+        regs.enrollment_id._lock()
+        self.offering_id._lock()
         regs._lock()
         new = regs.filtered(lambda reg: not reg.attempt_ids)
+        new.enrollment_id._require_active()
         occupied = self.env['gt.cu.attempt'].search_count([('exam_id', '=', self.id)])
         require(occupied + len(new) <= self.offering_id.capacity,
                 'This sitting has insufficient seats for the roster and scheduled repeats.')

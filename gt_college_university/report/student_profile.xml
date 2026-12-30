@@ -28,7 +28,7 @@
                     </table>
                     <h2 style="font-size:21px;margin-top:28px">Admission history</h2>
                     <div t-foreach="s.enrollment_ids" t-as="e" style="page-break-inside:avoid;border-top:2px solid #15776e;padding:12px 0">
-                        <strong style="float:right;color:#15776e" t-out="'Active' if e.active else 'Cancelled'"/>
+                        <strong style="float:right;color:#15776e" t-field="e.student_status"/>
                         <strong t-out="e.program_id.name"/>
                         <div><span t-out="e.name"/> · <span t-out="e.batch_id.name"/> · <span t-out="', '.join(e.term_ids.mapped('name'))"/></div>
                         <div>Admitted <span t-out="e.admission_date"/> · Application <span t-out="e.application_id.name"/></div>

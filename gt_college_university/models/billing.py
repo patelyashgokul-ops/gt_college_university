@@ -53,6 +53,7 @@ class FeeWizard(models.TransientModel):
                                        ('term_id', '=', self.term_id.id), ('code', '=', code)])
         if old:
             return old._open()
+        student._require_active()
         currency = company.currency_id
         journal, product, customer = self.journal_id, self.product_id.with_env(env), student.partner_id.with_env(env)
         amount = currency.round(self.amount)

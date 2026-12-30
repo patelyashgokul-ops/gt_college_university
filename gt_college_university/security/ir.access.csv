@@ -229,3 +229,7 @@ access_enrollment_report,Student enrollment report,gt.cu.enrollment.report,group
 rule_enrollment_report,Institution enrollment report,gt.cu.enrollment.report,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
 access_student_binding,Student portal verification,gt.cu.student.binding,group_registrar,r,""
 rule_student_binding,Institution student verification,gt.cu.student.binding,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_status_event,Registrar status.event,gt.cu.status.event,group_registrar,r,""
+rule_status_event,Institution status_event,gt.cu.status.event,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_status_wizard,Registrar status.wizard,gt.cu.status.wizard,group_registrar,cru,""
+rule_status_wizard,Institution status_wizard,gt.cu.status.wizard,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
