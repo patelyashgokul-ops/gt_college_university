@@ -1,4 +1,7 @@
+from io import BytesIO
 from unittest.mock import patch
+
+from openpyxl import load_workbook
 
 from odoo import Command, fields
 from odoo.exceptions import AccessError, ValidationError
@@ -30,7 +33,7 @@ class IdentityCase(AcademicCase):
         return app
 
     def admission_batch(self, session):
-        batch = self.sessions.env['gt.cu.batch'].create(dict(
+        batch = session.env['gt.cu.batch'].create(dict(
             session_id=session.id, year_id=session.year_id.id, program_id=session.program_id.id))
         batch.action_activate()
         batch._generate()
@@ -286,3 +289,30 @@ class TestDuplicateReview(IdentityCase):
         self.assertFalse(app.match_ids)
         self.assertEqual(app.identity_status, 'clear')
         self.assertNotEqual(first.sudo().person_key, app.sudo().person_key)
+
+        # T73 / T129. The same spelling and verified input across companies must stay separate.
+        for candidate, intake, session in [(first, self.intake, self.session), (app, other, self.second)]:
+            intake.write(dict(minimum_percentage='35'))
+            candidate.action_approve()
+            intake.with_user(self.officer).action_rank()
+            seats = intake.env['gt.cu.seat.list'].browse(candidate.run_id.action_allocate_seats()['res_id'])
+            seats.action_review()
+            seats.action_approve()
+            with patch.object(type(seats), '_publication_pdf', return_value=False):
+                seats.action_publish()
+            candidate.with_user(self.reg).action_offer()
+            candidate._confirm_admission(self.admission_batch(session), fields.Date.today(), True)
+        self.assertNotEqual(first.student_id.id, app.student_id.id)
+        local = new_test_user(self.env, login='p27local', groups='base.group_user',
+                              company_id=self.ids_ab[0], company_ids=[(6, 0, self.ids_ab[:1])])
+        self.grants.create(dict(user_id=local.id, role='registrar', company_id=self.ids_ab[0]))
+        directory = self.env['gt.cu.student'].with_user(local).with_context(allowed_company_ids=self.ids_ab[:1])
+        self.assertEqual(directory.search([('partner_id.name', '=', 'Raj Patel')]), first.student_id)
+        report = directory.env['gt.cu.enrollment.report'].create({})
+        self.assertEqual(report.total, 1)
+        self.assertEqual(report.preview_ids, first.enrollment_id)
+        sheet = load_workbook(BytesIO(report.file.content)).active
+        self.assertEqual(sheet.max_row, 6)
+        self.assertEqual(sheet['C6'].value, first.enrollment_id.name)
+        with self.assertRaises(AccessError):
+            directory.with_context(allowed_company_ids=self.ids_ab[::-1]).search([])
