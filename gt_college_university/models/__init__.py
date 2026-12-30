@@ -24,3 +24,5 @@ from . import merit_publication
 
 from . import confirmation
 from . import enrollment_report
+
+from . import student_profile

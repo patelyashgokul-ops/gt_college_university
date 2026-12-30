@@ -1,0 +1,122 @@
+<odoo>
+    <record id="student_profile_form" model="ir.ui.view">
+        <field name="name">gt.cu.student.profile.form</field>
+        <field name="model">gt.cu.student</field>
+        <field name="inherit_id" ref="student_form"/>
+        <field name="arch" type="xml">
+            <form position="attributes"><attribute name="edit">1</attribute></form>
+            <sheet position="before">
+                <header groups="gt_college_university.group_registrar">
+                    <button name="action_academic_history" string="View Academic History" type="object" class="btn-primary"/>
+                    <button name="action_print_profile" string="Print Profile" type="object"/>
+                    <button name="action_use_application" string="Fill Missing Details" type="object"
+                            help="Copy only missing photo, email and phone from the first admission."/>
+                </header>
+            </sheet>
+            <xpath expr="//h1" position="before">
+                <field name="photo" widget="image" class="oe_avatar" groups="gt_college_university.group_registrar"/>
+            </xpath>
+            <field name="partner_id" position="attributes"><attribute name="readonly">1</attribute></field>
+            <field name="name" position="attributes"><attribute name="readonly">1</attribute></field>
+            <field name="name" position="after">
+                <field name="birth_date" groups="gt_college_university.group_registrar"/>
+                <field name="company_id" readonly="1"/>
+            </field>
+            <field name="enrollment_ids" position="after">
+                <notebook groups="gt_college_university.group_registrar">
+                    <page string="Contact details">
+                        <group>
+                            <group string="Student">
+                                <field name="email" widget="email"/>
+                                <field name="phone" widget="phone"/>
+                                <field name="address"/>
+                            </group>
+                            <group string="Guardian">
+                                <field name="guardian_name"/>
+                                <field name="guardian_relation"/>
+                                <field name="guardian_phone" widget="phone"/>
+                            </group>
+                            <group string="Emergency">
+                                <field name="emergency_name"/>
+                                <field name="emergency_phone" widget="phone"/>
+                            </group>
+                        </group>
+                    </page>
+                    <page string="Portal access">
+                        <group>
+                            <field name="portal_login" string="Matching portal login"/>
+                            <field name="linked" string="Verified link"/>
+                        </group>
+                        <p invisible="portal_login">Check the linked contact for a single active portal account at this institution.</p>
+                        <button string="Verify Portal Account" type="object" name="action_verify_portal"
+                                invisible="linked or not portal_login" class="btn-primary"
+                                confirm="Have you verified that this account belongs to the student?"/>
+                        <button string="Revoke Access" type="object" name="action_revoke_portal"
+                                invisible="not linked" class="btn-danger" confirm="Revoke this student's access to My Profile?"/>
+                        <field name="binding_ids" class="mt-3">
+                            <list><field name="user_id"/><field name="verified_by"/><field name="verified_at"/>
+                                <field name="revoked_by"/><field name="revoked_at"/></list>
+                        </field>
+                    </page>
+                    <page string="Registrar notes"><field name="internal_notes" nolabel="1"/></page>
+                </notebook>
+            </field>
+        </field>
+    </record>
+    <record id="student_history_form" model="ir.ui.view">
+        <field name="name">gt.cu.student.academic.history</field>
+        <field name="model">gt.cu.student</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <h1><field name="partner_id" options="{'no_open':True}"/></h1>
+                    <field name="name"/>
+                    <separator string="Admissions and semesters"/>
+                    <field name="enrollment_ids" context="{'active_test':False}">
+                        <list><field name="name" string="Enrollment"/><field name="application_id"/>
+                            <field name="program_id"/><field name="batch_id"/><field name="term_ids" widget="many2many_tags"/>
+                            <field name="admission_date"/><field name="active"/><field name="cancelled_at"/></list>
+                    </field>
+                    <separator string="Subject registrations and published grades"/>
+                    <field name="registration_ids" groups="gt_college_university.group_registrar">
+                        <list><field name="enrollment_id"/><field name="term_id"/><field name="line_id"/>
+                            <field name="credits"/><field name="state"/><field name="published_grades"/></list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <template id="my_studies_entry" inherit_id="portal.portal_my_home">
+        <xpath expr="//div[hasclass('o_portal_docs')]" position="before">
+            <a href="/my/studies" class="d-block border rounded p-3 mb-3" t-if="request.env.user._is_portal()">
+                <strong>My Studies</strong> · My Profile
+            </a>
+        </xpath>
+    </template>
+    <template id="my_student_profile" name="My Studies">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <p class="text-muted">My Studies</p>
+                <h1>My Profile</h1>
+                <p t-if="not profile" class="alert alert-info" role="status">Contact the Registrar to verify your student account.</p>
+                <t t-else="">
+                    <section class="card p-4 my-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <img t-if="profile['photo']" t-att-src="image_data_uri(profile['photo'])" width="92" alt="Student portrait"/>
+                            <div><h2 t-out="profile['name']"/><strong t-out="profile['number']"/>
+                                <p t-out="profile['institution']"/></div>
+                        </div>
+                        <p class="mb-0"><span t-out="profile['email']"/> <span class="ms-3" t-out="profile['phone']"/></p>
+                    </section>
+                    <h2>My Program</h2>
+                    <section t-foreach="profile['programs']" t-as="entry" class="card p-4 mb-3">
+                        <h3 t-out="entry['program']"/>
+                        <p><strong t-out="entry['number']"/> · <span t-out="entry['batch']"/></p>
+                        <div><span t-out="entry['terms']"/> · <span t-out="'Active' if entry['active'] else 'Cancelled'"/></div>
+                    </section>
+                </t>
+            </div>
+        </t>
+    </template>
+</odoo>

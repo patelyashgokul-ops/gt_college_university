@@ -1,0 +1,40 @@
+<odoo>
+    <record id="student_profile_report" model="ir.actions.report">
+        <field name="name">R06 Student Profile</field>
+        <field name="model">gt.cu.student</field>
+        <field name="report_type">qweb-pdf-wkhtmltopdf</field>
+        <field name="paperformat_id" ref="paper_transcript"/>
+        <field name="report_name">gt_college_university.student_profile_pdf</field>
+        <field name="group_ids" eval="[Command.link(ref('group_registrar'))]"/>
+    </record>
+    <template id="student_profile_pdf">
+        <html><head><meta charset="utf-8"/></head><body><main>
+            <div t-foreach="docs" t-as="s" class="article" data-oe-model="gt.cu.student" t-att-data-oe-id="s.id">
+                <div class="page" style="font:17px/1.5 Arial,sans-serif;color:#193448;padding:30px">
+                    <div style="border-bottom:4px solid #15776e;padding-bottom:15px;margin-bottom:28px">
+                        <span style="float:right">R06 · Student Profile</span><strong t-out="s.company_id.name"/>
+                    </div>
+                    <img t-if="s.photo" t-att-src="image_data_uri(s.photo)" style="float:right;max-height:116px;max-width:104px" alt="Portrait"/>
+                    <h1 style="font-size:32px" t-out="s.partner_id.name"/>
+                    <strong style="color:#15776e" t-out="s.name"/>
+                    <p>Printed <span t-out="printed"/></p>
+                    <table style="width:100%;border-collapse:collapse;table-layout:fixed">
+                        <tr t-foreach="[('Date of birth',s.birth_date),('Email',s.email),('Phone',s.phone),('Address',s.address),
+                            ('Guardian',s.guardian_name),('Relationship',s.guardian_relation),('Guardian phone',s.guardian_phone),
+                            ('Emergency contact',s.emergency_name),('Emergency phone',s.emergency_phone)]" t-as="row">
+                            <td style="width:32%;padding:8px;background:#edf5f5" t-out="row[0]"/>
+                            <td style="padding:8px;word-wrap:break-word;border-bottom:1px solid #d7e5e5" t-out="row[1] or '—'"/>
+                        </tr>
+                    </table>
+                    <h2 style="font-size:21px;margin-top:28px">Admission history</h2>
+                    <div t-foreach="s.enrollment_ids" t-as="e" style="page-break-inside:avoid;border-top:2px solid #15776e;padding:12px 0">
+                        <strong style="float:right;color:#15776e" t-out="'Active' if e.active else 'Cancelled'"/>
+                        <strong t-out="e.program_id.name"/>
+                        <div><span t-out="e.name"/> · <span t-out="e.batch_id.name"/> · <span t-out="', '.join(e.term_ids.mapped('name'))"/></div>
+                        <div>Admitted <span t-out="e.admission_date"/> · Application <span t-out="e.application_id.name"/></div>
+                    </div>
+                </div>
+            </div>
+        </main></body></html>
+    </template>
+</odoo>
