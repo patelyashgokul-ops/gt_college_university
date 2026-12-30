@@ -112,6 +112,17 @@ class TestSubjectRequest(AllocationCase):
         original = term._current()
         elective = original.filtered(lambda r: r.allocation_line_id.group_id)
         math = original.filtered(lambda r: r.allocation_line_id.code == 'MAT101')
+        sitting = term._new('term', name='Test sitting', code='T117', start_date='2026-07-01',
+                            end_date='2026-12-31')
+        for row in elective | math:
+            code = row.allocation_line_id.code
+            line = term._new('curriculum.line', name=code, code=code, program_id=self.bca.id,
+                             version='1', subject_id=row.subject_id.id)
+            offer = term._new('offering', name=code, code=code, term_id=sitting.id,
+                              faculty_id=self.k.user_id.id, line_id=line.id, capacity=10)
+            exam = term._new('exam', name=code, offering_id=offer.id, date='2026-10-01', reviewer_id=self.head.id)
+            row._new('attempt', registration_id=row.id, exam_id=exam.id, number=1, internal='24', written='55')
+        self.assertFalse(elective._can_withdraw())
         for row in elective | math:
             row._new('credit.award', registration_id=row.id, credits=row.credits, earned=True)
         term._choose('change', [], 1)
@@ -120,3 +131,19 @@ class TestSubjectRequest(AllocationCase):
         with self.assertRaisesRegex(ValidationError, 'marks'):
             term._choose('submit', media, 2)
         self.assertEqual((term.registered, term.earned, term._current()), (20, 7, original))
+
+        another = self.first.env['gt.cu.batch'].create(dict(program_id=self.bca.id, year_id=self.year.id,
+                                                           name='Batch B', code='NEWB'))
+        another.action_activate()
+        sem = self.first.env['gt.cu.semester'].create(dict(batch_id=another.id, year_id=self.year.id,
+            number=1, start_date='2026-07-01', end_date='2026-12-31'))
+        sem.action_open()
+        other = self.alloc.create(dict(semester_id=sem.id))
+        assignment = self.assign(self.n, batch=another, term=sem)
+        self.add('ENG101', allocation_id=other.id, assignment_id=assignment.id)
+        other.action_confirm()
+        self.assertNotIn(math.subject_id, other.line_ids.subject_id)
+        self.assertEqual((math.attempt_ids.internal, math.attempt_ids.written, math.credits), ('24', '55', 4))
+        self.assertEqual((term.registered, term._current()), (20, original))
+        with self.assertRaises(ValidationError):
+            term._choose('submit', other.line_ids.ids, 2)
