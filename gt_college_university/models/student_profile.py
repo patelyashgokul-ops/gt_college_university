@@ -30,11 +30,11 @@ class StudentProfile(models.Model):
     portal_login = fields.Char(compute='_account', groups=REG)
     linked = fields.Boolean(compute='_account', groups=REG)
 
-    @api.depends('enrollment_ids.application_id.birth_date')
+    @api.depends('enrollment_ids.application_id.birth_date', 'import_birth_date')
     def _source(self):
         for student in self:
             student.source_id = student.enrollment_ids.sorted('id')[:1].application_id
-            student.birth_date = student.source_id.birth_date
+            student.birth_date = student.source_id.birth_date or student.import_birth_date
 
     @api.depends('enrollment_ids.registration_ids')
     def _registrations(self):

@@ -12,6 +12,10 @@ DECISIONS = [('pending', 'Pending'), ('distinct', 'Distinct'), ('linked', 'Linke
 OPERATIONS = [('check', 'Check Duplicate'), ('linked', 'Link Existing'), ('distinct', 'Mark Distinct')]
 
 
+def person_digest(company_id, code):
+    return sha256(f'{company_id}:{code}'.encode()).hexdigest()
+
+
 def normalized(value):
     return ' '.join((value or '').casefold().split())
 
@@ -105,7 +109,7 @@ class ApplicationIdentity(models.Model):
                     self.env._("Use an institutional person key of 4–64 letters, digits or hyphens."))
             proof = self.document_ids.filtered(lambda d: d.current and d.kind == 'identity_proof')
             require(proof and proof.status == 'verified', self.env._("Verify the current identity proof first."))
-            digest = sha256(f'{self.company_id.id}:{code}'.encode()).hexdigest()
+            digest = person_digest(self.company_id.id, code)
             require(not app.person_key or app.person_key == digest,
                     self.env._("This application already has a different verified person key."))
             if not app.person_key:

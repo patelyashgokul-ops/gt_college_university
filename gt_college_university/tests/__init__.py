@@ -26,3 +26,5 @@ from . import test_confirmation
 from . import test_student_profile
 
 from . import test_student_status
+
+from . import test_student_import

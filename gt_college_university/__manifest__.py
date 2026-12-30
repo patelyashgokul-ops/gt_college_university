@@ -2,7 +2,7 @@
     'name': 'College & University',
     'description': 'College & University Management System',
     'summary': 'Manage admissions, semester credits, fees, examinations, re-exams and academic transcripts.',
-    'version': '20.0.1.30.0',
+    'version': '20.0.1.31.0',
     'images': [
         'static/description/banner.png',
         'static/description/overview.png',
@@ -15,7 +15,7 @@
     'license': 'OPL-1',
     'price': 449.0,
     'currency': 'USD',
-    'external_dependencies': {'python': ['xlsxwriter']},
+    'external_dependencies': {'python': ['xlsxwriter', 'openpyxl']},
     'depends': ['base', 'web', 'mail', 'account', 'base_report_wkhtmltox', 'website'],
     'data': [
         'security/groups.xml', 'security/ir.access.csv',
@@ -28,7 +28,7 @@
         'views/online_application.xml',
         'views/document_review.xml',
         'views/duplicate_review.xml',
-        'views/processing.xml', 'views/confirmation.xml', 'report/confirmation.xml', 'views/student.xml', 'views/student_profile.xml', 'views/student_status.xml', 'report/student_profile.xml',
+        'views/processing.xml', 'views/confirmation.xml', 'report/confirmation.xml', 'views/student.xml', 'views/student_profile.xml', 'views/student_status.xml', 'views/student_import.xml', 'report/student_profile.xml',
     ],
     'demo': ['demo/allocation.xml', 'demo/policy.xml'],
     'assets': {

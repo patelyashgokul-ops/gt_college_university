@@ -24,6 +24,14 @@
             </field>
             <field name="enrollment_ids" position="after">
                 <notebook groups="gt_college_university.group_registrar">
+                    <page string="Import references" invisible="not import_source">
+                        <group>
+                            <field name="import_source"/>
+                            <field name="import_batch_id"/>
+                            <field name="import_semester_id"/>
+                        </group>
+                        <p>These references do not confer enrollment or reserve a seat.</p>
+                    </page>
                     <page string="Contact details">
                         <group>
                             <group string="Student">
