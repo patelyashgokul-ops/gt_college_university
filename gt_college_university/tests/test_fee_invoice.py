@@ -12,7 +12,7 @@ _logger = logging.getLogger(__name__)
 class TestFeeInvoice(FeeCase):
     def setUp(self):
         super().setUp()
-        company = self.year.company_id
+        company = self.year.company_id.sudo()
         company.chart_template = 'generic_coa'
         self.env['account.chart.template'].try_loading('generic_coa', company=company, install_demo=False)
         self.actor = self.fees.env.user
