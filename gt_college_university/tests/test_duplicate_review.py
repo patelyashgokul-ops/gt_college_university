@@ -29,6 +29,13 @@ class IdentityCase(AcademicCase):
                 doc.action_verify()
         return app
 
+    def admission_batch(self, session):
+        batch = self.sessions.env['gt.cu.batch'].create(dict(
+            session_id=session.id, year_id=session.year_id.id, program_id=session.program_id.id))
+        batch.action_activate()
+        batch._generate()
+        return batch.with_user(self.officer)
+
     def confirm(self, action, **vals):
         wizard = self.apps.env[action['res_model']].with_context(**action['context']).create(vals)
         wizard.action_confirm()
@@ -190,9 +197,22 @@ class TestDuplicateReview(IdentityCase):
         seats.action_publish()
         registrar.action_offer()
         before = self.env['res.partner'].search_count([])
-        record = registrar.action_admit()
-        self.assertEqual(registrar.action_admit()['res_id'], record['res_id'])
-        enrollment = self.env['gt.cu.enrollment'].browse(record['res_id'])
+        batch = self.admission_batch(session)
+        enrollment = app._confirm_admission(batch, fields.Date.today(), True)
+        self.assertEqual(app._confirm_admission(batch, fields.Date.today(), True), enrollment)
+        self.intake.write(dict(minimum_percentage='35'))
+        first.action_approve()
+        self.intake.with_user(self.officer).action_rank()
+        seats = seats.browse(first.run_id.action_allocate_seats()['res_id'])
+        seats.action_review()
+        seats.action_approve()
+        seats.action_publish()
+        first.with_user(self.reg).action_offer()
+        original = first._confirm_admission(self.admission_batch(self.session), fields.Date.today(), True)
+        self.assertEqual(original.student_id, enrollment.student_id)
+        self.assertNotEqual(original.name, enrollment.name)
+        self.assertNotEqual(original.term_ids, enrollment.term_ids)
+        self.assertEqual(len(original.student_id.enrollment_ids), 2)
         self.assertEqual(enrollment.partner_id, first.partner_id)
         self.assertEqual(enrollment.program_id, program)
         self.assertEqual(second._available(), 0)
