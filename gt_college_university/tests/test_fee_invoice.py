@@ -152,3 +152,28 @@ class TestFeeInvoice(FeeCase):
         other.action_post()
         self.assertEqual((new.amount_total, old.amount_total, row.invoice_id), (32000, 30000, old))
         _logger.info('T105 old %s INR %s new %s INR %s', old.name, old.amount_total, new.name, new.amount_total)
+
+    def test_tax_recheck_and_late_rollback(self):
+        company = self.year.company_id.sudo()
+        group = self.env['account.tax.group'].with_company(company).create(dict(name='Fixture output tax'))
+        tax = self.env['account.tax'].with_company(company).create(dict(
+            name='Fixture 10%', tax_group_id=group.id, amount_type='percent', amount=10,
+            type_tax_use='sale', company_id=company.id))
+        s = self.structure((100,), currency_id=self.inr.id)
+        s.item_ids.write(dict(tax_ids=[Command.set(tax.ids)]))
+        s.action_activate()
+        plan = self.plan(s, first_due=self.day + timedelta(days=20), count=1)
+        plan.action_split()
+        plan.action_confirm()
+        row = plan.installment_ids
+        before = self.env['account.move'].search_count([])
+        tax.amount = 12
+        with self.assertRaisesRegex(ValidationError, 'allocation'):
+            row._generate(self.journal, self.day)
+        self.assertEqual(self.env['account.move'].search_count([]), before)
+        self.assertFalse(row.bill_ids)
+        tax.amount = 10
+        move = self.generate(row)
+        self.assertEqual((move.amount_tax, move.amount_total), (10, 110))
+        move.action_post()
+        self.assertEqual(row.residual, 110)

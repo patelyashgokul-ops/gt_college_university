@@ -149,6 +149,8 @@ class Installment(models.Model):
         require(bill.state == 'draft', 'Review the invoice draft before posting.')
         if previous:
             previous._put(current_bill=False)
+            # Retire the cancelled reference before the partial unique index sees the replacement.
+            previous.flush_recordset(['current_bill'])
         fee = part._new('fee', code=f'INST-{part.id}-{bill.id}', invoice_id=bill.id,
                         enrollment_id=part.enrollment_id.id, installment_id=part.id, current_bill=True,
                         generated_by=part.env.uid, issued_on=date, journal_id=journal.id).with_env(part.env)
