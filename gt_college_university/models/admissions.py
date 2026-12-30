@@ -23,6 +23,18 @@ class Intake(models.Model):
     def _available(self):
         return self.capacity - len(self._applications(['offered', 'admitted']))
 
+    def _next_waiting(self):
+        today = fields.Date.today()
+        return self._applications(['waitlisted']).filtered(
+            lambda a: a.partner_id.active and a.approved_at and a.documents_verified
+            and a.identity_status in ('clear', 'linked') and a._admission_partner().active
+            and (not a.offer_until or a.offer_until >= today))[:1]
+
+    def _promote_next(self):
+        following = self._next_waiting()
+        if self.active and following and following.run_id._can_offer() and following._published_entry():
+            following._offer_from_publication(promotion=True)
+
     def action_rank(self):
         return self._generate_merit(allow_empty=False)
 
@@ -96,7 +108,7 @@ class Application(models.Model):
         require(self.run_id and self.run_id._can_offer(), 'Recalculate merit and resolve any ties before offering.')
         require(self.intake_id.active and self.intake_id._available() > 0, 'No seats available.')
         require(self.partner_id.active, 'The applicant contact is archived.')
-        require(self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1] == self,
+        require(self.intake_id._next_waiting() == self,
                 'Offer the next ranked applicant first.')
         today = fields.Date.today()
         deadline = self.offer_until or self.session_id.year_id.end_date
@@ -114,10 +126,9 @@ class Application(models.Model):
         self._put(rank=0, run_id=self.run_id.id if released else False)
         self._put(public_outcome=self.env._("This application has been withdrawn."))
         self._record_decision('cancelled', self.reason)
-        if released and self.intake_id.active:
-            following = self.intake_id._applications(['waitlisted']).filtered('partner_id.active')[:1]
-            if following and following.run_id and following.run_id._can_offer() and following._published_entry():
-                following._offer_from_publication(promotion=True)
+        if released:
+            self.intake_id._promote_next()
+
 
 class Run(models.Model):
     _name = 'gt.cu.merit.run'
@@ -176,6 +187,18 @@ class MeritWizard(models.TransientModel):
     _inherit = 'gt.cu.wizard'
     _description = 'Rank verified applicants'
     intake_id = link('intake')
+
+    def _next_waiting(self):
+        today = fields.Date.today()
+        return self._applications(['waitlisted']).filtered(
+            lambda a: a.partner_id.active and a.approved_at and a.documents_verified
+            and a.identity_status in ('clear', 'linked') and a._admission_partner().active
+            and (not a.offer_until or a.offer_until >= today))[:1]
+
+    def _promote_next(self):
+        following = self._next_waiting()
+        if self.active and following and following.run_id._can_offer() and following._published_entry():
+            following._offer_from_publication(promotion=True)
 
     def action_rank(self):
         self._check()

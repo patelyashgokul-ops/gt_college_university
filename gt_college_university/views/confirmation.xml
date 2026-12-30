@@ -1,0 +1,97 @@
+<odoo>
+    <record id="sequence_student" model="ir.sequence">
+        <field name="name">College student</field><field name="code">gt.cu.student</field>
+        <field name="prefix">STU/</field><field name="padding">7</field><field name="company_id" eval="False"/>
+    </record>
+    <record id="sequence_enrollment" model="ir.sequence">
+        <field name="name">College enrollment</field><field name="code">gt.cu.enrollment</field>
+        <field name="prefix">ENR/</field><field name="padding">7</field><field name="company_id" eval="False"/>
+    </record>
+    <record id="confirmation_wizard" model="ir.ui.view">
+        <field name="name">gt.cu.confirmation.wizard.form</field><field name="model">gt.cu.confirmation.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="operation" invisible="1"/><field name="session_id" invisible="1"/>
+                    <field name="application_id" readonly="1"/>
+                    <field name="batch_id" invisible="operation != 'confirm'" required="operation == 'confirm'"
+                           domain="[('session_id','=',session_id),('status','=','active')]" options="{'no_create':True}"/>
+                    <field name="admission_date" invisible="operation != 'confirm'" required="operation == 'confirm'"/>
+                    <field name="accepted" invisible="operation != 'confirm'"/>
+                    <field name="reason" invisible="operation == 'confirm'" required="operation != 'confirm'"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Confirm Admission" class="btn-primary" invisible="operation != 'confirm'"/>
+                    <button name="action_apply" type="object" string="Request Cancellation" class="btn-primary" invisible="operation != 'request'"/>
+                    <button name="action_apply" type="object" string="Authorize Cancellation" class="btn-danger" invisible="operation != 'authorize'"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="student_form" model="ir.ui.view">
+        <field name="name">gt.cu.student.form</field><field name="model">gt.cu.student</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <h1><field name="partner_id" options="{'no_open':True}"/></h1>
+                    <group><field name="name"/></group>
+                    <separator string="Program enrollments"/>
+                    <field name="enrollment_ids" context="{'active_test':False}">
+                        <list>
+                            <field name="name" string="Enrollment"/><field name="application_id"/>
+                            <field name="program_id"/><field name="batch_id"/><field name="admission_date"/>
+                            <field name="seat_number"/><field name="term_ids" widget="many2many_tags"/><field name="active"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="confirmation_list" model="ir.ui.view">
+        <field name="name">gt.cu.application.confirmations</field><field name="model">gt.cu.application</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" default_order="rank asc" decoration-muted="state == 'withdrawn'">
+                <field name="rank"/><field name="name"/><field name="applicant_name"/><field name="intake_id"/>
+                <field name="offer_list_id"/><field name="offer_until" decoration-danger="state == 'offered' and offer_until &lt; today"/>
+                <field name="enrollment_id"/><field name="requested_at"/><field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="confirmation_form" model="ir.ui.view">
+        <field name="name">gt.cu.application.confirmation.form</field><field name="model">gt.cu.application</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_admit" string="Confirm Admission" type="object" class="btn-primary" groups="gt_college_university.group_admissions" invisible="state != 'offered'"/>
+                    <button name="action_open_student" string="Open Student" type="object" class="btn-primary" groups="gt_college_university.group_admissions" invisible="not enrollment_id"/>
+                    <button name="action_print_letter" string="Print Letter" type="object" groups="gt_college_university.group_admissions" invisible="state != 'admitted'"/>
+                    <button name="action_request_cancellation" string="Request Cancellation" type="object" groups="gt_college_university.group_admissions" invisible="state != 'admitted' or requested_at"/>
+                    <button name="action_authorize_cancellation" string="Authorize Cancellation" type="object" groups="gt_college_university.group_registrar" invisible="state != 'admitted' or not requested_at"/>
+                    <field name="state" widget="statusbar" statusbar_visible="offered,admitted,withdrawn"/>
+                </header>
+                <sheet>
+                    <h1><field name="applicant_name"/></h1>
+                    <group>
+                        <group string="Application"><field name="name"/><field name="intake_id"/><field name="identity_status"/><field name="documents_verified"/></group>
+                        <group string="Published offer"><field name="offer_list_id"/><field name="rank"/><field name="offered_on"/><field name="offer_until"/></group>
+                    </group>
+                    <group string="Admission" invisible="not enrollment_id"><field name="enrollment_id"/></group>
+                    <group string="Cancellation request" invisible="not requested_at">
+                        <field name="requested_by"/><field name="requested_at"/><field name="cancellation_request"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="confirmation_action" model="ir.actions.act_window">
+        <field name="name">Confirmations</field><field name="res_model">gt.cu.application</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">['|',('state','=','offered'),('enrollment_id','!=',False)]</field>
+        <field name="view_ids" eval="[(0,0,{'view_mode':'list','view_id':ref('confirmation_list')}),(0,0,{'view_mode':'form','view_id':ref('confirmation_form')})]"/>
+    </record>
+    <menuitem id="go_confirmations" name="Confirmations" parent="menu1" action="confirmation_action" sequence="14"
+              groups="group_admissions,group_registrar"/>
+</odoo>
