@@ -1,0 +1,89 @@
+<odoo>
+    <record id="fee_invoice_wizard_form" model="ir.ui.view">
+        <field name="name">gt.cu.fee.invoice.wizard.form</field>
+        <field name="model">gt.cu.fee.invoice.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="company_id" readonly="1"/>
+                    <field name="installment_id" readonly="1" force_save="1"/>
+                    <field name="payer_id"/><field name="currency_id"/><field name="amount"/>
+                    <field name="journal_id" options="{'no_create': True}"/>
+                    <field name="invoice_date"/><field name="due_date"/>
+                </group>
+                <footer>
+                    <button type="object" class="btn-primary" name="action_generate" string="Generate Invoice"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="fee_invoice_list" model="ir.ui.view">
+        <field name="name">gt.cu.fee.installment.invoice.list</field>
+        <field name="model">gt.cu.fee.installment</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" edit="0" duplicate="0">
+                <field name="enrollment_id"/><field name="payer_id"/><field name="structure_id"/>
+                <field name="due_date"/><field name="currency_id"/><field name="amount"/>
+                <field name="invoice_id"/><field name="invoice_state" widget="badge"/><field name="residual" string="Posted due"/>
+            </list>
+        </field>
+    </record>
+    <record id="fee_invoice_form" model="ir.ui.view">
+        <field name="name">gt.cu.fee.installment.invoice.form</field>
+        <field name="model">gt.cu.fee.installment</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <button type="object" name="action_prepare" class="btn-primary" string="Generate Invoice"
+                            invisible="invoice_id and invoice_state != 'cancel'"/>
+                    <button type="object" name="action_review" string="Review" invisible="not invoice_id"/>
+                    <button type="object" name="action_post" class="btn-primary" string="Post" invisible="invoice_state != 'draft'"/>
+                    <button type="object" name="action_print" string="Print" invisible="invoice_state != 'posted'"/>
+                    <field name="invoice_state" widget="badge"/>
+                </header>
+                <sheet>
+                    <h2>Installment invoice</h2>
+                    <group>
+                        <group>
+                            <field name="company_id"/><field name="enrollment_id"/><field name="payer_id"/>
+                            <field name="plan_id"/><field name="structure_id"/>
+                        </group>
+                        <group>
+                            <field name="due_date"/><field name="currency_id"/><field name="amount"/>
+                            <field name="invoice_id"/><field name="residual" string="Posted due"/>
+                        </group>
+                    </group>
+                    <separator string="Confirmed fee lines"/>
+                    <field name="allocation_ids">
+                        <list>
+                            <field name="item_id"/><field name="currency_id" column_invisible="True"/>
+                            <field name="original"/><field name="discount"/><field name="tax"/><field name="amount"/>
+                        </list>
+                    </field>
+                    <separator string="Invoice history"/>
+                    <field name="bill_ids">
+                        <list>
+                            <field name="invoice_id"/><field name="issued_on"/><field name="journal_id"/>
+                            <field name="generated_by"/><field name="invoice_state"/><field name="current_bill"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="fee_invoice_search" model="ir.ui.view">
+        <field name="name">gt.cu.fee.installment.invoice.search</field>
+        <field name="model">gt.cu.fee.installment</field>
+        <field name="arch" type="xml">
+            <search><field name="enrollment_id"/><field name="plan_id"/><field name="payer_id"/><field name="due_date"/></search>
+        </field>
+    </record>
+    <record id="act_fee_invoice" model="ir.actions.act_window">
+        <field name="name">Invoices</field><field name="res_model">gt.cu.fee.installment</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('plan_id.state','=','confirmed')]</field>
+        <field name="search_view_id" ref="fee_invoice_search"/>
+    </record>
+    <menuitem id="go_fee_invoice" parent="menu3" action="act_fee_invoice" groups="group_finance" sequence="7"/>
+</odoo>
