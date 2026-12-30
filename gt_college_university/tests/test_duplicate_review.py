@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from odoo import fields
+from odoo import Command, fields
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import new_test_user
 
@@ -208,7 +208,8 @@ class TestDuplicateReview(IdentityCase):
         seats = self.env['gt.cu.seat.list'].with_user(self.reg).browse(app.run_id.action_allocate_seats()['res_id'])
         seats.action_review()
         seats.action_approve()
-        seats.action_publish()
+        with patch.object(type(seats), '_publication_pdf', return_value=False):
+            seats.action_publish()
         registrar.action_offer()
         before = self.env['res.partner'].search_count([])
         batch = self.admission_batch(session)
@@ -220,7 +221,8 @@ class TestDuplicateReview(IdentityCase):
         seats = seats.browse(first.run_id.action_allocate_seats()['res_id'])
         seats.action_review()
         seats.action_approve()
-        seats.action_publish()
+        with patch.object(type(seats), '_publication_pdf', return_value=False):
+            seats.action_publish()
         first.with_user(self.reg).action_offer()
         original = first._confirm_admission(self.admission_batch(self.session), fields.Date.today(), True)
         self.assertEqual(original.student_id, enrollment.student_id)
@@ -231,6 +233,35 @@ class TestDuplicateReview(IdentityCase):
         self.assertEqual(enrollment.program_id, program)
         self.assertEqual(second._available(), 0)
         self.assertEqual(self.env['res.partner'].search_count([]), before)
+
+        self._check_t38_records(original.sudo(), enrollment.sudo())
+
+    def _check_t38_records(self, first, second):
+        # Seed downstream records for both programs using the same term and fee code.
+        company = first.company_id
+        accounts = self.env['account.move'].with_company(company)
+        self.env['account.chart.template'].try_loading('generic_coa', company=company, install_demo=False)
+        term = first._new('term', code='T38', name='Common term', start_date='2026-07-01', end_date='2026-12-31')
+        subject = first._new('subject', code='T38', name='Introductory course', credits=3)
+        for e, mark in [(first, '41'), (second, '52')]:
+            code = e.program_id.code
+            line = e._new('curriculum.line', name=code, code=code, program_id=e.program_id.id,
+                          version=e.version, subject_id=subject.id)
+            offering = e._new('offering', name=code, code=code, line_id=line.id, term_id=term.id,
+                              faculty_id=self.officer.id, capacity=1)
+            exam = e._new('exam', name=code, date=term.end_date, offering_id=offering.id, reviewer_id=self.reg.id)
+            registration = e._new('registration', enrollment_id=e.id, line_id=line.id, term_id=term.id)
+            e._new('attempt', registration_id=registration.id, exam_id=exam.id, number=1, written=mark)
+            invoice = accounts.with_context(default_move_type='out_invoice').create(dict(
+                move_type='out_invoice', partner_id=e.partner_id.id, invoice_origin=e.name,
+                invoice_line_ids=[Command.create(dict(name=code, quantity=1, price_unit=100))]))
+            e._new('fee', code='TUITION', term_id=term.id, enrollment_id=e.id, invoice_id=invoice.id)
+        self.assertEqual(first.registration_ids.attempt_ids.written, '41')
+        self.assertEqual(second.registration_ids.attempt_ids.written, '52')
+        fees = self.env['gt.cu.fee'].search([('enrollment_id', 'in', (first | second).ids)])
+        self.assertEqual(len(fees.invoice_id), 2)
+        for fee in fees:
+            self.assertEqual(fee.invoice_id.invoice_origin, fee.enrollment_id.name)
 
     def test_other_institution_is_excluded(self):
         first = self.candidate()

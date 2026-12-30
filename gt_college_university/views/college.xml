@@ -524,7 +524,6 @@
                     <button name="action_disqualify" type="object" string="Disqualify" groups="gt_college_university.group_registrar" invisible="state != 'waitlisted'" confirm="Remove this unpublished applicant from eligibility using the recorded reason? A new ranking and approval will be required."/>
                     <button name="action_offer" type="object" string="Offer" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['waitlisted']"/>
                     <button name="action_admit" type="object" string="Confirm Admission" groups="gt_college_university.group_admissions" class="btn-primary" invisible="state not in ['offered']"/>
-                    <field name="offer_until" groups="gt_college_university.group_registrar" invisible="state != 'waitlisted'" placeholder="Offer deadline"/>
                     <button name="action_withdraw" type="object" string="Withdraw" groups="gt_college_university.group_registrar" class="btn-primary" invisible="state not in ['submitted', 'returned', 'verified', 'waitlisted', 'offered']"/>
                     <button name="action_processing" type="object" string="Process Application" groups="gt_college_university.group_admissions" invisible="state == 'draft'"/>
                     <field name="state" widget="statusbar" readonly="1"/>
@@ -565,6 +564,7 @@
                         <field name="application_channel" invisible="not application_channel"/>
                         <field name="submitted_at"/><field name="submitted_by"/>
                         <field name="rank" invisible="not rank"/><field name="run_id" invisible="not run_id"/>
+                        <field name="offer_until" groups="gt_college_university.group_registrar" invisible="state != 'waitlisted'" placeholder="Offer deadline"/>
                         <field name="reason" groups="gt_college_university.group_registrar"/>
                     </group>
                 </sheet>
