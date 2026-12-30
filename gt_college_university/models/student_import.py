@@ -7,7 +7,7 @@ from zipfile import ZipFile
 import xlsxwriter
 from openpyxl import load_workbook
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.tools.binary import BinaryBytes
 
@@ -127,6 +127,7 @@ class StudentImport(models.Model):
     prior = fields.Integer('Previously imported', compute='_counts')
     total = fields.Integer(compute='_counts')
 
+    @api.depends('row_ids.state')
     def _counts(self):
         for run in self:
             states = run.row_ids.mapped('state')
