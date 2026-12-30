@@ -63,8 +63,11 @@ class ApplicationIdentity(models.Model):
         """Contact signals locate candidates. Only a verified person key can establish identity."""
         app = self.sudo()
         rows = app.search([('company_id', '=', app.company_id.id), ('id', '!=', app.id),
-                           ('state', 'not in', ('draft', 'rejected', 'withdrawn')),
                            ('identity_source_id', '=', False),
+                           # A cancelled admission retains its verified student identity.
+                           '|', ('state', 'not in', ('draft', 'rejected', 'withdrawn')),
+                           '&', ('enrollment_id.student_id', '!=', False),
+                           ('person_key', '=', app.person_key or 'no-key'),
                            '|', '&', ('intake_id.session_id', '=', app.session_id.id),
                            ('intake_id.program_id', '=', app.program_id.id),
                            ('person_key', '=', app.person_key or 'no-key')])
@@ -184,7 +187,8 @@ class DuplicateReview(models.Model):
                 ('intake_id.session_id', '=', app.session_id.id), ('intake_id.program_id', '=', app.program_id.id),
                 ('person_key', '=', key), ('state', 'not in', ('withdrawn', 'rejected')),
                 ('identity_status', 'in', ('clear', 'linked'))], limit=1)
-            repeated = repeated or (app.session_id == other.session_id and app.program_id == other.program_id)
+            repeated = repeated or (other.state != 'withdrawn' and app.session_id == other.session_id
+                                    and app.program_id == other.program_id)
             app._put(identity_source_id=other.id, identity_status='duplicate' if repeated else 'linked')
             inverse = other.match_ids.filtered(lambda m: m.candidate_id == app and m.decision == 'pending')
             if inverse:

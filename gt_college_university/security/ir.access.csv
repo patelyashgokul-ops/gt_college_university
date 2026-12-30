@@ -225,3 +225,5 @@ rule_student_term,Institution student_term,gt.cu.student.term,,crud,"[('company_
 access_confirmation_wizard_admissions,confirmation.wizard admissions,gt.cu.confirmation.wizard,group_admissions,cru,""
 access_confirmation_wizard_registrar,confirmation.wizard registrar,gt.cu.confirmation.wizard,group_registrar,cru,""
 rule_confirmation_wizard,Institution confirmation_wizard,gt.cu.confirmation.wizard,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_enrollment_report,Student enrollment report,gt.cu.enrollment.report,group_registrar,cru,""
+rule_enrollment_report,Institution enrollment report,gt.cu.enrollment.report,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"

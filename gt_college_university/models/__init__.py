@@ -23,3 +23,4 @@ from . import seat_list
 from . import merit_publication
 
 from . import confirmation
+from . import enrollment_report

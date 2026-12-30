@@ -14,11 +14,14 @@ class Student(models.Model):
     _name = 'gt.cu.student'
     _inherit = 'gt.cu.record'
     _description = 'Student'
+    _order = 'name'
+    _rec_names_search = ['name', 'partner_id']
 
     name = fields.Char('Student ID', required=True)
     partner_id = fields.Many2one('res.partner', required=True, check_company=True, ondelete='restrict')
     person_key = fields.Char(required=True, groups='base.group_system', copy=False)
-    enrollment_ids = fields.One2many('gt.cu.enrollment', 'student_id', readonly=True)
+    enrollment_ids = fields.One2many('gt.cu.enrollment', 'student_id', readonly=True,
+                                      context={'active_test': False})
     _identity = models.Constraint('UNIQUE(company_id, person_key)', 'Verified identity already registered.')
     _number = models.Constraint('UNIQUE(company_id, name)', 'Student ID already registered.')
 
@@ -63,6 +66,7 @@ class Confirmation(models.Model):
     offered_on = fields.Date(readonly=True)
     offer_until = fields.Date('Offer valid through')
     enrollment_id = link('enrollment', required=False, readonly=True)
+    student_id = fields.Many2one(related='enrollment_id.student_id', compute_sudo=False, groups=ROLES)
     cancellation_request = fields.Char(readonly=True)
     requested_by = fields.Many2one('res.users', readonly=True)
     requested_at = fields.Datetime(readonly=True)
@@ -94,8 +98,9 @@ class Confirmation(models.Model):
 
     def action_open_student(self):
         self._authorize('admissions')
-        require(self.enrollment_id.student_id, 'Confirm admission first.')
-        return self.enrollment_id.student_id._open()
+        require(self.student_id, 'Confirm admission first.')
+        self.student_id.check_access('read')
+        return self.student_id._open()
 
     def _number_for(self, kind):
         return self.env.ref(PREFIX + 'sequence_' + kind).sudo().next_by_id()
@@ -120,7 +125,11 @@ class Confirmation(models.Model):
         session._lock()
         self._decision('admissions', ['offered', 'admitted'])
         if self.state == 'admitted':
-            return self.enrollment_id
+            enrollment = self.enrollment_id
+            require(enrollment and enrollment.active and enrollment.application_id == self
+                    and enrollment.student_id and enrollment.term_ids,
+                    'The existing admission needs Registrar review. No new records were created.')
+            return enrollment
         intake = self.intake_id
         today = fields.Date.today()
         year = session.year_id
