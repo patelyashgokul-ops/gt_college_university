@@ -137,8 +137,9 @@ class TestFeePlan(IdentityCase):
 
     def test_tax_and_fixed_discount(self):
         s = self.structure((100, 200))
+        group = self.env['account.tax.group'].with_company(s.company_id).create(dict(name='Test sales'))
         tax = self.env['account.tax'].with_company(s.company_id).create(dict(
-            name='Fixture 10%', amount_type='percent', amount=10, type_tax_use='sale', company_id=s.company_id.id))
+            name='Fixture 10%', tax_group_id=group.id, amount_type='percent', amount=10, type_tax_use='sale', company_id=s.company_id.id))
         s.item_ids.write(dict(tax_ids=[Command.set(tax.ids)]))
         s.action_activate()
         p = self.plan(s, discount_value=30, evidence='Decision 32')
