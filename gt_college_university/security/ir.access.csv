@@ -246,7 +246,6 @@ access_subject_pick_registrar,registrar subject.pick,gt.cu.subject.pick,group_re
 rule_subject_pick,Institution subject.pick,gt.cu.subject.pick,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
 access_subject_return_hod,hod subject.return,gt.cu.subject.return,group_hod,cru,""
 rule_subject_return,Institution subject.return,gt.cu.subject.return,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
-access_batch_finance,Accountant batch,gt.cu.batch,group_finance,r,""
 access_semester_finance,Accountant semester,gt.cu.semester,group_finance,r,""
 access_student_term_finance,Accountant student.term,gt.cu.student.term,group_finance,r,""
 access_fee_structure_finance,Accountant fee.structure,gt.cu.fee.structure,group_finance,cru,""

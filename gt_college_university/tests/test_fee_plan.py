@@ -173,3 +173,17 @@ class TestFeePlan(IdentityCase):
         self.enrollment._put(student_status='hold')
         with self.assertRaisesRegex(ValidationError, 'Active enrollment'):
             plan.action_confirm()
+
+    def test_no_manual_invoice_for_assigned_semester(self):
+        c = self.year.company_id
+        journal = self.env['account.journal'].with_company(c).create(dict(
+            name='Tuition sales', type='sale', code='F32', company_id=c.id, default_account_id=self.account.id))
+        term = self.enrollment._new('term', name='Legacy', code='F32', start_date='2026-07-01',
+                                    end_date='2026-12-31')
+        wizard = self.env['gt.cu.fee.wizard'].with_company(c).create(dict(
+            enrollment_id=self.enrollment.id, term_id=term.id, code='TUITION',
+            journal_id=journal.id, product_id=self.product.id, amount=30000))
+        before = self.env['account.move'].search_count([])
+        with self.assertRaisesRegex(ValidationError, 'confirmed installment plan'):
+            wizard.action_prepare_invoice()
+        self.assertEqual(before, self.env['account.move'].search_count([]))
