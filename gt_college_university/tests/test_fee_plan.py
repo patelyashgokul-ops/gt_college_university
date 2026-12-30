@@ -150,3 +150,26 @@ class TestFeePlan(IdentityCase):
         p.action_confirm()
         self.assertEqual((p.discount, p.tax, p.net), (30, 27, 297))
         self.assertAlmostEqual(sum(p.allocation_ids.mapped('tax')), 27)
+
+    def test_draft_controls(self):
+        with self.assertRaises(ValidationError):
+            self.structure((-1,))
+        with self.assertRaises(ValidationError):
+            self.structure(date_to='2026-06-01')
+        s = self.structure()
+        s.action_activate()
+        with self.assertRaises(ValidationError):
+            s.item_ids[0].unlink()
+        with self.assertRaises(ValidationError):
+            self.plan(s, discount_type='percent', discount_value=101)
+        with self.assertRaises(AccessError):
+            self.plan(s, state='confirmed')
+        plan = self.plan(s)
+        plan.action_split()
+        plan.installment_ids[1].write({'due_date':plan.installment_ids[0].due_date})
+        with self.assertRaisesRegex(ValidationError, 'distinct due date'):
+            plan.action_confirm()
+        self.assertFalse(plan.allocation_ids)
+        self.enrollment._put(student_status='hold')
+        with self.assertRaisesRegex(ValidationError, 'Active enrollment'):
+            plan.action_confirm()

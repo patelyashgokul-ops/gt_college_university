@@ -47,15 +47,16 @@ class FeeWizard(models.TransientModel):
         student._lock()
         company = self.company_id
         env = self.with_context({}, allowed_company_ids=[company.id]).env
-        env['account.move'].check_access('create')
         code = self.code.strip().upper()
         old = env['gt.cu.fee'].search([('enrollment_id', '=', student.id),
                                        ('term_id', '=', self.term_id.id), ('code', '=', code)])
         if old:
+            env['account.move'].check_access('read')
             return old._open()
         student._require_active()
         require(not student.sudo().term_ids,
                 'Assigned semesters require a confirmed installment plan. Manual charges are unavailable.')
+        env['account.move'].check_access('create')
         currency = company.currency_id
         journal, product, customer = self.journal_id, self.product_id.with_env(env), student.partner_id.with_env(env)
         amount = currency.round(self.amount)

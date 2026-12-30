@@ -82,7 +82,7 @@ class Structure(models.Model):
     date_to = fields.Date(required=True)
     item_ids = fields.One2many('gt.cu.fee.item', 'structure_id', string='Fee items')
     gross = fields.Monetary(compute='_gross')
-    state = fields.Selection([('draft', 'Draft'), ('active', 'Active')], default='draft', required=True)
+    state = fields.Selection([('draft', 'Draft'), ('active', 'Active')], default='draft', required=True, readonly=True)
     activated_by = fields.Many2one('res.users', readonly=True)
     activated_at = fields.Datetime(readonly=True)
     _version_once = models.UniqueIndex('(semester_id, currency_id, version) WHERE version > 0')
@@ -232,7 +232,7 @@ class FeePlan(models.Model):
     count = fields.Integer('Installment count', default=3)
     installment_ids = fields.One2many('gt.cu.fee.installment', 'plan_id')
     allocation_ids = fields.One2many('gt.cu.fee.allocation', 'plan_id')
-    state = fields.Selection([('draft', 'Draft'), ('confirmed', 'Confirmed')], default='draft', required=True)
+    state = fields.Selection([('draft', 'Draft'), ('confirmed', 'Confirmed')], default='draft', required=True, readonly=True)
     confirmed_by = fields.Many2one('res.users', readonly=True)
     confirmed_at = fields.Datetime(readonly=True)
     gross = fields.Monetary(compute='_amounts', store=True)
@@ -251,8 +251,10 @@ class FeePlan(models.Model):
         require(math.isfinite(value) and value >= 0, 'Discount cannot be negative.')
         if self.discount_type == 'percent':
             require(value <= 100, 'Percentage discount cannot exceed 100%.')
-            value = money(cur, gross) * value / 100
-        discount = units(cur, value)
+            discount = int((Decimal(gross) * Decimal(str(value)) / 100).to_integral_value(ROUND_HALF_UP))
+        else:
+            require(value <= money(cur, gross), 'Discount exceeds the original fee.')
+            discount = units(cur, value)
         require(discount <= gross, 'Discount exceeds the original fee.')
         result = []
         for item, amount, reduction in zip(items, amounts, distribute(discount, amounts)):
@@ -311,7 +313,7 @@ class FeePlan(models.Model):
         self._validate()
         require(self.first_due and self.net > 0, 'Enter the first due date and a positive net amount.')
         total = units(self.currency_id, self.net)
-        each = units(self.currency_id, self.net / self.count)
+        each = (2 * total + self.count) // (2 * self.count)
         last = total - each * (self.count - 1)
         require(each > 0 and last > 0, 'Use fewer installments for this amount.')
         if self.installment_ids:
