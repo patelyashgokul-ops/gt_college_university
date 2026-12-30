@@ -6,7 +6,7 @@ from .test_allocation import AllocationCase
 class TestSubjectRequest(AllocationCase):
     def setUp(self):
         super().setUp()
-        self.first.write(dict(opens_at='2020-01-01 00:00:00', closes_at='2099-01-01 00:00:00'))
+        self.first.write(dict(change_reason='Controlled registration window', opens_at='2020-01-01 00:00:00', closes_at='2099-01-01 00:00:00'))
         self.intake = self.first._new('intake', name='Registration', code='REG', capacity=10, version='1',
                                       cohort='2026', program_id=self.bca.id, start_date='2026-01-01',
                                       end_date='2026-06-30')
@@ -74,10 +74,10 @@ class TestSubjectRequest(AllocationCase):
         with self.assertRaisesRegex(ValidationError, 'Active'):
             wizard.action_submit()
         self.term.enrollment_id._put(student_status='active')
-        self.first.write(dict(closes_at='2020-02-01 00:00:00'))
+        self.first.write(dict(change_reason='Controlled registration window', closes_at='2020-02-01 00:00:00'))
         with self.assertRaisesRegex(ValidationError, 'closed'):
             wizard.action_submit()
-        self.first.write(dict(closes_at='2099-01-01 00:00:00'))
+        self.first.write(dict(change_reason='Controlled registration window', closes_at='2099-01-01 00:00:00'))
         wizard.action_submit()
         self.assertEqual(term.stage, 'submitted')
 
