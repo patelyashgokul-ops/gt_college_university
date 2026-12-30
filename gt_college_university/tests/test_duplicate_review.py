@@ -267,6 +267,18 @@ class TestDuplicateReview(IdentityCase):
                 move_type='out_invoice', partner_id=e.partner_id.id, invoice_origin=e.name,
                 invoice_line_ids=[Command.create(dict(name=code, quantity=1, price_unit=100))]))
             e._new('fee', code='TUITION', term_id=term.id, enrollment_id=e.id, invoice_id=invoice.id)
+        # The same person can be active in one program while another is on hold.
+        for e in (first, second):
+            e.with_user(self.reg)._transition_status('activate', fields.Date.today(), 'Verified', e.status_version)
+        first.with_user(self.reg)._transition_status('hold', fields.Date.today(), 'First program only', first.status_version)
+        second.with_user(self.reg)._require_active()
+        self.assertEqual(first.student_status, 'hold')
+        self.assertEqual(second.student_status, 'active')
+        report = self.sessions.env['gt.cu.enrollment.report'].create(dict(status='hold'))
+        self.assertEqual(report.preview_ids, first)
+        self.assertEqual(load_workbook(BytesIO(report.file.content)).active['H6'].value, 'On Hold')
+        report.write(dict(status='active'))
+        self.assertEqual(report.preview_ids, second)
         profile = first.student_id.with_user(self.reg)
         profile.write(dict(phone='9999900022'))
         self.assertEqual(set(profile.registration_ids.ids), set((first | second).registration_ids.ids))
