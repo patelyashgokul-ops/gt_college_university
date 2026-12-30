@@ -148,3 +148,22 @@ class TestSubjectRequest(AllocationCase):
         self.assertEqual((term.registered, term._current()), (20, original))
         with self.assertRaises(ValidationError):
             term._choose('submit', other.line_ids.ids, 2)
+
+    def test_t80_and_department_scope(self):
+        web, _ = self.choices()
+        req = self.term._choose('submit', web, 0)
+        self.assertFalse(self.term.env['gt.cu.student'].with_user(self.portal)._portal_student(self.a))
+        with self.assertRaises(AccessError):
+            req.with_user(self.portal).read(['line_ids'])
+        self.grants.create(dict(user_id=self.officer.id, role='hod', department_id=self.com.id))
+        action = self.com.action_assign()
+        self.com.env[action['res_model']].with_context(**action['context']).create(
+            dict(user_id=self.officer.id)).action_confirm()
+        foreign = req.with_user(self.officer)
+        self.assertFalse(foreign.search([('id', '=', req.id)]))
+        with self.assertRaises(AccessError):
+            foreign.action_approve()
+        with self.assertRaises(AccessError):
+            foreign.action_return()
+        self.assertEqual(req.state, 'submitted')
+        self.assertFalse(self.term.subject_ids)

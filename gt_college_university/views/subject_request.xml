@@ -6,9 +6,9 @@
             <list create="0" edit="0" delete="0">
                 <field name="student_name"/><field name="enrollment_id"/><field name="semester_id"/>
                 <field name="stage"/><field name="selected"/><field name="registered"/><field name="earned"/>
-                <button name="action_recalculate" type="object" string="Recalculate" invisible="not stage"/>
-                <button name="action_select" type="object" string="Select Subjects" invisible="stage in ['submitted','approved']"/>
-                <button name="action_change" type="object" string="Request Change" invisible="stage != 'approved'"/>
+                <button groups="gt_college_university.group_registrar" name="action_recalculate" type="object" string="Recalculate" invisible="not stage"/>
+                <button groups="gt_college_university.group_registrar" name="action_select" type="object" string="Select Subjects" invisible="stage in ['submitted','approved']"/>
+                <button groups="gt_college_university.group_registrar" name="action_change" type="object" string="Request Change" invisible="stage != 'approved'"/>
             </list>
         </field>
     </record>
