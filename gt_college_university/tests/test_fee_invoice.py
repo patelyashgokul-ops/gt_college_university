@@ -13,8 +13,12 @@ class TestFeeInvoice(FeeCase):
     def setUp(self):
         super().setUp()
         company = self.year.company_id.sudo()
-        company.chart_template = 'generic_coa'
-        self.env['account.chart.template'].try_loading('generic_coa', company=company, install_demo=False)
+        receivable = self.env['account.account'].with_company(company).create(dict(
+            name='Fixture receivable', code='110033', account_type='asset_receivable',
+            company_ids=[Command.set(company.ids)], reconcile=True))
+        self.enrollment.partner_id.with_company(company).property_account_receivable_id = receivable
+        self.env['account.journal'].with_company(company).create(dict(
+            name='College sales', code='FEES', company_id=company.id, type='sale', default_account_id=self.account.id))
         self.actor = self.fees.env.user
         self.actor.sudo().write({'group_ids': [Command.link(self.env.ref('account.group_account_invoice').id)]})
         self.journal = self.fees.env['account.journal'].search([('type', '=', 'sale'),
@@ -22,6 +26,9 @@ class TestFeeInvoice(FeeCase):
         self.day = fields.Date.today()
         self.inr = self.env.ref('base.INR')
         self.inr.active = True
+        if self.inr != company.currency_id:
+            self.env['res.currency.rate'].create(dict(currency_id=self.inr.id, company_id=company.id,
+                                                       name=self.day, rate=80))
 
     def confirmed(self, amounts=(25000, 2000, 3000), count=1, discount=0):
         structure = self.structure(amounts, currency_id=self.inr.id)
@@ -132,6 +139,9 @@ class TestFeeInvoice(FeeCase):
         batch._generate()
         sem = batch.semester_ids[0]
         app = self.candidate(name='Second student')
+        company = self.year.company_id
+        app.sudo().partner_id.with_company(company).property_account_receivable_id = (
+            self.enrollment.partner_id.with_company(company).property_account_receivable_id)
         self.enrollment = app._new('enrollment', name='Test33', application_id=app.id, batch_id=batch.id,
                                    program_id=self.program.id, student_status='active', partner_id=app.partner_id.id)
         self.enrollment._new('student.term', name='Semester one', semester_id=sem.id,
