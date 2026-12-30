@@ -31,3 +31,5 @@ from . import student_status
 from . import student_import
 
 from . import subject_request
+
+from . import fee_plan
