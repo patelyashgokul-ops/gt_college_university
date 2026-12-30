@@ -39,6 +39,8 @@ class TestFeePlan(IdentityCase):
 
     def test_t43_confirm(self):
         s = self.structure()
+        keys = {i['key'] for i in self.fees.env['gt.cu.department'].college_overview()['items']}
+        self.assertTrue({'fee_structure', 'fee_plan'} <= keys)
         s.action_save()
         s.action_activate()
         p = self.plan(s, discount_type='percent', discount_value=10, evidence='Approval 43')
