@@ -15,7 +15,7 @@ class Registration(models.Model):
     subject_id = link('subject', required=False)
     allocation_line_id = link('allocation.line', required=False)
     _term_subject = models.Constraint('UNIQUE(student_term_id, subject_id)', 'Already registered for this subject.')
-    _origin = models.Constraint(
+    _registration_source = models.Constraint(
         'CHECK ((student_term_id IS NULL AND term_id IS NOT NULL AND line_id IS NOT NULL) OR '
         '(student_term_id IS NOT NULL AND subject_id IS NOT NULL AND allocation_line_id IS NOT NULL '
         'AND term_id IS NULL AND line_id IS NULL))', 'Select one registration source.')
