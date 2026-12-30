@@ -26,7 +26,7 @@ class StudentTerm(models.Model):
 
     request_ids = fields.One2many('gt.cu.subject.request', 'student_term_id', groups=REG)
     subject_ids = fields.One2many('gt.cu.registration', 'student_term_id', groups=REG)
-    student_name = fields.Char(related='enrollment_id.partner_id.name', groups=REG)
+    student_name = fields.Char('Student', related='enrollment_id.partner_id.name', groups=REG)
     registered = fields.Float(compute='_credits', groups=REG)
     earned = fields.Float(compute='_credits', groups=REG)
     selected = fields.Float(compute='_credits', groups=REG)
@@ -145,13 +145,13 @@ class SubjectRequest(models.Model):
     name = fields.Char(required=True)
     student_term_id = link('student.term', index=True)
     department_id = fields.Many2one(related='allocation_id.department_id', store=True)
-    student_name = fields.Char(related='student_term_id.enrollment_id.partner_id.name', store=True)
+    student_name = fields.Char('Student', related='student_term_id.enrollment_id.partner_id.name', store=True)
     allocation_id = link('allocation')
     line_ids = fields.Many2many('gt.cu.allocation.line', check_company=True)
     version = fields.Integer(required=True)
     selected = fields.Float('Selected credits')
-    registered = fields.Float('Registered credits', related='student_term_id.registered', compute_sudo=True)
-    earned = fields.Float('Earned credits', related='student_term_id.earned', compute_sudo=True)
+    registered = fields.Float('Registered credits', compute='_totals', compute_sudo=True)
+    earned = fields.Float('Earned credits', compute='_totals', compute_sudo=True)
     state = fields.Selection(STATES, required=True)
     submitted_by = fields.Many2one('res.users')
     submitted_at = fields.Datetime()
@@ -161,6 +161,12 @@ class SubjectRequest(models.Model):
     snapshot = fields.Json()
     comparison = fields.Text(compute='_compare')
     _version = models.Constraint('UNIQUE(student_term_id,version)', 'Selection version already exists.')
+
+    @api.depends('student_term_id.registered', 'student_term_id.earned')
+    def _totals(self):
+        for req in self:
+            req.registered = req.student_term_id.registered
+            req.earned = req.student_term_id.earned
 
     def _compare(self):
         for req in self:
