@@ -24,3 +24,5 @@ from . import test_merit_publication
 from . import test_confirmation
 
 from . import test_student_profile
+
+from . import test_student_status
