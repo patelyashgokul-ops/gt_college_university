@@ -234,6 +234,10 @@ class TestDuplicateReview(IdentityCase):
         self.assertEqual(second._available(), 0)
         self.assertEqual(self.env['res.partner'].search_count([]), before)
 
+        report = self.sessions.env['gt.cu.enrollment.report'].create(dict(program_id=original.program_id.id))
+        self.assertEqual(report.preview_ids, original)
+        report.write(dict(program_id=enrollment.program_id.id))
+        self.assertEqual(report.preview_ids, enrollment)
         self._check_t38_records(original.sudo(), enrollment.sudo())
 
     def _check_t38_records(self, first, second):
