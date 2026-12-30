@@ -1,0 +1,102 @@
+<odoo>
+    <record id="student_list" model="ir.ui.view">
+        <field name="name">gt.cu.student.list</field>
+        <field name="model">gt.cu.student</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" import="0">
+                <field name="name"/>
+                <field name="partner_id" string="Student"/>
+                <field name="enrollment_ids" widget="many2many_tags" string="Enrollments"/>
+                <field name="company_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="student_search" model="ir.ui.view">
+        <field name="name">gt.cu.student.search</field>
+        <field name="model">gt.cu.student</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Student" filter_domain="['|',('name','ilike',self),('partner_id.name','ilike',self)]"/>
+                <field name="enrollment_ids" string="Enrollment" filter_domain="[('enrollment_ids.name','ilike',self)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="student_action" model="ir.actions.act_window">
+        <field name="name">Student Directory</field>
+        <field name="res_model">gt.cu.student</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html"><p>Confirm an accepted admission offer to create a student.</p></field>
+    </record>
+    <menuitem id="go_students" parent="menu_students" action="student_action" sequence="10"
+              groups="group_registrar,group_admissions"/>
+    <record id="enrollment_identity_list" model="ir.ui.view">
+        <field name="name">gt.cu.enrollment.list.identity</field>
+        <field name="model">gt.cu.enrollment</field>
+        <field name="inherit_id" ref="view_enrollment_list"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="before"><field name="student_id"/></field>
+            <field name="program_id" position="after">
+                <field name="batch_id"/>
+                <field name="admission_date"/>
+            </field>
+        </field>
+    </record>
+    <record id="enrollment_identity_form" model="ir.ui.view">
+        <field name="name">gt.cu.enrollment.form.identity</field>
+        <field name="model">gt.cu.enrollment</field>
+        <field name="inherit_id" ref="view_enrollment_form"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="before"><field name="student_id"/></field>
+            <field name="program_id" position="after">
+                <field name="application_id"/>
+                <field name="batch_id"/>
+                <field name="term_ids" widget="many2many_tags" options="{'no_open':True}"/>
+                <field name="admission_date"/>
+                <field name="seat_number"/>
+                <field name="active"/>
+            </field>
+        </field>
+    </record>
+    <record id="enrollment_report_form" model="ir.ui.view">
+        <field name="name">gt.cu.enrollment.report.form</field>
+        <field name="model">gt.cu.enrollment.report</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <group>
+                        <field name="company_id" readonly="1"/>
+                        <field name="program_id" options="{'no_create':True}"/>
+                        <field name="batch_id" domain="[('program_id','=',program_id)] if program_id else []"
+                               options="{'no_create':True}"/>
+                    </group>
+                    <group>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                        <field name="status"/>
+                    </group>
+                </group>
+                <group><field name="total" string="Matching enrollments"/></group>
+                <div class="alert alert-info" invisible="total">No enrollments match these filters.</div>
+                <field name="preview_ids" invisible="not total" nolabel="1">
+                    <list create="0" edit="0" delete="0" limit="15">
+                        <field name="student_id"/><field name="partner_id" string="Student"/>
+                        <field name="name" string="Enrollment"/><field name="program_id"/>
+                        <field name="batch_id"/><field name="admission_date"/><field name="active"/>
+                    </list>
+                </field>
+                <footer>
+                    <button type="object" name="action_export" string="Export XLSX" class="btn-primary" invisible="not total"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="enrollment_report_action" model="ir.actions.act_window">
+        <field name="name">R09 Student Enrollment Report</field>
+        <field name="res_model">gt.cu.enrollment.report</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="go_enrollment_report" parent="menu5" action="enrollment_report_action"
+              groups="group_registrar" sequence="9"/>
+</odoo>

@@ -15,6 +15,7 @@
     'license': 'OPL-1',
     'price': 449.0,
     'currency': 'USD',
+    'external_dependencies': {'python': ['xlsxwriter']},
     'depends': ['base', 'web', 'mail', 'account', 'base_report_wkhtmltox', 'website'],
     'data': [
         'security/groups.xml', 'security/ir.access.csv',
