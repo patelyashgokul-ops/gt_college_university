@@ -45,3 +45,5 @@ from . import result_release
 from . import reexam
 from . import correction
 from . import progression
+
+from . import documents
