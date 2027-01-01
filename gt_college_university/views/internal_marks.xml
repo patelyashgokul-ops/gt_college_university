@@ -27,7 +27,7 @@
                     <p><strong t-out="dict(sheet._fields['state'].selection)[sheet.state]"/> &#183; Revision <t t-out="sheet.version"/>
                         &#183; Assessments <t t-out="sheet._maximum()"/> / <t t-out="sheet.maximum"/></p>
                     <p t-if="sheet.reason">Review note: <t t-out="sheet.reason"/></p>
-                    <p t-if="sheet.approved_by">Locked by <t t-out="sheet.approved_by.name"/> on <t t-out="sheet.approved_at"/> UTC</p>
+                    <p t-if="sheet.approved_by">Locked by <t t-out="sheet.approved_by.name"/> on <t t-out="sheet.approved_at.strftime('%Y-%m-%d %H:%M:%S')"/> UTC</p>
                 </t>
                 <form t-if="periods and (not sheet or (edit and sheet._maximum() &lt; sheet.maximum))" method="post" class="panel controls">
                     <input type="hidden" name="csrf_token" t-att-value="csrf"/>
@@ -85,10 +85,17 @@
                         </div>
                     </form>
                     <h2>Revision history</h2>
-                    <p t-foreach="sheet.revision_ids" t-as="rev">
+                    <details t-foreach="sheet.revision_ids.sorted('version', reverse=True)" t-as="rev"><summary>
                         <strong>#<t t-out="rev.version"/> <t t-out="rev.event"/></strong>
-                        &#183; <t t-out="rev.actor_id.name"/> &#183; <t t-out="rev.create_date"/> UTC
-                    </p>
+                        &#183; <t t-out="rev.actor_id.name"/> &#183; <t t-out="rev.create_date.strftime('%Y-%m-%d %H:%M:%S')"/> UTC
+                        </summary>
+                        <div t-foreach="rev.snapshot['components']" t-as="component">
+                            <strong><t t-out="component[1]"/> / <t t-out="component[2]"/></strong>
+                            <div t-foreach="rev.snapshot['marks']" t-as="score">
+                                <t t-if="score[1] == component[0]">Registration #<t t-out="score[0]"/> &#183; <t t-out="score[2] or 'Blank'"/> (<t t-out="score[3]"/>)</t>
+                            </div>
+                        </div>
+                    </details>
                 </t>
             </main>
         </body>

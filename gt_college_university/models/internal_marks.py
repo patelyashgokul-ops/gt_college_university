@@ -126,7 +126,8 @@ class InternalSheet(models.Model):
         updates = []
         for reg, aid, value in entries:
             key = (reg, aid)
-            require(key in valid and key not in seen, 'Unknown or duplicate registration or assessment.')
+            require(key in valid and key not in seen,
+                    f'Unknown or duplicate registration {reg} or assessment {aid}.')
             seen.add(key)
             raw = value.strip()
             require(len(raw) <= 32, 'Enter a short numeric mark.')

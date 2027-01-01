@@ -24,7 +24,7 @@ article input { width: 104px; }
 button { background: #00675f; color: white; border: 1px solid #00675f; font-weight: 600; cursor: pointer; }
 .secondary { background: white; color: #00675f; }
 .actions { position: sticky; bottom: 0; background: #f4f6f9; padding: 10px 0; }
-.bad, details { color: #982711; }
+.bad, details[role="alert"] { color: #982711; }
 [aria-invalid="true"] { border-color: #ae311d; background: #fff5f0; }
 .errors { max-height: 150px; overflow: auto; }
 [role="status"] { color: #00675f; font-weight: 600; }
@@ -36,3 +36,4 @@ button { background: #00675f; color: white; border: 1px solid #00675f; font-weig
     .actions button { flex: 1; padding: 6px; font-size: 13px; }
     .row { gap: 10px; }
 }
+summary { cursor: pointer; }

@@ -52,7 +52,7 @@ class Marks(http.Controller):
                         _, reg, aid = key.split('_')
                         entries.append((int(reg), int(aid), raw))
                 errors = sheet._save(version, entries, action)
-                message = 'Submitted for independent review.' if sheet.state == 'submitted' else 'Draft saved.'
+                return request.redirect(f'/college/marks/{sheet.id}?saved={sheet.version}', code=303)
             except AccessError:
                 raise request.not_found()
             except ValueError:
@@ -69,6 +69,12 @@ class Marks(http.Controller):
             if sheet.state in ('submitted', 'locked'):
                 roster = sheet.mark_ids.sudo().registration_id.sorted('id')
             rows = sheet._grid(roster)
+            if request.httprequest.method == 'GET' and params.get('saved') == str(sheet.version):
+                if sheet.state == 'submitted':
+                    message = 'Submitted for independent review.'
+                elif edit:
+                    message = 'Draft saved.'
+                    errors = sheet._errors(roster)
         else:
             periods = periods.filtered(lambda p: p.line_id not in sheets.line_id)
         response = request.render('gt_college_university.internal_page', dict(
