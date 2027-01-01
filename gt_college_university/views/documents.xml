@@ -1,0 +1,111 @@
+<odoo>
+    <record id="release_issue_form" model="ir.ui.view">
+        <field name="name">Issue semester marksheet</field><field name="model">gt.cu.result.release</field>
+        <field name="inherit_id" ref="result_release_form"/>
+        <field name="arch" type="xml"><header position="inside">
+            <button name="action_marksheet" type="object" string="Semester Marksheet" groups="gt_college_university.group_examiner"/>
+        </header></field>
+    </record>
+    <record id="academic_document_form" model="ir.ui.view">
+        <field name="name">Issued document</field><field name="model">gt.cu.academic.document</field>
+        <field name="arch" type="xml">
+            <form edit="0" create="0" delete="0">
+                <header>
+                    <button name="action_download" type="object" string="Download PDF" class="btn-primary"/>
+                    <button name="action_download" type="object" string="Reprint"/>
+                </header>
+                <sheet><h2><field name="name"/></h2>
+                    <group><group><field name="kind"/><field name="enrollment_id"/><field name="period"/>
+                        <field name="mode" invisible="not mode"/><field name="release_id" invisible="not release_id"/></group>
+                        <group><field name="version"/><field name="prior_id"/><field name="issuer_id"/><field name="issued_at"/></group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="academic_document_list" model="ir.ui.view">
+        <field name="name">Issued documents</field><field name="model">gt.cu.academic.document</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name"/><field name="kind"/><field name="enrollment_id"/><field name="period"/>
+                <field name="mode"/><field name="version"/><field name="issued_at"/>
+                <button name="action_download" type="object" string="Download PDF"/>
+            </list>
+        </field>
+    </record>
+    <record id="document_wizard_form" model="ir.ui.view">
+        <field name="name">Prepare document</field><field name="model">gt.cu.document.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="kind" readonly="1" force_save="1"/>
+                    <field name="release_id" readonly="1" force_save="1" invisible="kind != 'semester'"/>
+                    <field name="enrollment_id" invisible="kind == 'semester'" required="kind != 'semester'" context="{'active_test': False}" options="{'no_create':True}"/>
+                    <field name="mode" invisible="kind != 'transcript'" required="kind == 'transcript'"/>
+                    <field name="final" invisible="kind not in ['transcript','consolidated']"/>
+                    <field name="year_id" invisible="kind not in ['card','certificate']" options="{'no_create':True}"/>
+                    <field name="purpose" invisible="kind not in ['card','certificate']"/>
+                    <field name="valid_until" invisible="kind not in ['card','certificate']"/>
+                </group>
+                <footer>
+                    <button name="action_preview" type="object" string="Preview"/>
+                    <button name="action_issue" type="object" string="Issue Semester Marksheet" invisible="kind != 'semester'" class="btn-primary"/>
+                    <button name="action_issue" type="object" string="Issue Consolidated Marksheet" invisible="kind != 'consolidated'" class="btn-primary"/>
+                    <button name="action_issue" type="object" string="Issue Transcript" invisible="kind != 'transcript'" class="btn-primary"/>
+                    <button name="action_issue" type="object" string="Issue ID Card" invisible="kind != 'card'" class="btn-primary"/>
+                    <button name="action_issue" type="object" string="Issue Certificate" invisible="kind != 'certificate'" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="act_documents" model="ir.actions.act_window">
+        <field name="name">Issued Records</field><field name="res_model">gt.cu.academic.document</field><field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="go_documents" parent="menu5" action="act_documents" groups="group_registrar,group_examiner" sequence="27"/>
+    <menuitem id="menu_document_transcripts" parent="menu5" name="Transcripts" groups="group_registrar" sequence="25"/>
+    <menuitem id="menu_certificates" parent="menu_students" name="Certificates" groups="group_registrar" sequence="80"/>
+    <record id="prepare_transcript" model="ir.actions.act_window">
+        <field name="name">Academic Transcript</field>
+        <field name="res_model">gt.cu.document.wizard</field><field name="view_mode">form</field>
+        <field name="target">new</field><field name="context">{'default_kind':'transcript'}</field>
+    </record>
+    <menuitem id="go_prepare_transcript" parent="menu_document_transcripts" action="prepare_transcript" groups="group_registrar"/>
+    <record id="prepare_consolidated" model="ir.actions.act_window">
+        <field name="name">Consolidated Marksheet</field>
+        <field name="res_model">gt.cu.document.wizard</field><field name="view_mode">form</field>
+        <field name="target">new</field><field name="context">{'default_kind':'consolidated'}</field>
+    </record>
+    <menuitem id="go_prepare_consolidated" parent="menu_document_transcripts" action="prepare_consolidated" groups="group_registrar"/>
+    <record id="prepare_card" model="ir.actions.act_window">
+        <field name="name">Student ID Card</field>
+        <field name="res_model">gt.cu.document.wizard</field><field name="view_mode">form</field>
+        <field name="target">new</field><field name="context">{'default_kind':'card'}</field>
+    </record>
+    <menuitem id="go_prepare_card" parent="menu_certificates" action="prepare_card" groups="group_registrar"/>
+    <record id="prepare_certificate" model="ir.actions.act_window">
+        <field name="name">Bonafide Certificate</field>
+        <field name="res_model">gt.cu.document.wizard</field><field name="view_mode">form</field>
+        <field name="target">new</field><field name="context">{'default_kind':'certificate'}</field>
+    </record>
+    <menuitem id="go_prepare_certificate" parent="menu_certificates" action="prepare_certificate" groups="group_registrar"/>
+    <template id="transcript_link" inherit_id="my_student_profile">
+        <xpath expr="//h1" position="after">
+            <a t-if="profile" class="btn btn-outline-primary mb-3 me-2" href="/my/studies/transcript">My Transcript</a>
+        </xpath>
+    </template>
+    <template id="my_transcript" name="My Transcript">
+        <t t-call="website.layout">
+            <div class="container py-4">
+                <a href="/my/studies">My Studies</a>
+                <h1 class="mt-3">My Transcript</h1>
+                <p t-if="not files">No released documents.</p>
+                <article t-foreach="files" t-as="f" class="border rounded p-3 mb-3">
+                    <h2 class="h5" t-out="f['title']"/>
+                    <p class="text-break"><strong t-out="f['name']"/><br/><t t-out="f['period']"/> &#183; <t t-out="f['date']"/></p>
+                    <a class="btn btn-primary" t-att-href="'/college/record/%s' % f['id']">Download PDF</a>
+                </article>
+            </div>
+        </t>
+    </template>
+</odoo>
