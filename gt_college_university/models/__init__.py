@@ -39,3 +39,4 @@ from . import settlement
 from . import internal_marks
 from . import exam_schedule
 from . import exam_entry
+from . import semester_result

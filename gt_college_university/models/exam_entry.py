@@ -82,7 +82,7 @@ class ExamForm(models.Model):
             if not reg:
                 status = ('No approved subject registration' if s.kind == 'regular'
                           else 'An approved subject and matching active backlog are required')
-            elif s.kind != 'regular' and (s.rules_id.no_repeats or len(reg.attempt_ids) >= s.rules_id.repeat_limit + 1):
+            elif s.kind != 'regular' and (s.rules_id.no_repeats or len(reg.attempt_ids.filtered("counts")) >= s.rules_id.repeat_limit + 1):
                 status = 'Repeat limit reached'
             else:
                 choices[code.upper()] = (slot, reg)

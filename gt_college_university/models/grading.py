@@ -108,7 +108,7 @@ class Grading(models.Model):
         snapshot = self._snapshot_scale()
         decision = self._decision(internal, external, absent=absent)
         result = dict(decision, scale=snapshot, grade=None, points=None, band_id=None)
-        if decision['outcome'] == 'deferred':
+        if decision['outcome'] in ('blocked', 'deferred'):
             return result
         # Component failures and counted absences take the failure band, retaining the actual total.
         score = decision['total'] if decision['outcome'] == 'passed' else 0
