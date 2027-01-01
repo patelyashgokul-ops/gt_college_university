@@ -1,6 +1,6 @@
 <odoo>
     <record id="academic_document_report" model="ir.actions.report">
-        <field name="name">Academic document</field><field name="model">gt.cu.document.wizard</field>
+        <field name="name">Academic document</field><field name="model">gt.cu.record.issue.wizard</field>
         <field name="report_type">qweb-pdf-wkhtmltopdf</field><field name="paperformat_id" ref="paper_transcript"/>
         <field name="report_name">gt_college_university.academic_document_pdf</field>
         <field name="group_ids" eval="[Command.link(ref('base.group_system'))]"/>
@@ -24,7 +24,7 @@
             .identity{border:2px solid #176765;padding:20px;width:530px;border-radius:15px}
             .photo{float:right;width:105px;max-height:135px;margin-left:12px}
         </style></head><body><main>
-            <div t-foreach="docs" t-as="w" class="article" data-oe-model="gt.cu.document.wizard" t-att-data-oe-id="w.id">
+            <div t-foreach="docs" t-as="w" class="article" data-oe-model="gt.cu.record.issue.wizard" t-att-data-oe-id="w.id">
                 <t t-set="d" t-value="w.payload"/>
                 <div t-att-class="'page record identity' if d['kind']=='card' else 'page record'">
                     <div class="top">

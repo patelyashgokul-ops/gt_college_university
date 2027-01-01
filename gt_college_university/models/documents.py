@@ -58,12 +58,12 @@ class Release(models.Model):
     def action_marksheet(self):
         self._authorize('examiner')
         return dict(type='ir.actions.act_window', name='Semester Marksheet', target='new',
-                    res_model='gt.cu.document.wizard', views=[(False, 'form')],
+                    res_model='gt.cu.record.issue.wizard', views=[(False, 'form')],
                     context=dict(default_kind='semester', default_release_id=self.id))
 
 
 class DocumentWizard(models.TransientModel):
-    _name = 'gt.cu.document.wizard'
+    _name = 'gt.cu.record.issue.wizard'
     _inherit = 'gt.cu.wizard'
     _description = 'Prepare academic record'
 
@@ -143,7 +143,9 @@ class DocumentWizard(models.TransientModel):
             ticket = term.subject_ids.attempt_ids.entry_id.form_id.ticket_ids.sorted('id')[:1]
             lines = []
             for line in rel.snapshot['lines']:
-                for item in line['history']:
+                # Earlier releases stored a single sitting directly on the published line.
+                history = line.get('history') or [dict(line, number=line['sitting'])]
+                for item in history:
                     effective = item['revision'] == line['revision']
                     if not effective and not (self.kind == 'transcript' and self.mode == 'all'):
                         continue

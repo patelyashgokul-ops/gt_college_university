@@ -37,7 +37,7 @@ class AcademicRecords(http.Controller):
 
     @http.route('/college/record-preview/<int:wid>', type='http', auth='user', website=True, methods=['GET'], sitemap=False)
     def preview(self, wid, **kw):
-        wizard = request.env['gt.cu.document.wizard'].browse(wid).exists()
+        wizard = request.env['gt.cu.record.issue.wizard'].browse(wid).exists()
         if not wizard:
             raise request.not_found()
         try:

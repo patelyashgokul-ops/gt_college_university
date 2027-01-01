@@ -43,3 +43,4 @@ from . import test_breakdown
 from . import test_reexam
 from . import test_correction
 from . import test_progression
+from . import test_documents

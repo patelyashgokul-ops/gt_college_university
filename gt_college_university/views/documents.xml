@@ -33,8 +33,8 @@
             </list>
         </field>
     </record>
-    <record id="document_wizard_form" model="ir.ui.view">
-        <field name="name">Prepare document</field><field name="model">gt.cu.document.wizard</field>
+    <record id="record_issue_wizard_form" model="ir.ui.view">
+        <field name="name">Prepare document</field><field name="model">gt.cu.record.issue.wizard</field>
         <field name="arch" type="xml">
             <form>
                 <group>
@@ -67,25 +67,25 @@
     <menuitem id="menu_certificates" parent="menu_students" name="Certificates" groups="group_registrar" sequence="80"/>
     <record id="prepare_transcript" model="ir.actions.act_window">
         <field name="name">Academic Transcript</field>
-        <field name="res_model">gt.cu.document.wizard</field><field name="view_mode">form</field>
+        <field name="res_model">gt.cu.record.issue.wizard</field><field name="view_mode">form</field>
         <field name="target">new</field><field name="context">{'default_kind':'transcript'}</field>
     </record>
     <menuitem id="go_prepare_transcript" parent="menu_document_transcripts" action="prepare_transcript" groups="group_registrar"/>
     <record id="prepare_consolidated" model="ir.actions.act_window">
         <field name="name">Consolidated Marksheet</field>
-        <field name="res_model">gt.cu.document.wizard</field><field name="view_mode">form</field>
+        <field name="res_model">gt.cu.record.issue.wizard</field><field name="view_mode">form</field>
         <field name="target">new</field><field name="context">{'default_kind':'consolidated'}</field>
     </record>
     <menuitem id="go_prepare_consolidated" parent="menu_document_transcripts" action="prepare_consolidated" groups="group_registrar"/>
     <record id="prepare_card" model="ir.actions.act_window">
         <field name="name">Student ID Card</field>
-        <field name="res_model">gt.cu.document.wizard</field><field name="view_mode">form</field>
+        <field name="res_model">gt.cu.record.issue.wizard</field><field name="view_mode">form</field>
         <field name="target">new</field><field name="context">{'default_kind':'card'}</field>
     </record>
     <menuitem id="go_prepare_card" parent="menu_certificates" action="prepare_card" groups="group_registrar"/>
     <record id="prepare_certificate" model="ir.actions.act_window">
         <field name="name">Bonafide Certificate</field>
-        <field name="res_model">gt.cu.document.wizard</field><field name="view_mode">form</field>
+        <field name="res_model">gt.cu.record.issue.wizard</field><field name="view_mode">form</field>
         <field name="target">new</field><field name="context">{'default_kind':'certificate'}</field>
     </record>
     <menuitem id="go_prepare_certificate" parent="menu_certificates" action="prepare_certificate" groups="group_registrar"/>
