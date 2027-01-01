@@ -36,3 +36,4 @@ from . import test_fee_plan
 from . import test_fee_invoice
 from . import test_settlement
 from . import test_internal_marks
+from . import test_exam_schedule

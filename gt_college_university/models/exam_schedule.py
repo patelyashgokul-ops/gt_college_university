@@ -50,7 +50,21 @@ class ExamSession(models.Model):
 
     def _available(self):
         for s in self:
+            s.rules_id.check_access('read')
             s.available = ', '.join(sorted(set(s.rules_id.sudo().policy_id.approved_ids.line_ids.mapped('code'))))
+
+    @api.model_create_multi
+    @atomic
+    def create(self, vals_list):
+        for vals in vals_list:
+            rules = self.env['gt.cu.exam.rules'].browse(vals.get('rules_id'))
+            rules._authorize('examiner')
+            rules._lock()
+            require(not self.search_count([('rules_id', '=', rules.id), ('kind', '=', vals.get('kind', 'regular')),
+                                           ('exam_start', '=', vals.get('exam_start')),
+                                           ('exam_end', '=', vals.get('exam_end'))]),
+                    'Duplicate examination session.')
+        return super().create(vals_list)
 
     def _validate(self):
         super()._validate()

@@ -8,7 +8,7 @@ from .test_subject import DEMO
 _logger = logging.getLogger(__name__)
 
 
-class TestInternalMarks(ExamRulesCase):
+class MarksCase(ExamRulesCase):
     prepare = test_policy_activation.TestPolicyActivation.prepare
     choices = test_policy_activation.TestPolicyActivation.choices
     student = test_subject_request.TestSubjectRequest.student
@@ -35,6 +35,8 @@ class TestInternalMarks(ExamRulesCase):
         return [(reg.id, a.id, str(v)) for reg, row in zip(sheet._roster(), values)
                 for a, v in zip(sheet.assessment_ids, row if isinstance(row, list) else [row])]
 
+
+class TestInternalMarks(MarksCase):
     def test_t11_t12(self):
         self.register(1)
         totals = []
