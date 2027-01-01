@@ -123,11 +123,31 @@ class Entry(models.Model):
                 and all(m.status == 'entered' and 0 <= int(m.raw) <= m.assessment_id.maximum for m in marks),
                 f'{self.code} - incomplete internal evidence.')
         internal = sum(int(m.raw) for m in marks)
+        extra = {}
+        if e.session_id.kind != 'regular':
+            r = e.reexam_id
+            require(r and r.state == 'registered' and r.entry_id == e and r.registration_id == reg
+                    and r.source_id == reg.effective_id and reg.backlog and not reg.effective_id.passed
+                    and r.schedule_id == e.session_id.release_id, 'Review the re-exam source and registration.')
+            if rule.carry == 'carry':
+                source = r.source_marks
+                require(r.carry and source == r.source_id.attempt_id.entry_id.source
+                        and source['sheet'] == sheet.id and source['version'] == sheet.version
+                        and source['internal'] == internal == r.source_id.internal
+                        and source['cells'] == [[m.id, m.raw] for m in marks], 'Review changed carry evidence.')
+                extra = dict(carry_revision=r.source_id.id)
+            else:
+                fresh = e.env['gt.cu.repeat.mark'].search([('application_id', '=', r.id)])
+                fresh._lock()
+                require(fresh and fresh.state == 'locked' and fresh.approved_by and not r.carry,
+                        'Require new HOD-approved internal marks before submission.')
+                internal = int(fresh.raw)
+                extra = dict(new_mark=fresh.id, approved_by=fresh.approved_by.id)
         require(internal <= rule.internal_max and self.attendance, f'{self.code} - check attendance and internals.')
         absent = self.attendance == 'absent'
         external = None if absent else self._parse(self.external)
         decision = rule._grade(internal, external, absent=absent)
-        return dict(decision, internal=internal, external=external, absent=absent, sheet=sheet.id,
+        return dict(decision, **extra, internal=internal, external=external, absent=absent, sheet=sheet.id,
                     version=sheet.version, cells=[[m.id, m.raw] for m in marks], registration=reg.id,
                     code=self.code, subject=reg.allocation_line_id.name, credits=reg.credits,
                     entry=self.id, release=e.session_id.release_id.id, date=str(e.paper_id.day))
@@ -151,7 +171,7 @@ class Entry(models.Model):
             attempt = self._new('attempt', registration_id=reg.id, entry_id=self.id,
                                 name=f'{self.enrollment_number} / {self.code} / {number}', number=number,
                                 session_id=self.session_id.id, sitting_date=self.paper_id.day,
-                                recorded_by=self.env.uid, counts=data['counts'])
+                                recorded_by=self.env.uid, counts=data['counts'], carry_id=data.get('carry_revision'))
         require(attempt.sitting_date == self.paper_id.day and attempt.counts == data['counts'],
                 'The sitting has changed. Review the exam date and attendance.')
         attempt._put(internal=str(data['internal']), written=self.external, absent=data['absent'], state='submitted')
@@ -179,6 +199,11 @@ class ExamForm(models.Model):
                                                    ('company_id', '=', f.company_id.id)])
         regs._lock()
         missing, rows = [], []
+        if s.kind != 'regular':
+            require(term.published_id and all(e.reexam_id for e in entries), 'Review the original term release.')
+            require(set(regs.ids) == {x['registration'] for x in term.published_id.snapshot['lines']},
+                    'Review changed semester registrations.')
+            regs = entries.registration_id
         for reg in regs:
             entry = entries.filtered(lambda e: e.registration_id == reg)
             if not entry or entry.mark_state != 'submitted':
@@ -200,15 +225,17 @@ class ExamForm(models.Model):
         term, rows, missing = self._collect()
         require(not missing, 'Missing submitted papers - ' + missing)
         previous = term.env['gt.cu.semester.result'].search([('student_term_id', '=', term.id)], limit=1)
-        if previous and previous.state != 'returned':
+        if previous and previous.state not in ('returned', 'published'):
             require(previous.form_id == self and previous.snapshot == rows, 'Review the existing semester result.')
+            return previous.with_env(self.env)._open()
+        if previous.state == 'published' and previous.form_id == self:
             return previous.with_env(self.env)._open()
         version = (previous.version or 0) + 1
         scale = rows[0]['scale']
         scored = [r for r in rows if r['total'] is not None]
         result = self._new('semester.result', form_id=self.id, student_term_id=term.id,
                            name=f'{self.number} / {self.student_name} / {self.session_id.name} / v{version}',
-                           version=version, author_id=self.env.uid, snapshot=rows,
+                           version=version, author_id=self.env.uid, snapshot=rows, baseline_id=term.published_id.id,
                            policy_details=json.dumps(scale, indent=2),
                            absences=len(rows) - len(scored), internal=sum(r['internal'] for r in scored),
                            external=sum(r['external'] for r in scored),
@@ -227,6 +254,8 @@ class ExamForm(models.Model):
                             supersedes_id=entry.result_id.id)
             entry._put(result_id=rev.id)
             entry.attempt_id._put(pending_id=rev.id)
+        if self.session_id.kind != 'regular':
+            result._put(**result._repeat_totals())
         self._audit('Calculated semester result', previous.id, result.id)
         return result.with_env(self.env)._open()
 
@@ -266,7 +295,23 @@ class SemesterResult(models.Model):
             result._authorize('registrar')
             require(result.state in ('submitted', 'approved'), 'Select a pending review.')
 
+    baseline_id = link('result.release', required=False)
+
+    def _repeat_totals(self):
+        term = self.student_term_id
+        require(self.baseline_id == term.published_id, 'Prior release changed. Review the candidate again.')
+        rows = self._projection()['terms'][term.id]['rows']
+        scored = [x['selected'] for x in rows if x['selected'] and x['selected']['total'] is not None]
+        revisions = self.env['gt.cu.result.revision'].browse([x['revision'] for x in scored])
+        return dict(internal=sum(revisions.mapped('internal')), external=sum(revisions.mapped('written')),
+                    total=sum(revisions.mapped('total')), passes=sum(revisions.mapped('passed')),
+                    maximum=sum(x['policy']['internal_max'] + x['policy']['external_max'] for x in scored),
+                    absences=len(rows)-len(scored))
+
     def _verify(self):
+        if self.sudo().form_id.session_id.kind != 'regular':
+            require(all(self[k] == v for k, v in self.sudo()._repeat_totals().items()),
+                    'Review changed re-exam totals.')
         f = self.sudo().form_id
         f._guard()
         term, rows, missing = f._collect()

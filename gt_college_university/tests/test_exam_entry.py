@@ -146,8 +146,9 @@ class TestExamEntry(EntryCase):
         with self.assertRaisesRegex(ValidationError, 'active enrollment'):
             f.action_register()
         self.e._put(student_status='active')
-        f.action_register()
-        self.assertEqual(f.entry_ids.code, 'MAT101')
+        with self.assertRaisesRegex(ValidationError, 'backlog application'):
+            f.action_register()
+        self.assertFalse(f.entry_ids)
         self.assertFalse(reg.attempt_ids)
 
     def test_conflicts(self):

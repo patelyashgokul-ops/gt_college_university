@@ -47,8 +47,8 @@ class Scope(models.AbstractModel):
             prefix = 'attempt_id.' if name == 'result.revision' else ''
             terms = grants.term_id.filtered('active').ids
             return Domain(TERM[name], 'in', terms) | Domain(prefix + 'entry_id.session_id.rules_id.term_id', 'in', terms)
-        if name in ('internal.sheet', 'assessment', 'internal.mark', 'internal.revision'):
-            path = '' if name == 'internal.sheet' else 'sheet_id.'
+        if name in ('internal.sheet', 'assessment', 'internal.mark', 'internal.revision', 'repeat.mark'):
+            path = '' if name in ('internal.sheet', 'repeat.mark') else 'sheet_id.'
             if role == 'hod':
                 return Domain(path + 'line_id.allocation_id.department_id', 'in', grants._headed().ids)
             if role == 'faculty':
@@ -56,7 +56,7 @@ class Scope(models.AbstractModel):
                 lines = periods.sudo().browse(periods._personal_ids()).line_id
                 return Domain(path + 'line_id', 'in', lines.ids)
             return Domain.FALSE
-        if name in ('exam.session', 'exam.paper', 'exam.release', 'exam.form', 'exam.entry', 'hall.ticket'):
+        if name in ('exam.session', 'exam.paper', 'exam.release', 'exam.form', 'exam.entry', 'hall.ticket', 'reexam'):
             path = '' if name == 'exam.session' else 'session_id.'
             if role == 'examiner':
                 return Domain(path + 'rules_id.term_id', 'in', grants.term_id.filtered('active').ids)

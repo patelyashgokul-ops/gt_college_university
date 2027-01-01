@@ -142,6 +142,8 @@ class SemesterResult(models.Model):
             rev = self.env['gt.cu.result.revision'].browse(source['revision'])
             lines.append(dict(code=item['code'], subject=item['title'], registration=item['registration'],
                               revision=rev.id, attempt=rev.attempt_id.id, sitting=source['number'],
+                              history=[dict(number=a['number'], total=a['total'], grade=a['grade'],
+                                            effective=a == pick, revision=a['revision']) for a in item['attempts']],
                               source=rev.semester_result_id.id, outcome=rev.outcome, credits=item['registered'],
                               earned=item['earned'], weighted=item['weighted'], grade=rev.grade or '-',
                               points=rev.points if pick else '-', internal=rev.internal,
@@ -156,7 +158,10 @@ class SemesterResult(models.Model):
     def _verify_marks(self):
         rows = {row['attempt']: row for row in self.snapshot}
         scored = [row for row in rows.values() if row['total'] is not None]
-        require(len(rows) == len(self.line_ids) and self.absences == len(rows) - len(scored)
+        if self.form_id.session_id.kind != 'regular':
+            require(len(rows) == len(self.line_ids), 'Check the changed papers.')
+        else:
+            require(len(rows) == len(self.line_ids) and self.absences == len(rows) - len(scored)
                 and self.passes == sum(r['outcome'] == 'passed' for r in scored)
                 and self.internal == sum(r['internal'] for r in scored)
                 and self.external == sum(r['external'] for r in scored)
@@ -206,10 +211,13 @@ class SemesterResult(models.Model):
                               published_at=now, publisher_id=self.env.uid, reviewer_id=result.reviewed_by.id,
                               snapshot=summary, breakdown=result._render_breakdown(data))
         for line in result.line_ids:
+            if line.attempt_id.entry_id.reexam_id:
+                line.attempt_id.entry_id.reexam_id._put(state='completed')
             line._put(state='published', published_at=now)
             line.attempt_id._put(state='published', pending_id=False, current_id=line.id)
         for row in data['terms'][term.id]['rows']:
-            regs.browse(row['registration'])._post_obligation(release, row)
+            if row['registration'] in result.line_ids.attempt_id.registration_id.ids:
+                regs.browse(row['registration'])._post_obligation(release, row)
         result.env['gt.cu.exam.session']._conflicts(result.company_id)
         term._put(published_id=release.id)
         enrollment._put(latest_release_id=release.id)

@@ -301,3 +301,8 @@ access_result_backlog_examiner,result.backlog examiner,gt.cu.result.backlog,grou
 rule_result_backlog,Institution result.backlog,gt.cu.result.backlog,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
 access_result_notice_registrar,result.notice registrar,gt.cu.result.notice,group_registrar,r,""
 rule_result_notice,Institution result.notice,gt.cu.result.notice,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_reexam_examiner,reexam examiner,gt.cu.reexam,group_examiner,r,""
+rule_reexam,Institution reexam,gt.cu.reexam,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_repeat_mark_faculty,repeat.mark faculty,gt.cu.repeat.mark,group_faculty,ru,""
+access_repeat_mark_hod,repeat.mark hod,gt.cu.repeat.mark,group_hod,r,""
+rule_repeat_mark,Institution repeat.mark,gt.cu.repeat.mark,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"

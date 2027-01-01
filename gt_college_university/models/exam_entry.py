@@ -114,10 +114,16 @@ class ExamForm(models.Model):
 
     @atomic
     def action_register(self):
+        return self._register_codes(None)
+
+    def _register_codes(self, selected, application=None):
         self._guard()
         choices, message = self._review()
         require(choices, message)
-        wanted = [c.strip().upper() for c in self.codes.split(',')] if self.codes else list(choices)
+        if self.session_id.kind != 'regular':
+            require(application and application.state == 'verified' and application.session_id == self.session_id,
+                    'Verify the backlog application in Examinations / Backlogs first.')
+        wanted = selected or ([c.strip().upper() for c in self.codes.split(',')] if self.codes else list(choices))
         require(len(set(wanted)) == len(wanted) and set(wanted) <= choices.keys(),
                 'Choose eligible paper codes once each.\n' + message)
         active = self._active().paper_id
@@ -129,6 +135,10 @@ class ExamForm(models.Model):
             entry = self._new('exam.entry', form_id=self.id, session_id=self.session_id.id,
                               registration_id=reg.id, paper_id=slot['id'], officer_id=self.env.uid,
                               previous_attempts=reg.attempt_ids.ids)
+            if application:
+                require(application.registration_id == reg, 'Check the original subject.')
+                application._put(state='registered', entry_id=entry.id)
+                entry._put(reexam_id=application.id)
             self._audit('Registered ' + code, False, entry.id)
         return self._open()
 
@@ -198,6 +208,7 @@ class ExamEntry(models.Model):
     cancelled_by = fields.Many2one('res.users', ondelete='restrict')
     cancelled_at = fields.Datetime()
     previous_attempts = fields.Json()
+    reexam_id = link('reexam', required=False)
     attendance = fields.Selection([('present', 'Present'), ('absent', 'Absent')])
     attempt_id = link('attempt', required=False)
     result_id = link('result.revision', required=False)
@@ -216,6 +227,8 @@ class ExamEntry(models.Model):
                      or set(reg.attempt_ids.ids) - set(self.previous_attempts or [])),
                 'Cannot cancel after attendance, an attempt or a result.')
         self._put(state='cancelled', cancelled_by=self.env.uid, cancelled_at=fields.Datetime.now())
+        if self.reexam_id:
+            self.reexam_id._put(state='cancelled')
         self._audit('Cancelled exam registration', 'registered', 'cancelled')
         return self.form_id._open()
 
