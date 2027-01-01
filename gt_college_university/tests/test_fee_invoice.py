@@ -54,6 +54,27 @@ class InvoiceCase(FeeCase):
         return row.invoice_id
 
 
+    def next_batch_invoice(self):
+        batch = self.year.env['gt.cu.batch'].create(dict(
+            program_id=self.program.id, year_id=self.year.id, name='Next batch', code='NEXT'))
+        batch.action_activate()
+        batch._generate()
+        sem = batch.semester_ids[0]
+        app = self.candidate(name='Second student')
+        company = self.year.company_id
+        app.sudo().partner_id.with_company(company).property_account_receivable_id = (
+            self.enrollment.partner_id.with_company(company).property_account_receivable_id)
+        self.enrollment = app._new('enrollment', name='Test33', application_id=app.id, batch_id=batch.id,
+                                   program_id=self.program.id, student_status='active', partner_id=app.partner_id.id)
+        self.enrollment._new('student.term', name='Semester one', semester_id=sem.id,
+                             enrollment_id=self.enrollment.id)
+        self.sem = sem
+        other = self.confirmed((27000, 2000, 3000))
+        new = self.generate(other)
+        other.action_post()
+        return new
+
+
 class TestFeeInvoice(InvoiceCase):
     def test_t09_t46_post_retry(self):
         row = self.confirmed()
@@ -135,23 +156,7 @@ class TestFeeInvoice(InvoiceCase):
         row = self.confirmed()
         old = self.generate(row)
         row.action_post()
-        batch = self.year.env['gt.cu.batch'].create(dict(
-            program_id=self.program.id, year_id=self.year.id, name='Next batch', code='NEXT'))
-        batch.action_activate()
-        batch._generate()
-        sem = batch.semester_ids[0]
-        app = self.candidate(name='Second student')
-        company = self.year.company_id
-        app.sudo().partner_id.with_company(company).property_account_receivable_id = (
-            self.enrollment.partner_id.with_company(company).property_account_receivable_id)
-        self.enrollment = app._new('enrollment', name='Test33', application_id=app.id, batch_id=batch.id,
-                                   program_id=self.program.id, student_status='active', partner_id=app.partner_id.id)
-        self.enrollment._new('student.term', name='Semester one', semester_id=sem.id,
-                             enrollment_id=self.enrollment.id)
-        self.sem = sem
-        other = self.confirmed((27000, 2000, 3000))
-        new = self.generate(other)
-        other.action_post()
+        new = self.next_batch_invoice()
         self.assertEqual((new.amount_total, old.amount_total, row.invoice_id), (32000, 30000, old))
         _logger.info('T105 old %s INR %s new %s INR %s', old.name, old.amount_total, new.name, new.amount_total)
 

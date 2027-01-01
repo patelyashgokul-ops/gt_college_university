@@ -92,3 +92,29 @@ class TestSettlement(InvoiceCase):
         lines.reconcile()
         self.assertEqual(fee.residual, 20000)
         self.assertEqual(fee._statement(date(2026, 7, 5))['totals']['INR']['due'], 20000)
+
+    def test_t105_preserve_receipt(self):
+        fee = self.posted()
+        self.wizard(fee).action_match()
+        new = self.next_batch_invoice()
+        self.assertEqual((new.amount_total, fee.billed, fee.receipt_ids.payment_id.amount, fee.residual),
+                         (32000, 30000, 20000, 10000))
+
+    def test_t47_currency(self):
+        fee = self.posted()
+        self.wizard(fee).action_match()
+        usd = self.env.ref('base.USD')
+        usd.active = True
+        term = self.years.env['gt.cu.term'].create(dict(
+            name='Legacy term', code='USD', start_date=self.day, end_date=date(2026, 12, 31)))
+        bill = fee.invoice_id.sudo().copy(dict(currency_id=usd.id, invoice_date=self.day,
+                                               date=self.day, invoice_date_due=self.day))
+        bill.invoice_line_ids[1:].unlink()
+        bill.invoice_line_ids.price_unit = 100
+        bill.action_post()
+        other = fee._new('fee', enrollment_id=fee.enrollment_id.id, term_id=term.id,
+                         code='USD', invoice_id=bill.id)
+        totals = (fee | other)._statement(date(2026, 7, 5))['totals']
+        self.assertEqual((totals['INR']['due'], totals['USD']['due']), (10000, 100))
+        _logger.info('T47 currencies %s', totals)
+
