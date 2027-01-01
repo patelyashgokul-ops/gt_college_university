@@ -9,7 +9,7 @@ from .test_fee_plan import FeeCase
 _logger = logging.getLogger(__name__)
 
 
-class TestFeeInvoice(FeeCase):
+class InvoiceCase(FeeCase):
     def setUp(self):
         super().setUp()
         company = self.year.company_id.sudo()
@@ -53,6 +53,8 @@ class TestFeeInvoice(FeeCase):
         self.assertEqual(row.invoice_state, 'draft')
         return row.invoice_id
 
+
+class TestFeeInvoice(InvoiceCase):
     def test_t09_t46_post_retry(self):
         row = self.confirmed()
         move = self.generate(row)
