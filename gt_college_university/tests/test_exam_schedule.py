@@ -1,6 +1,7 @@
 import logging
 from datetime import date, timedelta
 
+from odoo.tests import Form
 from odoo.exceptions import AccessError, ValidationError
 
 from .test_internal_marks import MarksCase
@@ -50,6 +51,8 @@ class TestExamSchedule(MarksCase):
         s.action_validate()
         with self.assertRaises(ValidationError):
             s.action_publish()
+        with self.assertRaisesRegex(ValidationError, 'revised schedule'):
+            s.action_close()
         s.reason = 'Room change'
         s.action_publish()
         s.action_publish()
@@ -127,3 +130,28 @@ class TestExamSchedule(MarksCase):
         for day in [date(2026, 3, 8), date(2026, 11, 1)]:
             with self.assertRaises(ValidationError):
                 instant(day, '02:30' if day.month == 3 else '01:30', 'America/New_York')
+
+    def test_officer_forms(self):
+        with Form(self.sessions36) as form:
+            form.name = 'End of term'
+            form.rules_id = self.rule
+            form.kind = 'regular'
+            form.registration_start = date(2026, 9, 1)
+            form.registration_end = date(2026, 10, 15)
+            form.exam_start = self.start
+            form.exam_end = self.start + timedelta(days=8)
+            form.tz = 'Asia/Kolkata'
+        s = form.record
+        s.action_open()
+        action = s.action_schedule()
+        with Form(self.papers.with_context(**action['context'])) as paper:
+            paper.code = 'MAT101'
+            paper.day = self.start
+            paper.start = '09:00'
+            paper.end = '11:00'
+            paper.venue = 'Room 2'
+        s.action_validate()
+        s.action_publish()
+        self.assertEqual(s.release_id.papers[0]['code'], 'MAT101')
+        self.assertIn('MAT101', s.available)
+

@@ -93,6 +93,8 @@ class ExamSession(models.Model):
 
     def action_close(self):
         self._guard()
+        require(not self.release_id or self.release_id.papers == self._slots(),
+                'Publish the revised schedule or restore the published slots before closing.')
         self._put(state='closed')
         self._audit('Closed exam session', 'open', 'closed')
 
@@ -113,7 +115,7 @@ class ExamSession(models.Model):
         require(slots, 'Include at least one exam paper.')
         return sorted(slots, key=lambda p: (p['start'], p['code']))
 
-    def _registrations(self, slots):
+    def _registrations(self, slots, enrollments=None):
         # Read only the subjects of this institution and the approved allocations.
         policy = self.sudo().rules_id.policy_id
         domain = [('company_id', '=', self.company_id.id), ('state', '=', 'confirmed'),
@@ -122,6 +124,8 @@ class ExamSession(models.Model):
                   ('student_term_id.semester_id', '=', policy.semester_id.id),
                   ('allocation_line_id.allocation_id', 'in', policy.approved_ids.ids),
                   ('subject_id', 'in', [p['subject'] for p in slots])]
+        if enrollments is not None:
+            domain.append(('enrollment_id', 'in', enrollments.ids))
         if self.kind != 'regular':
             domain.append(('backlog', '=', True))
         return self.env['gt.cu.registration'].sudo().search(domain)
@@ -197,7 +201,7 @@ class Paper(models.Model):
     _editable = 'day start end venue included'
 
     session_id = link('exam.session', index=True)
-    available = fields.Text(related='session_id.available')
+    available = fields.Text(related='session_id.available', compute_sudo=False)
     code = fields.Char(string='Subject code', required=True)
     day = fields.Date(required=True)
     start = fields.Char(required=True)
@@ -206,6 +210,15 @@ class Paper(models.Model):
     included = fields.Boolean(default=True)
     tz = fields.Selection(related='session_id.tz')
     _one = models.UniqueIndex('(session_id, upper(btrim(code)))', 'Schedule a subject only once per session.')
+
+    @api.model_create_multi
+    @atomic
+    def create(self, vals_list):
+        return super().create(vals_list)
+
+    @atomic
+    def write(self, vals):
+        return super().write(vals)
 
     def _slot(self):
         s = self.session_id
@@ -254,13 +267,12 @@ class Release(models.Model):
 
     @api.model
     def _for_student(self, student):
-        sessions = self.sudo().search([('company_id', '=', student.company_id.id),
-                                       ('session_id.release_id', '!=', False)]).session_id
+        sessions = student.env['gt.cu.exam.session'].sudo().search([
+            ('company_id', '=', student.company_id.id), ('release_id', '!=', False)])
         result = []
         for session in sessions:
             release = session.release_id
-            eligible = session._registrations(release.papers).filtered(
-                lambda r: r.enrollment_id in student.enrollment_ids)
+            eligible = session._registrations(release.papers, student.enrollment_ids)
             for paper in release.papers:
                 if paper['subject'] in eligible.subject_id.ids:
                     result.append(dict(paper, version=release.version, session=session.name,
@@ -288,3 +300,15 @@ class Enrollment(models.Model):
         if self.student_status == 'active':
             self.env['gt.cu.exam.session']._conflicts(self.company_id)
         return result
+
+class Registration(models.Model):
+    _inherit = 'gt.cu.registration'
+
+    @atomic
+    def _rebuild(self):
+        previous = self.backlog
+        result = super()._rebuild()
+        if self.allocation_line_id and self.backlog and not previous:
+            self.env['gt.cu.exam.session']._conflicts(self.company_id)
+        return result
+

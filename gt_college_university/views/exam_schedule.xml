@@ -110,10 +110,10 @@
                     <h2 t-out="r.name"/>
                     <p><span t-field="r.session_id.kind"/> &#183; <span t-field="r.session_id.rules_id.batch"/> &#183; <span t-field="r.session_id.rules_id.semester"/></p>
                     <p>Local times in <t t-out="r.session_id.tz"/></p>
-                    <table style="width:100%;border-collapse:collapse;text-align:left" cellpadding="10">
-                        <thead style="background:#193952;color:white"><tr><th>Date</th><th>Time</th><th>Paper</th><th>Venue</th></tr></thead>
+                    <table style="width:100%;border-collapse:collapse;text-align:left;margin:24px 0">
+                        <thead style="background:#193952;color:white"><tr><th style="padding:12px 10px">Date</th><th>Time</th><th>Paper</th><th>Venue</th></tr></thead>
                         <tbody><tr t-foreach="r.papers" t-as="p" style="border-bottom:1px solid #bccbd8">
-                            <td t-out="p['date']"/><td><t t-out="p['local_start']"/> - <t t-out="p['local_end']"/></td>
+                            <td style="padding:14px 10px" t-out="p['date']"/><td><t t-out="p['local_start']"/> - <t t-out="p['local_end']"/></td>
                             <td><strong t-out="p['code']"/><br/><t t-out="p['title']"/></td><td t-out="p['venue']"/>
                         </tr></tbody>
                     </table>
