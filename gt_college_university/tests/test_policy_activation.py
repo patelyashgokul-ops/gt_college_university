@@ -187,3 +187,24 @@ class TestPolicyActivation(ExamRulesCase):
         self.grants.search([('user_id', '=', self.reg.id), ('company_id', '=', self.a.id)])._revoke('New Registrar')
         with self.assertRaises(AccessError):
             p.action_activate_policy()
+
+    def _check_selection(self, mode, expected):
+        from ..models.breakdown import calculate
+        policy = self.activate(selection=mode, tie_break='last' if mode == 'best' else False)
+        snapshot = policy.policy_snapshot['examination']
+        def sitting(n, score):
+            row = self.rule._grade(12, score - 12)
+            return dict(row, number=n, policy=snapshot)
+        item = dict(term=1, subject=1, credits=4, attempts=[sitting(2, 65), sitting(1, 80)])
+        result = calculate([item])['terms'][1]
+        self.assertEqual(result['rows'][0]['selected']['number'], expected)
+        self.assertEqual(result['earned'], 4)
+        item['attempts'][1] = sitting(1, 61)
+        self.assertEqual(calculate([item])['terms'][1]['rows'][0]['selected']['number'], 2)
+
+    def test_t64_latest(self):
+        self._check_selection('latest', 2)
+
+    def test_t64_t65_best(self):
+        self._check_selection('best', 1)
+
