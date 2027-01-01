@@ -16,13 +16,13 @@ class TestDocuments(ReexamCase):
         self.renderer = self.enterContext(patch.object(type(self.wizards), '_render',
             return_value=BinaryBytes(b'%PDF-original', filename='test.pdf')))
 
-    def prepare(self, kind, **kw):
+    def document_wizard(self, kind, **kw):
         if kind == 'semester':
             return self.wizards.create(dict(kind=kind, release_id=self.first.id))
         return self.wizards.with_user(self.reg).create(dict(kind=kind, enrollment_id=self.e.id, **kw))
 
     def test_t18_t24_t71_t106_t120(self):
-        w = self.prepare('semester')
+        w = self.document_wizard('semester')
         w.action_preview()
         self.assertFalse(self.documents._released(self.student))
         with self.assertRaises(AccessError):
@@ -40,13 +40,13 @@ class TestDocuments(ReexamCase):
         with self.assertRaises(ValidationError):
             w.action_issue()
         self.renderer.return_value = BinaryBytes(b'%PDF-updated', filename='test.pdf')
-        new = self.documents.browse(self.prepare('semester').action_issue()['res_id'])
+        new = self.documents.browse(self.document_wizard('semester').action_issue()['res_id'])
         self.assertEqual((new.prior_id, new.version), (d, 2))
         self.assertEqual(d.pdf.content, b'%PDF-original')
         self.assertEqual(new.pdf.content, b'%PDF-updated')
         self.assertEqual(self.documents._released(self.student), new)
         for mode, expected in [('all', ['F', 'B']), ('effective', ['B'])]:
-            w = self.prepare('transcript', mode=mode)
+            w = self.document_wizard('transcript', mode=mode)
             doc = self.documents.browse(w.action_issue()['res_id'])
             rows = doc.snapshot['terms'][0]['lines']
             self.assertEqual([x['grade'] for x in rows if x['code'] == 'MAT101'], expected)
@@ -57,9 +57,9 @@ class TestDocuments(ReexamCase):
     def test_t69_t70_t72_t119(self):
         for kind in ('transcript', 'consolidated'):
             with self.assertRaises(ValidationError):
-                self.prepare(kind, final=True, mode='effective').action_issue()
+                self.document_wizard(kind, final=True, mode='effective').action_issue()
         for kind in ('certificate', 'card'):
-            w = self.prepare(kind, purpose='Enrollment verification')
+            w = self.document_wizard(kind, purpose='Enrollment verification')
             with self.assertRaises(ValidationError):
                 w.action_issue()
             year = self.e.term_ids.semester_id.year_id

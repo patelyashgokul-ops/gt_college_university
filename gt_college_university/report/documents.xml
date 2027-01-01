@@ -7,24 +7,25 @@
     </record>
     <template id="academic_document_pdf">
         <html><head><meta charset="utf-8"/>
-        <style>
-            body{font:16px/1.45 Arial,sans-serif;color:#16344b}
-            .record{padding:16px;word-wrap:break-word}
-            .top{border-top:7px solid #116967;padding:16px 0;border-bottom:1px solid #9db7be}
-            .tag{color:#106b65;font-weight:bold;letter-spacing:1px}
-            h1{font-size:32px;margin:10px 0 6px} h2{font-size:22px;margin:16px 0 3px}
-            .meta{font-size:14px;color:#3d5b69}
-            .term{page-break-inside:avoid;margin-top:18px}
-            table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}
-            th,td{padding:7px 5px;border-bottom:1px solid #ccdadd;text-align:right}
-            th{background:#16344b;color:white}td:first-child,th:first-child{text-align:left}
-            tr,.foot{page-break-inside:avoid}
-            .total{padding:12px;background:#e7f4f2;border-left:4px solid #126763;margin:14px 0}
-            .foot{margin-top:26px;border-top:1px solid #9db7be;padding-top:10px}
-            .identity{border:2px solid #176765;padding:20px;width:530px;border-radius:15px}
-            .photo{float:right;width:105px;max-height:135px;margin-left:12px}
-        </style></head><body><main>
+</head><body><main>
             <div t-foreach="docs" t-as="w" class="article" data-oe-model="gt.cu.record.issue.wizard" t-att-data-oe-id="w.id">
+                <style>
+                    body{font:16px/1.45 Arial,sans-serif;color:#16344b}
+                    .record{padding:16px;word-wrap:break-word}
+                    .top{border-top:7px solid #116967;padding:16px 0;border-bottom:1px solid #9db7be}
+                    .tag{color:#106b65;font-weight:bold;letter-spacing:1px}
+                    h1{font-size:32px;margin:10px 0 6px} h2{font-size:22px;margin:16px 0 3px}
+                    .meta{font-size:14px;color:#3d5b69}
+                    .term{page-break-inside:avoid;margin-top:18px}
+                    table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}
+                    th,td{padding:7px 5px;border-bottom:1px solid #ccdadd;text-align:right}
+                    th{background:#16344b;color:white}td:first-child,th:first-child{text-align:left}
+                    tr,.foot{page-break-inside:avoid}
+                    .total{padding:12px;background:#e7f4f2;border-left:4px solid #126763;margin:14px 0}
+                    .foot{margin-top:26px;border-top:1px solid #9db7be;padding-top:10px}
+                    .identity{border:2px solid #176765;padding:20px;width:530px;border-radius:15px}
+                    .photo{float:right;width:105px;max-height:135px;margin-left:12px}
+                </style>
                 <t t-set="d" t-value="w.payload"/>
                 <div t-att-class="'page record identity' if d['kind']=='card' else 'page record'">
                     <div class="top">
