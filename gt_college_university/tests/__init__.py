@@ -41,3 +41,4 @@ from . import test_exam_entry
 from . import test_semester_result
 from . import test_breakdown
 from . import test_reexam
+from . import test_correction

@@ -12,7 +12,7 @@ from .test_subject import DEMO
 _logger = logging.getLogger(__name__)
 
 
-class TestReexam(EntryCase):
+class ReexamCase(EntryCase):
     def setUp(self):
         super().setUp()
         self.enterContext(patch.object(fields.Date, 'today', return_value=date(2026, 11, 19)))
@@ -71,6 +71,8 @@ class TestReexam(EntryCase):
         r.action_register()
         return r
 
+
+class TestReexam(ReexamCase):
     def test_t19_t20_t21_t22_t23_t100(self):
         self.original()
         s = self.session()
