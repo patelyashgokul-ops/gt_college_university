@@ -1,0 +1,97 @@
+<odoo>
+    <record id="act_internal_marks" model="ir.actions.act_url">
+        <field name="name">Internal Marks</field>
+        <field name="url">/college/marks</field>
+        <field name="target">self</field>
+    </record>
+    <menuitem id="go_internal_marks" parent="menu4" action="act_internal_marks" groups="group_faculty,group_hod" sequence="5"/>
+    <template id="internal_page" name="Internal Marks">
+        <html lang="en">
+        <head>
+            <title>Internal Marks</title>
+            <meta name="viewport" content="width=device-width,initial-scale=1"/>
+            <link rel="stylesheet" href="/gt_college_university/static/src/internal.css"/>
+        </head>
+        <body>
+            <nav><a href="/odoo">College</a> / <a href="/college/marks">Internal Marks</a>
+                <span t-out="request.env.user.name"/></nav>
+            <main>
+                <p class="muted" t-out="request.env.company.name"/>
+                <h1 t-out="sheet.name if sheet else 'Internal Marks'"/>
+                <p t-if="message" role="status" t-out="message"/>
+                <details t-if="errors" open="open" role="alert">
+                    <summary><t t-out="len(errors)"/> checks need attention</summary>
+                    <div class="errors"><div t-foreach="errors" t-as="error" t-out="error"/></div>
+                </details>
+                <t t-if="sheet">
+                    <p><strong t-out="dict(sheet._fields['state'].selection)[sheet.state]"/> &#183; Revision <t t-out="sheet.version"/>
+                        &#183; Assessments <t t-out="sheet._maximum()"/> / <t t-out="sheet.maximum"/></p>
+                    <p t-if="sheet.reason">Review note: <t t-out="sheet.reason"/></p>
+                    <p t-if="sheet.approved_by">Locked by <t t-out="sheet.approved_by.name"/> on <t t-out="sheet.approved_at"/> UTC</p>
+                </t>
+                <form t-if="periods and (not sheet or (edit and sheet._maximum() &lt; sheet.maximum))" method="post" class="panel controls">
+                    <input type="hidden" name="csrf_token" t-att-value="csrf"/>
+                    <input type="hidden" name="version" t-att-value="sheet.version if sheet else 0"/>
+                    <label>Current offering<select name="period">
+                        <option t-foreach="periods" t-as="p" t-att-value="p.id"><t t-out="p.code"/> &#183; <t t-out="p.name"/> / <t t-out="p.batch"/> / <t t-out="p.semester"/></option>
+                    </select></label>
+                    <label>Type<select name="kind"><option t-foreach="kinds" t-as="k" t-att-value="k[0]" t-out="k[1]"/></select></label>
+                    <label>Assessment<input name="title" required="required"/></label>
+                    <label>Maximum<input name="maximum" type="number" min="1" required="required"/></label>
+                    <button name="operation" value="add">Add Assessment</button>
+                </form>
+                <t t-if="not sheet">
+                    <p t-if="not sheets">No assessments yet.</p>
+                    <a t-foreach="sheets" t-as="s" class="panel row" t-attf-href="/college/marks/{{s.id}}">
+                        <strong t-out="s.name"/><span t-out="s.sudo().line_id.allocation_id.batch_id.name"/>
+                        <span t-out="dict(s._fields['state'].selection)[s.state]"/>
+                        <span t-out="'Enter Marks' if s.state in ('draft','returned') else 'View Marks'"/>
+                    </a>
+                </t>
+                <t t-else="">
+                    <a t-attf-href="/college/marks/{{sheet.id}}" t-if="edit">Load Students</a>
+                    <p t-if="not rows">No approved registrations for this offering.</p>
+                    <form method="post" t-if="rows">
+                        <input type="hidden" name="csrf_token" t-att-value="csrf"/>
+                        <input type="hidden" name="version" t-att-value="sheet.version"/>
+                        <h2><t t-out="len(rows)"/> students</h2>
+                        <article t-foreach="rows" t-as="row" class="panel row">
+                            <div class="student"><strong><t t-out="row_index + 1"/>. <t t-out="row['student']"/></strong>
+                                <small t-out="row['number']"/></div>
+                            <label t-foreach="sheet.assessment_ids" t-as="a">
+                                <t t-set="m" t-value="row['cells'][a_index]"/>
+                                <t t-out="a.name"/> / <t t-out="a.maximum"/>
+                                <input t-if="edit" inputmode="numeric" maxlength="32" autocomplete="off"
+                                       t-attf-name="mark_{{row['reg']}}_{{a.id}}" t-att-value="m.raw if m else ''"
+                                       t-att-aria-label="'Row %s %s' % (row_index + 1, a.name)"
+                                       t-att-aria-invalid="'true' if m and m.status != 'entered' else 'false'"/>
+                                <strong t-else="" t-out="m.raw if m and m.raw else 'Blank'"/>
+                                <small class="bad" t-if="m and m.status != 'entered'" t-out="'Blank' if m.status == 'blank' else 'Enter 0 to %s' % a.maximum"/>
+                            </label>
+                            <strong>Total <t t-out="row['total'] if row['total'] is not None else '-'"/> / <t t-out="sheet.maximum"/></strong>
+                        </article>
+                        <div class="actions" t-if="edit">
+                            <button class="secondary" name="operation" value="validate">Validate Rows</button>
+                            <button name="operation" value="save">Save Draft</button>
+                            <button name="operation" value="submit">Submit Marks</button>
+                        </div>
+                        <div class="panel controls" t-if="review and sheet.state in ('submitted','locked')">
+                            <label>Reason for return or reopening<input name="reason"/></label>
+                            <t t-if="sheet.state == 'submitted'">
+                                <button class="secondary" name="operation" value="return">Return</button>
+                                <button name="operation" value="approve">Approve &amp; Lock</button>
+                            </t>
+                            <button t-else="" name="operation" value="reopen">Reopen</button>
+                        </div>
+                    </form>
+                    <h2>Revision history</h2>
+                    <p t-foreach="sheet.revision_ids" t-as="rev">
+                        <strong>#<t t-out="rev.version"/> <t t-out="rev.event"/></strong>
+                        &#183; <t t-out="rev.actor_id.name"/> &#183; <t t-out="rev.create_date"/> UTC
+                    </p>
+                </t>
+            </main>
+        </body>
+        </html>
+    </template>
+</odoo>
