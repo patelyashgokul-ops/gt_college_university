@@ -29,16 +29,15 @@
             </list>
         </field>
     </record>
-    <template id="results_link" inherit_id="my_student_profile">
-        <xpath expr="//h1" position="after">
-            <a t-if="profile" class="btn btn-primary mb-3 me-2" href="/my/studies/results">My Results</a>
-            <a t-if="profile" class="btn btn-outline-primary mb-3" href="/my/studies/results#backlogs">My Backlogs</a>
+    <template id="results_link" inherit_id="study_navigation" priority="23">
+        <xpath expr="//*[@id='study_tabs']" position="inside">
+            <a href="/my/studies/results" t-att-class="'nav-link active' if studies['path'].endswith('/results') else 'nav-link'">My Results</a>
         </xpath>
     </template>
     <template id="my_results" name="My Results">
         <t t-call="portal.portal_layout">
             <main class="container py-4">
-                <a href="/my/studies">My Studies</a>
+                <t t-call="gt_college_university.study_navigation"/>
                 <h1 class="mt-2">My Results</h1>
                 <p t-if="error" role="alert" class="alert alert-warning" t-out="error"/>
                 <p t-if="not results" class="alert alert-info" role="status">Results not published</p>

@@ -122,15 +122,15 @@
             </div>
         </main></body></html>
     </template>
-    <template id="examinations_link" inherit_id="my_student_profile">
-        <xpath expr="//h1" position="after">
-            <a t-if="profile" class="btn btn-primary mb-3 me-2" href="/my/studies/exams">My Examinations</a>
+    <template id="examinations_link" inherit_id="study_navigation" priority="22">
+        <xpath expr="//*[@id='study_tabs']" position="inside">
+            <a href="/my/studies/exams" t-att-class="'nav-link active' if studies['path'].endswith('/exams') else 'nav-link'">My Examinations</a>
         </xpath>
     </template>
     <template id="my_examinations" name="My Examinations">
         <t t-call="portal.portal_layout">
             <main class="container py-4">
-                <a href="/my/studies">My Studies</a>
+                <t t-call="gt_college_university.study_navigation"/>
                 <h1>My Examinations</h1>
                 <div t-if="not papers" class="alert alert-info">No exam schedule has been published for your subjects yet.</div>
                 <div class="row g-3">

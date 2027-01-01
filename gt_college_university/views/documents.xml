@@ -89,16 +89,16 @@
         <field name="target">new</field><field name="context">{'default_kind':'certificate'}</field>
     </record>
     <menuitem id="go_prepare_certificate" parent="menu_certificates" action="prepare_certificate" groups="group_registrar"/>
-    <template id="transcript_link" inherit_id="my_student_profile">
-        <xpath expr="//h1" position="after">
-            <a t-if="profile" class="btn btn-outline-primary mb-3 me-2" href="/my/studies/transcript">My Transcript</a>
+    <template id="transcript_link" inherit_id="study_navigation" priority="24">
+        <xpath expr="//*[@id='study_tabs']" position="inside">
+            <a href="/my/studies/transcript" t-att-class="'nav-link active' if studies['path'].endswith('/transcript') else 'nav-link'">My Transcript</a>
         </xpath>
     </template>
     <template id="my_transcript" name="My Transcript">
         <t t-call="website.layout">
             <div class="container py-4">
-                <a href="/my/studies">My Studies</a>
-                <h1 class="mt-3">My Transcript</h1>
+                <t t-call="gt_college_university.study_navigation"/>
+                <h1 class="mt-3" t-out="'My Documents' if identity else 'My Transcript'"/>
                 <p t-if="not files">No released documents.</p>
                 <article t-foreach="files" t-as="f" class="border rounded p-3 mb-3">
                     <h2 class="h5" t-out="f['title']"/>

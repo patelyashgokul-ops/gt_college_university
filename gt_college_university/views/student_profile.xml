@@ -105,7 +105,7 @@
     <template id="my_student_profile" name="My Studies">
         <t t-call="portal.portal_layout">
             <div class="container py-4">
-                <p class="text-muted">My Studies</p>
+                <t t-call="gt_college_university.study_navigation"/>
                 <h1>My Profile</h1>
                 <p t-if="not profile" class="alert alert-info" role="status">Contact the Registrar to verify your student account.</p>
                 <t t-else="">
@@ -118,7 +118,7 @@
                         <p class="mb-0"><span t-out="profile['email']"/> <span class="ms-3" t-out="profile['phone']"/></p>
                     </section>
                     <h2>My Program</h2>
-                    <a href="/my/studies/subjects" class="btn btn-primary mb-3">My Subjects</a>
+                    <p t-if="not profile['programs']">Your enrollment is pending. Contact the Registrar for details.</p>
                     <section t-foreach="profile['programs']" t-as="entry" class="card p-4 mb-3">
                         <h3 t-out="entry['program']"/>
                         <p><strong t-out="entry['number']"/> · <span t-out="entry['batch']"/></p>

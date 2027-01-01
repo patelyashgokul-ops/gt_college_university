@@ -96,7 +96,7 @@
     <template id="my_subjects" name="My Subjects">
         <t t-call="portal.portal_layout">
             <main class="container py-3" style="max-width:760px">
-                <a href="/my/studies">My Studies</a>
+                <t t-call="gt_college_university.study_navigation"/>
                 <h1 class="my-3">My Subjects</h1>
                 <p t-if="error" class="alert alert-danger" role="alert" t-out="error"/>
                 <p t-if="message" class="alert alert-success" t-out="message"/>
@@ -109,7 +109,7 @@
                     <input type="hidden" name="version" t-att-value="str(latest.version or 0)"/>
                     <h2><span t-out="term.semester_id.batch_id.name"/> · <span t-out="term.name"/></h2>
                     <p t-if="latest">Version <span t-out="latest.version"/> · <strong t-out="latest.state.title()"/></p>
-                    <p t-if="latest.reason" class="alert alert-warning text-break" t-out="latest.reason"/>
+                    <p t-if="latest.state == 'returned' and latest.reason"  class="alert alert-warning text-break" t-out="latest.reason"/>
                     <div class="row text-center bg-light rounded py-2 mb-3">
                         <div class="col-4">Selected<br/><strong class="o_selected_total" aria-live="polite" t-out="'%g' % card['total']"/></div>
                         <div class="col-4">Registered<br/><strong t-out="'%g' % term.registered"/></div>

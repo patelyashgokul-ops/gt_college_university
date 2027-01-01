@@ -80,13 +80,15 @@
     <menuitem id="go_payments" parent="menu3" action="act_payments" groups="group_finance" sequence="8"/>
     <menuitem id="go_outstanding" parent="menu3" action="act_outstanding" groups="group_finance" sequence="9"/>
     <menuitem id="go_statements" parent="menu3" action="act_statements" groups="group_finance" sequence="10"/>
-    <template id="fees_link" inherit_id="my_student_profile">
-        <xpath expr="//h1" position="after"><a t-if="profile" href="/my/studies/fees" class="btn btn-primary mb-3">My Fees</a></xpath>
+    <template id="fees_link" inherit_id="study_navigation" priority="21">
+        <xpath expr="//*[@id='study_tabs']" position="inside">
+            <a href="/my/studies/fees" t-att-class="'nav-link active' if studies['path'].endswith('/fees') else 'nav-link'">My Fees</a>
+        </xpath>
     </template>
     <template id="my_fees" name="My Fees">
         <t t-call="portal.portal_layout">
             <main class="container py-4">
-                <a href="/my/studies">My Studies</a><h1>My Fees</h1>
+                <t t-call="gt_college_university.study_navigation"/><h1>My Fees</h1>
                 <p t-if="not rows">No posted invoices</p>
                 <section t-foreach="totals.items()" t-as="pair" class="p-3 mb-3 bg-light rounded">
                     <div class="text-muted">Outstanding</div>

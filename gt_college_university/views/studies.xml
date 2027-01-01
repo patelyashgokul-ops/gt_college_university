@@ -1,0 +1,29 @@
+<odoo>
+    <template id="studies_menu" inherit_id="portal.user_dropdown">
+        <xpath expr="//*[@id='o_logout_divider']" position="before">
+            <a t-if="request.env.user._is_portal()" href="/my/studies" role="menuitem" class="dropdown-item ps-3">My Studies</a>
+        </xpath>
+    </template>
+    <template id="study_navigation" name="My Studies navigation">
+        <nav aria-label="My Studies" class="mb-4 border-bottom pb-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <a class="fw-bold text-decoration-none" href="/my/studies">My Studies</a>
+                <form t-if="len(studies['programs']) &gt; 1" class="d-flex gap-2 flex-wrap" method="post" action="/my/studies/program">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="section" t-att-value="studies['path'].split('/')[-1]"/>
+                    <select aria-label="My Program" name="enrollment" class="form-select w-100">
+                        <option t-foreach="studies['programs']" t-as="p" t-att-value="p['id']"
+                                t-att-selected="p['id']==studies['selected']" t-out="p['label']"/>
+                    </select>
+                    <button class="btn btn-outline-primary" type="submit">Switch program</button>
+                </form>
+                <strong t-elif="studies['programs']" t-out="studies['programs'][0]['label']"/>
+            </div>
+            <div t-if="studies['selected']" class="nav nav-pills gap-1" id="study_tabs">
+                <a href="/my/studies" t-att-class="'nav-link active' if studies['path']=='/my/studies' else 'nav-link'">My Profile</a>
+                <a href="/my/studies/documents" t-att-class="'nav-link active' if studies['path'].endswith('/documents') else 'nav-link'">My Documents</a>
+                <a href="/my/studies/subjects" t-att-class="'nav-link active' if studies['path'].endswith('/subjects') else 'nav-link'">My Subjects</a>
+            </div>
+        </nav>
+    </template>
+</odoo>
