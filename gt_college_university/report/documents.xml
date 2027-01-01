@@ -1,0 +1,83 @@
+<odoo>
+    <record id="academic_document_report" model="ir.actions.report">
+        <field name="name">Academic document</field><field name="model">gt.cu.document.wizard</field>
+        <field name="report_type">qweb-pdf-wkhtmltopdf</field><field name="paperformat_id" ref="paper_transcript"/>
+        <field name="report_name">gt_college_university.academic_document_pdf</field>
+        <field name="group_ids" eval="[Command.link(ref('base.group_system'))]"/>
+    </record>
+    <template id="academic_document_pdf">
+        <html><head><meta charset="utf-8"/>
+        <style>
+            body{font:16px/1.45 Arial,sans-serif;color:#16344b}
+            .record{padding:16px;word-wrap:break-word}
+            .top{border-top:7px solid #116967;padding:16px 0;border-bottom:1px solid #9db7be}
+            .tag{color:#106b65;font-weight:bold;letter-spacing:1px}
+            h1{font-size:32px;margin:10px 0 6px} h2{font-size:22px;margin:16px 0 3px}
+            .meta{font-size:14px;color:#3d5b69}
+            .term{page-break-inside:avoid;margin-top:18px}
+            table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}
+            th,td{padding:7px 5px;border-bottom:1px solid #ccdadd;text-align:right}
+            th{background:#16344b;color:white}td:first-child,th:first-child{text-align:left}
+            tr,.foot{page-break-inside:avoid}
+            .total{padding:12px;background:#e7f4f2;border-left:4px solid #126763;margin:14px 0}
+            .foot{margin-top:26px;border-top:1px solid #9db7be;padding-top:10px}
+            .identity{border:2px solid #176765;padding:20px;width:530px;border-radius:15px}
+            .photo{float:right;width:105px;max-height:135px;margin-left:12px}
+        </style></head><body><main>
+            <div t-foreach="docs" t-as="w" class="article" data-oe-model="gt.cu.document.wizard" t-att-data-oe-id="w.id">
+                <t t-set="d" t-value="w.payload"/>
+                <div t-att-class="'page record identity' if d['kind']=='card' else 'page record'">
+                    <div class="top">
+                        <div class="tag" t-out="d['institution']"/>
+                        <h1 t-out="d['title']"/>
+                        <span t-out="d['issue']"/> &#183; <span t-out="d['date']"/>
+                    </div>
+                    <div t-att-style="'min-height:150px;margin-top:16px' if w.portrait else ''">
+                        <img t-if="w.portrait" class="photo" t-att-src="image_data_uri(w.portrait)" alt="Student photo"/>
+                        <h2 t-out="d['student']"/>
+                        <div><strong t-out="d['enrollment']"/> &#183; <t t-out="d['student_number']"/></div>
+                        <div t-out="d['program']"/>
+                        <div class="meta"><t t-out="d['batch']"/> &#183; <t t-out="d['period']"/></div>
+                    </div>
+                    <t t-if="d.get('terms')">
+                        <p class="tag" t-if="d['kind']!='semester'">
+                            <t t-out="'Completed' if d['final'] else 'In Progress'"/>
+                            <t t-if="d.get('completed')"> &#183; <t t-out="d['completed']"/></t>
+                            <t t-if="d['mode']"> &#183; <t t-out="'All Attempts' if d['mode']=='all' else 'Effective Result'"/></t>
+                        </p>
+                        <div class="term" t-foreach="d['terms']" t-as="r">
+                            <strong t-out="r['name']"/> &#183; <span class="meta" t-out="r['reference']"/>
+                            <span t-if="r['ticket']" class="meta"> &#183; Hall ticket <t t-out="r['ticket']"/></span>
+                            <table t-if="d['kind']!='consolidated'">
+                                <thead><tr><th>Subject</th><th>Sitting</th><th>Int.</th><th>Ext.</th><th>Total</th><th>Grade</th><th>Points</th><th>Earned</th></tr></thead>
+                                <tbody><tr t-foreach="r['lines']" t-as="l">
+                                    <td><strong t-out="l['code']"/> <t t-out="l['title']"/><small t-if="not l['counted']"> (prior)</small></td>
+                                    <td t-foreach="['number','internal','external','total','grade','points','credits']" t-as="key" t-out="l[key] if l[key] is not None else '-'"/>
+                                </tr></tbody>
+                            </table>
+                            <div>Total <strong><t t-out="r['total']"/>/<t t-out="r['maximum']"/></strong>
+                                &#183; Earned <t t-out="r['summary']['earned']"/> credits
+                                &#183; SGPA <strong t-out="r['summary']['gpa']"/>
+                                &#183; Backlogs <t t-out="r['summary']['failures']"/></div>
+                        </div>
+                        <div class="total" t-if="d['kind']!='semester'">
+                            Earned <strong t-out="d['cumulative']['earned']"/> credits &#183;
+                            Weighted points <t t-out="d['cumulative']['weighted']"/> / <t t-out="d['cumulative']['eligible']"/>
+                            &#183; CGPA <strong t-out="d['cumulative']['gpa']"/>
+                        </div>
+                    </t>
+                    <t t-else="">
+                        <p t-if="d['kind']=='certificate'" style="font-size:21px;line-height:1.7;margin:35px 0">
+                            This certifies that <strong t-out="d['student']"/> is enrolled in
+                            <t t-out="d['program']"/> at <t t-out="d['institution']"/> for the academic year
+                            <strong t-out="d['period']"/>.
+                        </p>
+                        <div>Purpose &#183; <t t-out="d['purpose']"/></div>
+                        <strong>Valid through <t t-out="d['until']"/></strong>
+                    </t>
+                    <div class="foot meta">Prepared by <t t-out="d['issuer']"/> &#183; <t t-out="d['issue']"/></div>
+                </div>
+            </div>
+        </main></body></html>
+    </template>
+</odoo>
