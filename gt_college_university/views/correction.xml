@@ -1,0 +1,45 @@
+<odoo>
+    <record id="correction_form" model="ir.ui.view">
+        <field name="model">gt.cu.result.correction</field>
+        <field name="name">Result correction</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_request" type="object" string="Request Correction" groups="gt_college_university.group_examiner" invisible="state != 'draft'" class="btn-primary"/>
+                    <button name="action_return" type="object" string="Return" groups="gt_college_university.group_registrar" invisible="state != 'requested'"/>
+                    <button name="action_reject" type="object" string="Reject" groups="gt_college_university.group_registrar" invisible="state != 'requested'"/>
+                    <button name="action_approve" type="object" string="Approve &amp; Republish" groups="gt_college_university.group_registrar" invisible="state != 'requested'" class="btn-primary"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h2><field name="name"/></h2>
+                    <group>
+                        <field name="source_id" readonly="id" domain="[('state','=','published'),('semester_result_id','!=',False)]" options="{'no_create': True}"/>
+                        <field name="proposed" readonly="state != 'draft'"/>
+                        <field name="reason" readonly="state != 'draft'"/>
+                        <field name="evidence" readonly="state != 'draft'"/>
+                        <field name="impact"/>
+                        <field name="decision" groups="gt_college_university.group_registrar" readonly="state != 'requested'"/>
+                        <field name="decision" groups="!gt_college_university.group_registrar" readonly="1"/>
+                    </group>
+                    <group><group>
+                        <field name="requester_id"/><field name="requested_at"/>
+                        <field name="reviewer_id"/><field name="reviewed_at"/>
+                    </group><group>
+                        <field name="baseline_id"/><field name="release_id"/><field name="replacement_id"/>
+                    </group></group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="correction_list" model="ir.ui.view">
+        <field name="name">Corrections</field><field name="model">gt.cu.result.correction</field>
+        <field name="arch" type="xml">
+            <list><field name="name"/><field name="proposed"/><field name="requester_id"/><field name="requested_at"/><field name="reviewer_id"/><field name="state"/></list>
+        </field>
+    </record>
+    <record id="act_correction" model="ir.actions.act_window">
+        <field name="name">Corrections</field><field name="res_model">gt.cu.result.correction</field><field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="go_correction" parent="menu4" action="act_correction" groups="group_examiner,group_registrar" sequence="20"/>
+</odoo>
