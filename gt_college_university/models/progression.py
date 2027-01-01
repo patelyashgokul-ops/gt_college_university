@@ -91,6 +91,9 @@ class Enrollment(models.Model):
     academic_review_ids = fields.One2many('gt.cu.academic.review', 'enrollment_id', groups=REG)
     completion_id = link('academic.review', required=False, readonly=True, groups=REG)
 
+    def _published_rows(self, terms):
+        return [t._published_basis() for t in terms if t.published_id]
+
     def _basis(self, term=None):
         self.ensure_one()
         batch = self.batch_id
@@ -99,7 +102,7 @@ class Enrollment(models.Model):
                 (not term or term in terms), 'Select an enrolled student and their semester.')
         if term:
             terms = terms.filtered(lambda t: t.semester_id.number <= term.semester_id.number)
-        rows = [t._published_basis() for t in terms if t.published_id]
+        rows = self._published_rows(terms)
         status = self.student_status
         grounds = []
         limit = 0
@@ -146,8 +149,6 @@ class Enrollment(models.Model):
         data = e._basis(t)
         kind = 'promotion' if term else 'graduation'
         history = e.academic_review_ids.filtered(lambda x: x.kind == kind and x.term_id.id == (term.id if term else False))
-        for prior in history.filtered(lambda x: x.state == 'eligible'):
-            prior._put(state='superseded')
         ok = not data['grounds']
         review = self._new('academic.review', name=f'{self.name} / {kind} / {len(history)+1}',
                            enrollment_id=self.id, term_id=term.id if term else False, kind=kind,
@@ -193,7 +194,7 @@ class Review(models.Model):
     term_id = link('student.term', required=False)
     next_id = link('student.term', required=False)
     state = fields.Selection([('hold', 'Review Hold'), ('eligible', 'Eligible'), ('promoted', 'Promoted'),
-                              ('completed', 'Completed'), ('superseded', 'Superseded')], required=True)
+                              ('completed', 'Completed')], required=True)
     earned = fields.Float()
     target = fields.Float()
     backlogs = fields.Integer()
@@ -217,6 +218,8 @@ class Review(models.Model):
             return (self.next_id or self)._open()
         require(self.state == 'eligible', 'Resolve the hold and run a fresh check.')
         term = self.term_id
+        latest = e.academic_review_ids.filtered(lambda x: x.kind == kind and x.term_id == term)[:1]
+        require(latest == self, 'Open the latest review.')
         data = e.sudo()._basis(term.sudo() if term else None)
         require(data == self.basis and not data['grounds'], 'Results or status changed. Run a fresh check.')
         if term:

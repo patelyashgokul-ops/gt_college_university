@@ -1,0 +1,97 @@
+<odoo>
+    <record id="academic_review_form" model="ir.ui.view">
+        <field name="name">Academic decision</field>
+        <field name="model">gt.cu.academic.review</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_promote" type="object" string="Promote" class="btn-primary" invisible="kind != 'promotion' or state != 'eligible'"/>
+                    <button name="action_complete" type="object" string="Mark Completed" class="btn-primary" invisible="kind != 'graduation' or state != 'eligible'"/>
+                    <button name="action_review" type="object" string="Review Hold" invisible="state != 'hold'"/>
+                    <button name="action_review" type="object" string="Review" invisible="state == 'hold'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h2><field name="name"/></h2>
+                    <group>
+                        <group><field name="student"/><field name="enrollment_id"/><field name="term_id" invisible="not term_id"/><field name="next_id" invisible="not next_id"/></group>
+                        <group><field name="earned"/><field name="target"/><field name="backlogs"/><field name="permitted" string="Permitted backlogs"/></group>
+                    </group>
+                    <group><field name="grounds"/><field name="sources" string="Published results"/></group>
+                    <group>
+                        <group><field name="reviewer_id"/><field name="reviewed_at"/></group>
+                        <group><field name="decided_by"/><field name="decided_at"/></group>
+                    </group>
+                    <field name="kind" invisible="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="promotion_list" model="ir.ui.view">
+        <field name="name">Semester Promotion list</field>
+        <field name="model">gt.cu.student.term</field>
+        <field name="priority">95</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="student_name"/><field name="enrollment_id"/><field name="semester_id"/><field name="published_id"/><field name="promoted_to_id"/><field name="promotion_pending"/><button name="action_check_promotion" type="object" string="Check Promotion" class="btn-primary"/>
+            </list>
+        </field>
+    </record>
+    <record id="promotion_form" model="ir.ui.view">
+        <field name="name">Semester Promotion form</field>
+        <field name="model">gt.cu.student.term</field>
+        <field name="priority">95</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header><button name="action_check_promotion" type="object" string="Check Promotion" class="btn-primary"/></header>
+                <sheet>
+                    <group><field name="student_name"/><field name="enrollment_id"/><field name="semester_id"/><field name="published_id"/><field name="promoted_to_id"/><field name="promotion_pending"/></group>
+                    <field name="promotion_ids" string="Decision history">
+                        <list><field name="name"/><field name="state"/><field name="grounds"/><field name="reviewer_id"/><field name="reviewed_at"/></list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_promotion" model="ir.actions.act_window">
+        <field name="name">Semester Promotion</field><field name="res_model">gt.cu.student.term</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5,0,0),(0,0,{'view_mode':'list','view_id':ref('promotion_list')}),(0,0,{'view_mode':'form','view_id':ref('promotion_form')})]"/>
+        
+    </record>
+    <menuitem id="go_promotion" parent="menu_students" action="act_promotion" groups="group_registrar" sequence="70"/>
+    <record id="graduation_list" model="ir.ui.view">
+        <field name="name">Graduation Eligibility list</field>
+        <field name="model">gt.cu.enrollment</field>
+        <field name="priority">95</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name"/><field name="partner_id"/><field name="batch_id"/><field name="student_status"/><field name="graduation_review_required"/><field name="document_review_required"/><field name="completion_id"/><button name="action_check_eligibility" type="object" string="Check Eligibility" class="btn-primary"/>
+            </list>
+        </field>
+    </record>
+    <record id="graduation_form" model="ir.ui.view">
+        <field name="name">Graduation Eligibility form</field>
+        <field name="model">gt.cu.enrollment</field>
+        <field name="priority">95</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header><button name="action_check_eligibility" type="object" string="Check Eligibility" class="btn-primary"/></header>
+                <sheet>
+                    <group><field name="name"/><field name="partner_id"/><field name="batch_id"/><field name="student_status"/><field name="graduation_review_required"/><field name="document_review_required"/><field name="completion_id"/></group>
+                    <field name="academic_review_ids" string="Decision history">
+                        <list><field name="name"/><field name="state"/><field name="grounds"/><field name="reviewer_id"/><field name="reviewed_at"/></list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_graduation" model="ir.actions.act_window">
+        <field name="name">Graduation Eligibility</field><field name="res_model">gt.cu.enrollment</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5,0,0),(0,0,{'view_mode':'list','view_id':ref('graduation_list')}),(0,0,{'view_mode':'form','view_id':ref('graduation_form')})]"/>
+        <field name="context">{'active_test':False}</field>
+        <field name="domain">[('batch_id','!=',False),('student_id','!=',False)]</field>
+    </record>
+    <menuitem id="go_graduation" parent="menu_students" action="act_graduation" groups="group_registrar" sequence="71"/>
+</odoo>
