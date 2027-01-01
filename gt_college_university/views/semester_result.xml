@@ -67,7 +67,7 @@
     <sheet>
         <h2><field name="name" readonly="1"/></h2>
         <div class="text-muted">Private review. Approval does not publish marks or award credits.</div>
-        <div class="alert alert-info" invisible="not absences">Totals and maximum cover scored papers only. See absent papers below.</div>
+        <div class="alert alert-info" role="status" invisible="not absences">Totals and maximum cover scored papers only. See absent papers below.</div>
         <group><group><field name="internal"  readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/><field name="absences" readonly="1" invisible="not absences"/></group>
             <group><field name="version" readonly="1"/><field name="author_id" readonly="1"/><field name="submitted_by" readonly="1"/><field name="reviewed_by" readonly="1"/><field name="reviewed_at" readonly="1"/></group>
         </group>
