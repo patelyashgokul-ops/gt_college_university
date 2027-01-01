@@ -144,7 +144,16 @@
                     </div>
                 </div>
                 <h2 class="mt-4 h4">My Hall Ticket</h2>
-                <p>No hall ticket has been issued yet.</p>
+                <p t-if="not tickets" t-out="'Ask the Examination Officer for an updated hall ticket.' if previous else 'No hall ticket has been issued yet.'"/>
+                <section class="card p-3 my-2" t-foreach="tickets" t-as="ticket">
+                    <strong t-out="ticket['session']"/>
+                    <span t-out="ticket['name']"/>
+                    <div class="small py-2" t-foreach="ticket['papers']" t-as="slot">
+                        <strong t-out="slot['code']"/> &#183; <t t-out="slot['date']"/> &#183;
+                        <t t-out="slot['local_start']"/> - <t t-out="slot['local_end']"/> &#183; <t t-out="slot['venue']"/>
+                    </div>
+                    <a class="btn btn-primary" t-attf-href="/college/hall-ticket/{{ticket['id']}}">Download PDF</a>
+                </section>
             </main>
         </t>
     </template>
