@@ -3,23 +3,28 @@ from io import StringIO
 
 from odoo import http
 from odoo.http import request
+from odoo.http.stream import content_disposition
 
 
 def download(payload, filename, mime):
     return request.make_response(payload, headers=[
-        ('Content-Type', mime), ('Content-Disposition', http.content_disposition(filename)),
+        ('Content-Type', mime), ('Content-Disposition', content_disposition(filename)),
         ('Cache-Control', 'private, no-store')])
 
 
 def statement(data, owner):
     output = StringIO()
     writer = csv.writer(output)
-    writer.writerow(['Student / enrollment', owner, 'As of', data['cutoff'] or 'Current'])
+
+    def safe(value):
+        return "'" + value if value.lstrip().startswith(('=', '+', '-', '@')) else value
+
+    writer.writerow(['Student / enrollment', safe(owner), 'As of', data['cutoff'] or 'Current'])
     keys = ['billed', 'cash', 'credit', 'other', 'due', 'difference']
     writer.writerow(['Invoice', 'Posted', 'Due date', 'Currency', *keys, 'Matched entries'])
     for row in data['rows']:
         detail = ' | '.join(f"{e['start']} {e['kind']} {e['source']} {e['amount']}" for e in row['entries'])
-        writer.writerow([row['number'], row['date'], row['due_date'], row['currency'],
+        writer.writerow([safe(row['number']), row['date'], row['due_date'], row['currency'],
                          *(row[k] for k in keys), detail])
     for code, total in data['totals'].items():
         writer.writerow(['Total', '', '', code, *(total[k] for k in keys)])

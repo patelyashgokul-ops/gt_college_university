@@ -53,7 +53,6 @@ class InvoiceCase(FeeCase):
         self.assertEqual(row.invoice_state, 'draft')
         return row.invoice_id
 
-
     def next_batch_invoice(self):
         batch = self.year.env['gt.cu.batch'].create(dict(
             program_id=self.program.id, year_id=self.year.id, name='Next batch', code='NEXT'))
