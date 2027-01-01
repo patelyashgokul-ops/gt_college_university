@@ -89,18 +89,21 @@
                 <a href="/my/studies">My Studies</a><h1>My Fees</h1>
                 <p t-if="not rows">No posted invoices</p>
                 <section t-foreach="totals.items()" t-as="pair" class="p-3 mb-3 bg-light rounded">
-                    <h2>Outstanding <t t-out="pair[0]"/> <t t-out="'{:,.2f}'.format(pair[1]['due'])"/></h2>
-                    <div>Cash received <t t-out="pair[1]['cash']"/> · Credit notes <t t-out="pair[1]['credit']"/> · Other adjustments <t t-out="pair[1]['other']"/></div>
+                    <div class="text-muted">Outstanding</div>
+                    <h2><t t-out="pair[0]"/> <t t-out="money(pair[0], pair[1]['due'])"/></h2>
+                    <div class="d-flex justify-content-between"><span>Cash received</span><strong t-out="money(pair[0], pair[1]['cash'])"/></div>
+                    <div class="d-flex justify-content-between"><span>Credit notes</span><strong t-out="money(pair[0], pair[1]['credit'])"/></div>
+                    <div t-if="pair[1]['other']" class="d-flex justify-content-between"><span>Other adjustments</span><strong t-out="money(pair[0], pair[1]['other'])"/></div>
                 </section>
                 <a t-if="rows" class="btn btn-primary" href="/my/studies/fees/statement/0">Download Statement</a>
                 <h2 class="mt-4" t-if="rows">My Invoices</h2>
                 <div t-foreach="rows" t-as="row" class="border-bottom py-3">
                     <a t-attf-href="/my/studies/fees/invoice/{{row['id']}}"><t t-out="row['number']"/> · Download Invoice</a>
-                    <div><t t-out="row['currency']"/> <t t-out="row['billed']"/> · Due <t t-out="row['due']"/> by <t t-out="row['due_date']"/></div>
+                    <div><t t-out="row['currency']"/> <t t-out="money(row['currency'], row['billed'])"/> · Due <t t-out="money(row['currency'], row['due'])"/> by <t t-out="row['due_date']"/></div>
                 </div>
                 <h2 class="mt-4" t-if="receipts">Receipts</h2>
                 <div t-foreach="receipts" t-as="r" class="py-2">
-                    <div><t t-out="r['date']"/> · <t t-out="r['currency']"/> <t t-out="r['amount']"/></div>
+                    <div><t t-out="r['date']"/> · <t t-out="r['currency']"/> <t t-out="money(r['currency'], r['amount'])"/></div>
                     <a t-attf-href="/my/studies/fees/receipt/{{r['id']}}"><t t-out="r['number']"/> · Download Receipt</a>
                 </div>
             </main>

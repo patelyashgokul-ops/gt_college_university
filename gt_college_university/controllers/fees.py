@@ -45,7 +45,7 @@ class Fees(http.Controller):
         company = request.env.website.company_id
         student = request.env['gt.cu.student']._portal_student(company)
         if not student:
-            return request.not_found()
+            raise request.not_found()
         fees = student.env['gt.cu.fee'].search([
             ('company_id', '=', company.id), ('enrollment_id', 'in', student.enrollment_ids.ids),
             ('invoice_id.state', '=', 'posted'), ('invoice_id.company_id', '=', company.id),
@@ -66,10 +66,13 @@ class Fees(http.Controller):
                 doc = receipts[rid]
                 report = 'account.action_report_payment_receipt'
             else:
-                return request.not_found()
+                raise request.not_found()
             pdf, _ = student.env['ir.actions.report']._render_qweb_pdf(report, res_ids=doc.ids)
             return download(pdf, f'{kind}-{rid}.pdf', 'application/pdf')
         data = fees._statement()
+        precision = {c.name: c.decimal_places for c in fees.currency_id}
+        precision.update({p.currency_id.name: p.currency_id.decimal_places for p in receipts.values()})
+        data['money'] = lambda code, value: f'{value:,.{precision[code]}f}'
         data['receipts'] = [dict(id=p.id, number=p.name, date=p.date, currency=p.currency_id.name,
                                  amount=p.amount) for p in receipts.values()]
         response = request.render('gt_college_university.my_fees', data)
