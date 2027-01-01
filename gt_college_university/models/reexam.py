@@ -227,7 +227,8 @@ class ResultRelease(models.Model):
         require(term.published_id == release, 'Open the current semester release to recalculate.')
         data = release.result_id._weighted(release.enrollment_id, {})
         rows = data['terms'][term.id]
-        require(all(str(rows[key]) == str(value) for key, value in release.snapshot['term'].items())
+        require(len(rows['rows']) == len(release.snapshot['lines'])
+                and all(str(rows[key]) == str(value) for key, value in release.snapshot['term'].items())
                 and all(row['registration'] == line['registration']
                         and (row['selected'] or row['attempts'][-1])['revision'] == line['revision']
                         for row, line in zip(rows['rows'], release.snapshot['lines'], strict=True)),

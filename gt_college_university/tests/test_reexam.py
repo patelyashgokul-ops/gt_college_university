@@ -1,3 +1,4 @@
+import logging
 from datetime import date
 from unittest.mock import patch
 
@@ -6,6 +7,9 @@ from odoo.exceptions import AccessError, ValidationError
 
 from .test_exam_entry import EntryCase
 from .test_subject import DEMO
+
+
+_logger = logging.getLogger(__name__)
 
 
 class TestReexam(EntryCase):
@@ -94,6 +98,7 @@ class TestReexam(EntryCase):
         self.assertEqual(self.bk.state, 'cleared')
         self.assertEqual(len(self.math_reg.award_ids), 1)
         for _ in range(2):
+            self.assertEqual(new.action_recalculate()['res_id'], new.id)
             self.assertEqual(new.result_id._weighted(self.e, {})['cumulative']['gpa'], '7.60')
         self.assertEqual(len(self.e.registration_ids), 6)
         self.assertEqual(self.math_reg.attempt_ids.sorted('number').mapped('current_id.total'), [32, 65])
@@ -128,6 +133,8 @@ class TestReexam(EntryCase):
             self.assertEqual(self.e.earned_credits, expected)
             self.assertEqual(self.e.backlogs, int(expected == 16))
         self.assertEqual(self.math_reg.attempt_ids.sorted('number').mapped('current_id.total'), [25, 35, 65])
+        _logger.info('T62 totals %s credits %s backlog %s', self.math_reg.attempt_ids.sorted('number').mapped('current_id.total'),
+                     self.math_reg.award_ids.credits, self.bk.state)
         self.assertEqual(self.math_reg.award_ids.credits, 4)
         self.assertEqual(self.bk.state, 'cleared')
 
@@ -135,8 +142,10 @@ class TestReexam(EntryCase):
         self.original(carry='fresh')
         r = self.signup(self.session())
         e = r.entry_id
+        e.action_present()
+        e.external = '47'
         with self.assertRaisesRegex(ValidationError, 'HOD-approved'):
-            self.mark(e, 47)
+            e.action_submit_marks()
         r.action_request_marks()
         m = self.e.env['gt.cu.repeat.mark'].search([('application_id','=',r.id)]).with_user(self.prof)
         m.raw = '18'
@@ -150,3 +159,6 @@ class TestReexam(EntryCase):
         self.assertEqual(self.math_reg.effective_id.internal, 18)
         self.assertFalse(e.attempt_id.carry_id)
         self.assertEqual(r.source_id.internal, 12)
+        _logger.info('T63 old internal %s new HOD mark %s (record %s) + %s = %s/%s',
+                     r.source_id.internal, m.raw, m.id, e.external, self.math_reg.effective_id.total,
+                     self.math_reg.effective_id.grade)
