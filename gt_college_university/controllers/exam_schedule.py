@@ -1,5 +1,5 @@
 from odoo import http
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.http import request
 
 from .fees import download
@@ -48,6 +48,22 @@ class MyExaminations(http.Controller):
         if not student:
             raise request.not_found()
         rows = student.env['gt.cu.result.release']._portal_rows(student)
-        response = request.render('gt_college_university.my_results', dict(results=rows))
+        options = student.env['gt.cu.reexam']._options(student)
+        response = request.render('gt_college_university.my_results', dict(results=rows, options=options,
+                                error=request.session.pop('reexam_error', None)))
         response.headers['Cache-Control'] = 'private, no-store'
         return response
+
+    @http.route('/my/studies/reexam/<int:backlog>/<int:session>', type='http', auth='user',
+                website=True, methods=['POST'], csrf=True, sitemap=False)
+    def apply_reexam(self, backlog, session, **kw):
+        student = request.env['gt.cu.student']._portal_student(request.env.website.company_id)
+        if not student:
+            raise request.not_found()
+        try:
+            request.env['gt.cu.reexam']._apply(student, backlog, session)
+        except AccessError:
+            raise request.not_found()
+        except ValidationError as error:
+            request.session['reexam_error'] = str(error)
+        return request.redirect('/my/studies/results#backlogs')

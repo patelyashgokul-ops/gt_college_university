@@ -1,0 +1,61 @@
+<odoo>
+    <record id="reexam_list" model="ir.ui.view">
+        <field name="name">gt.cu.reexam.list</field><field name="model">gt.cu.reexam</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name"/><field name="create_date"/><field name="internal_reference"/>
+                <field name="carry"/><field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="reexam_form" model="ir.ui.view">
+        <field name="name">gt.cu.reexam.form</field><field name="model">gt.cu.reexam</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_verify" string="Verify" type="object" class="btn-primary" invisible="state != 'applied'"/>
+                    <button name="action_register" string="Register" type="object" class="btn-primary" invisible="state != 'verified'"/>
+                    <button name="action_request_marks" string="Request New Marks" type="object" invisible="carry or state != 'registered'"/>
+                    <button name="action_cancel" string="Cancel Registration" type="object" invisible="state in ('cancelled', 'completed')"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet><h2><field name="name"/></h2>
+                    <group><group><field name="session_id"/><field name="backlog_id"/><field name="entry_id"/></group>
+                        <group><field name="source_id"/><field name="internal_reference"/><field name="carry" string="Carry Forward"/><field name="verified_by"/></group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_reexam" model="ir.actions.act_window">
+        <field name="name">Backlogs</field><field name="res_model">gt.cu.reexam</field><field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="go_reexam" action="act_reexam" parent="menu4" groups="group_examiner" sequence="14"/>
+    <record id="repeat_mark_list" model="ir.ui.view">
+        <field name="name">gt.cu.repeat.mark.list</field><field name="model">gt.cu.repeat.mark</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0"><field name="name"/><field name="raw"/><field name="maximum"/><field name="state"/></list>
+        </field>
+    </record>
+    <record id="repeat_mark_form" model="ir.ui.view">
+        <field name="name">gt.cu.repeat.mark.form</field><field name="model">gt.cu.repeat.mark</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0">
+                <header>
+                    <button name="action_submit" string="Submit" type="object" groups="gt_college_university.group_faculty" invisible="state != 'draft'"/>
+                    <button name="action_approve" string="Approve" type="object" groups="gt_college_university.group_hod" invisible="state != 'submitted'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet><group>
+                    <field name="name" readonly="1"/><field name="maximum" readonly="1"/>
+                    <field name="raw" readonly="state != 'draft'"/>
+                    <field name="author_id" readonly="1"/><field name="approved_by" readonly="1"/>
+                </group></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_repeat_mark" model="ir.actions.act_window">
+        <field name="name">Re-exam Internals</field><field name="res_model">gt.cu.repeat.mark</field><field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="go_repeat_mark" action="act_repeat_mark" parent="menu4" groups="group_faculty,group_hod" sequence="15"/>
+</odoo>

@@ -31,6 +31,7 @@
     <template id="results_link" inherit_id="my_student_profile">
         <xpath expr="//h1" position="after">
             <a t-if="profile" class="btn btn-primary mb-3 me-2" href="/my/studies/results">My Results</a>
+            <a t-if="profile" class="btn btn-outline-primary mb-3" href="/my/studies/results#backlogs">My Backlogs</a>
         </xpath>
     </template>
     <template id="my_results" name="My Results">
@@ -38,6 +39,7 @@
             <main class="container py-4">
                 <a href="/my/studies">My Studies</a>
                 <h1 class="mt-2">My Results</h1>
+                <p t-if="error" role="alert" class="alert alert-warning" t-out="error"/>
                 <p t-if="not results" class="alert alert-info" role="status">Results not published</p>
                 <article t-foreach="results" t-as="r" class="mb-5">
                     <h2 class="h4"><t t-out="r['semester']"/> &#183; <t t-out="r['enrollment']"/></h2>
@@ -59,12 +61,28 @@
                     <h3 class="h5">My Credits</h3>
                     <p>Registered <strong t-out="r['term']['registered']"/> &#183; Earned <strong t-out="r['term']['earned']"/> &#183; Remaining <strong t-out="r['term']['remaining']"/></p>
                     <p>Weighted points <t t-out="r['term']['weighted']"/> / <t t-out="r['term']['eligible']"/> eligible credits</p>
-                    <h3 class="h5">My Backlogs</h3>
+                    <h3 class="h5" t-att-id="'backlogs' if r_first else None">My Backlogs</h3>
                     <p t-if="not int(r['term']['failures'])">No active backlogs</p>
                     <t t-foreach="r['lines']" t-as="line">
                         <p t-if="line['outcome'] == 'failed'" class="border rounded p-3">
                             <strong t-out="line['code']"/> &#183; <t t-out="line['subject']"/> &#183; Active
                         </p>
+                        <t t-foreach="options.get(line['registration'], [])" t-as="o">
+                            <p t-if="o.get('message')" t-out="o['message']"/>
+                            <form t-else="" method="post" class="mb-3" t-att-action="'/my/studies/reexam/%s/%s' % (o['backlog'],o['session'])">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <p><t t-out="o['title']"/> &#183; <t t-out="o['day']"/> &#183; Apply by <t t-out="o['deadline']"/></p>
+                                <button class="btn btn-primary" type="submit">Apply for Re-exam</button>
+                            </form>
+                        </t>
+                        <section t-if="len(line.get('history', [])) > 1" class="border rounded p-3 my-2">
+                            <h4 class="h6"><t t-out="line['code']"/> &#183; Attempt history</h4>
+                            <div t-foreach="line['history']" t-as="a">
+                                Attempt <t t-out="a['number']"/> &#183; <t t-out="a['total'] if a['total'] is not None else 'Absent'"/>/<t t-out="a['grade'] or '-'"/>
+                                <strong t-if="a['effective']"> &#183; Effective</strong>
+                            </div>
+                            <strong t-if="line['outcome'] == 'passed'">Backlog cleared</strong>
+                        </section>
                     </t>
                 </article>
             </main>
