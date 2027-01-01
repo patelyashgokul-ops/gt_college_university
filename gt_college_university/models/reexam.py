@@ -215,3 +215,25 @@ class RepeatMark(models.Model):
         self._put(state='locked', approved_by=self.env.uid)
         self._audit('Approved fresh internal mark', self.raw, self.env.uid)
         return self._open()
+
+
+class ResultRelease(models.Model):
+    _inherit = 'gt.cu.result.release'
+
+    def action_recalculate(self):
+        self._authorize('registrar')
+        release = self.sudo()
+        term = release.student_term_id
+        require(term.published_id == release, 'Open the current semester release to recalculate.')
+        data = release.result_id._weighted(release.enrollment_id, {})
+        rows = data['terms'][term.id]
+        require(all(str(rows[key]) == str(value) for key, value in release.snapshot['term'].items())
+                and all(row['registration'] == line['registration']
+                        and (row['selected'] or row['attempts'][-1])['revision'] == line['revision']
+                        for row, line in zip(rows['rows'], release.snapshot['lines'], strict=True)),
+                'Review changed effective subjects before releasing a new version.')
+        require(all(str(data['cumulative'][key]) == str(value)
+                    for key, value in release.enrollment_id.latest_release_id.snapshot['cumulative'].items()),
+                'Review the current cumulative totals.')
+        return self._open()
+

@@ -5,7 +5,8 @@
         <field name="arch" type="xml">
             <form create="0" edit="0" delete="0">
                 <header>
-                    <button name="action_backlogs" type="object" string="View Backlogs and Clearances"/>
+                    <button name="action_recalculate" string="Recalculate" type="object" groups="gt_college_university.group_registrar"/>
+                    <button name="action_backlogs"  type="object" string="View Backlogs and Clearances"/>
                     <button name="action_retry_notice" type="object" string="Retry Notice" groups="gt_college_university.group_registrar"/>
                 </header>
                 <sheet>
