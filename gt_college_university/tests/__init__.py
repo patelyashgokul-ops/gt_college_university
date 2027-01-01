@@ -39,3 +39,4 @@ from . import test_internal_marks
 from . import test_exam_schedule
 from . import test_exam_entry
 from . import test_semester_result
+from . import test_breakdown

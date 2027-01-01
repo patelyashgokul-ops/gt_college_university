@@ -50,6 +50,16 @@ class TestSemesterResult(EntryCase):
                 result.with_user(user).action_approve()
         result.with_user(self.reg).action_approve()
         self.assertEqual(result.state, 'approved')
+        preview = result._projection()
+        self.assertEqual(preview['cumulative']['gpa'], '6.40')
+        self.assertEqual(preview['cumulative']['earned'], 16)
+        self.assertEqual(preview, result.with_user(self.reg)._projection())
+        self.assertIn('6.40', result.breakdown_html)
+        with self.assertRaises(AccessError):
+            result.with_user(self.portal).action_breakdown()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            result.sudo().line_ids[0]._put(points=99)
+            result._projection()
         self.assertFalse(result.with_user(self.portal).has_access('read'))
         self.assertFalse(lines.with_user(self.portal).has_access('read'))
         self.assertFalse(self.rows.sudo().registration_id.award_ids)
