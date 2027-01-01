@@ -64,7 +64,8 @@ class Fees(http.Controller):
                 report = 'account.action_report_payment_receipt'
             else:
                 raise request.not_found()
-            pdf, _ = student.env['ir.actions.report']._render_qweb_pdf(report, res_ids=doc.ids)
+            pdf, _ = student.env['ir.actions.report'].with_context(
+                report_pdf_no_attachment=True)._render_qweb_pdf(report, res_ids=doc.ids)
             return download(pdf, f'{kind}-{rid}.pdf', 'application/pdf')
         data = fees._statement()
         precision = {c.name: c.decimal_places for c in fees.currency_id}

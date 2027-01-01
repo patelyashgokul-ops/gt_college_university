@@ -35,8 +35,8 @@ class Move(models.Model):
         return bool(self.sudo().college_fee_ids or self.sudo().reversed_entry_id.college_fee_ids)
 
     def _college_domain(self):
-        return Domain('college_fee_ids', 'any!', Domain.TRUE) | Domain('reversed_entry_id', 'any!',
-            Domain('college_fee_ids', 'any!', Domain.TRUE))
+        tuition = Domain('college_fee_ids', 'any!', Domain.TRUE)
+        return tuition | Domain('reversed_entry_id', 'any!', tuition)
 
     def _access_domain(self, operation):
         domain = super()._access_domain(operation)
@@ -77,7 +77,10 @@ class Binary(models.AbstractModel):
             target = record.sudo()
             if record._name == 'ir.attachment' and target.res_model and target.res_id and target.res_model in self.env:
                 target = self.env[target.res_model].sudo().browse(target.res_id).exists()
-            if target and (target._name.startswith('gt.cu.') or
+            protected = {'gt.cu.student', 'gt.cu.enrollment', 'gt.cu.hall.ticket', 'gt.cu.fee',
+                         'gt.cu.receipt', 'gt.cu.transcript', 'gt.cu.academic.document',
+                         'gt.cu.record.issue.wizard', 'gt.cu.result.release', 'gt.cu.semester.result'}
+            if target and (target._name in protected or
                            (target._name == 'account.move' and target._college_financial_record())):
                 raise AccessError('Use the verified student download.')
         return record

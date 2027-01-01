@@ -1,8 +1,8 @@
 from odoo import http
+from odoo.exceptions import UserError
 from odoo.http import request
 
 from .studies import private_page, studies
-from odoo.exceptions import UserError
 
 
 class StudentPortal(http.Controller):

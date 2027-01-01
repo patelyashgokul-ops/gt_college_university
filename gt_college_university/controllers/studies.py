@@ -13,7 +13,7 @@ def studies(optional=False):
     selected = permitted.filtered(lambda e: e.id == request.session.get(key)) or permitted[:1]
     if not selected and not optional:
         raise request.not_found()
-    nav = dict(programs=[dict(id=e.id, label=f'{e.name} / {e.program_id.name}') for e in permitted],
+    nav = dict(programs=[dict(id=e.id, label=f'{e.program_id.code} / {e.name}' if len(permitted) > 1 else f'{e.name} / {e.program_id.name}') for e in permitted],
                selected=selected.id, path=request.httprequest.path)
     return student, selected, nav
 

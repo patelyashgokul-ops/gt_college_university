@@ -44,7 +44,7 @@ class MyExaminations(http.Controller):
         rows = student.env['gt.cu.result.release']._portal_rows(student, enrollment)
         options = student.env['gt.cu.reexam']._options(student, enrollment)
         return private_page('my_results', nav, results=rows, options=options,
-                                error=request.session.pop('reexam_error', None))
+                            error=request.session.pop(f'reexam_error_{enrollment.id}', None))
 
     @http.route('/my/studies/reexam/<int:backlog>/<int:session>', type='http', auth='user',
                 website=True, methods=['POST'], csrf=True, sitemap=False)
@@ -55,5 +55,5 @@ class MyExaminations(http.Controller):
         except AccessError:
             raise request.not_found()
         except ValidationError as error:
-            request.session['reexam_error'] = str(error)
+            request.session[f'reexam_error_{enrollment.id}'] = str(error)
         return request.redirect('/my/studies/results#backlogs')
