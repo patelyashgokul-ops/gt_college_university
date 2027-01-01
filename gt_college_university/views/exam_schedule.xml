@@ -1,0 +1,151 @@
+<odoo>
+    <record id="exam_session_list" model="ir.ui.view">
+        <field name="name">gt.cu.exam.session.list</field><field name="model">gt.cu.exam.session</field>
+        <field name="arch" type="xml">
+            <list delete="0"><field name="name"/><field name="kind"/><field name="rules_id"/>
+                <field name="exam_start"/><field name="exam_end"/><field name="tz"/>
+                <field name="state"/><field name="checked"/><field name="release_id"/></list>
+        </field>
+    </record>
+    <record id="exam_session_form" model="ir.ui.view">
+        <field name="name">gt.cu.exam.session.form</field><field name="model">gt.cu.exam.session</field>
+        <field name="arch" type="xml">
+            <form delete="0" duplicate="0">
+                <header>
+                    <button name="action_open" type="object" string="Open" invisible="state != 'draft'" class="btn-primary"/>
+                    <button name="action_schedule" type="object" string="Schedule" invisible="state == 'draft'"/>
+                    <button name="action_validate" type="object" string="Validate" invisible="state != 'open'"/>
+                    <button name="action_publish" type="object" string="Publish" class="btn-primary" invisible="state != 'open' or not checked"/>
+                    <button name="action_print" type="object" string="Print" invisible="not release_id"/>
+                    <button name="action_close" type="object" string="Close" invisible="state != 'open'" confirm="Close this session and freeze its schedule?"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h1><field name="name" placeholder="Session name" readonly="state != 'draft'"/></h1>
+                    <group>
+                        <group>
+                            <field name="rules_id" readonly="id" options="{'no_create': True}" domain="[('status','=','validated')]"/>
+                            <field name="kind" readonly="id"/>
+                            <field name="tz" readonly="state != 'draft'"/>
+                            <field name="checked" readonly="1"/>
+                            <field name="release_id" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                        <group>
+                            <field name="registration_start" readonly="state != 'draft'"/>
+                            <field name="registration_end" readonly="state != 'draft'"/>
+                            <field name="exam_start" readonly="state != 'draft'"/>
+                            <field name="exam_end" readonly="state != 'draft'"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="available" readonly="1"/>
+                        <field name="reason" invisible="not release_id or state != 'open'"/>
+                    </group>
+                    <notebook>
+                        <page string="Working schedule">
+                            <field name="paper_ids" readonly="1">
+                                <list><field name="code"/><field name="day"/><field name="start"/><field name="end"/><field name="venue"/><field name="included"/></list>
+                            </field>
+                        </page>
+                        <page string="Publication history">
+                            <field name="release_ids" readonly="1">
+                                <list><field name="version"/><field name="create_date"/><field name="actor_id"/>
+                                    <field name="reason"/><field name="reissue"/></list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="exam_paper_list" model="ir.ui.view">
+        <field name="name">gt.cu.exam.paper.list</field><field name="model">gt.cu.exam.paper</field>
+        <field name="arch" type="xml">
+            <list delete="0"><field name="session_id"/><field name="code"/><field name="day"/>
+                <field name="start"/><field name="end"/><field name="tz"/><field name="venue"/><field name="included"/></list>
+        </field>
+    </record>
+    <record id="exam_paper_form" model="ir.ui.view">
+        <field name="name">gt.cu.exam.paper.form</field><field name="model">gt.cu.exam.paper</field>
+        <field name="arch" type="xml">
+            <form delete="0" duplicate="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="session_id" readonly="id" domain="[('state','=','open')]" options="{'no_create': True}"/>
+                            <field name="available" readonly="1"/>
+                            <field name="code" readonly="id"/><field name="included"/>
+                        </group>
+                        <group>
+                            <field name="day"/><field name="tz" readonly="1"/>
+                            <field name="start" placeholder="09:00"/><field name="end" placeholder="11:00"/><field name="venue"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_exam_sessions" model="ir.actions.act_window">
+        <field name="name">Exam Sessions</field><field name="res_model">gt.cu.exam.session</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="act_exam_schedule" model="ir.actions.act_window">
+        <field name="name">Schedule</field><field name="res_model">gt.cu.exam.paper</field><field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="go_exam_sessions" action="act_exam_sessions" parent="menu4" sequence="7" groups="group_examiner"/>
+    <menuitem id="go_exam_schedule" action="act_exam_schedule" parent="menu4" sequence="8" groups="group_examiner"/>
+    <record id="schedule_report" model="ir.actions.report">
+        <field name="name">Published Examination Schedule</field>
+        <field name="model">gt.cu.exam.release</field>
+        <field name="report_type">qweb-pdf-wkhtmltopdf</field>
+        <field name="paperformat_id" ref="paper_transcript"/>
+        <field name="report_name">gt_college_university.exam_schedule_pdf</field>
+        <field name="group_ids" eval="[Command.link(ref('group_examiner'))]"/>
+    </record>
+    <template id="exam_schedule_pdf">
+        <html><head><meta charset="utf-8"/></head><body><main>
+            <div t-foreach="docs" t-as="r" class="article" data-oe-model="gt.cu.exam.release" t-att-data-oe-id="r.id">
+                <div class="page" style="font:17px/1.6 Arial,sans-serif;color:#173653;padding:30px">
+                    <strong t-out="r.company_id.name"/>
+                    <h1>Examination schedule</h1>
+                    <h2 t-out="r.name"/>
+                    <p><span t-field="r.session_id.kind"/> &#183; <span t-field="r.session_id.rules_id.batch"/> &#183; <span t-field="r.session_id.rules_id.semester"/></p>
+                    <p>Local times in <t t-out="r.session_id.tz"/></p>
+                    <table style="width:100%;border-collapse:collapse;text-align:left" cellpadding="10">
+                        <thead style="background:#193952;color:white"><tr><th>Date</th><th>Time</th><th>Paper</th><th>Venue</th></tr></thead>
+                        <tbody><tr t-foreach="r.papers" t-as="p" style="border-bottom:1px solid #bccbd8">
+                            <td t-out="p['date']"/><td><t t-out="p['local_start']"/> - <t t-out="p['local_end']"/></td>
+                            <td><strong t-out="p['code']"/><br/><t t-out="p['title']"/></td><td t-out="p['venue']"/>
+                        </tr></tbody>
+                    </table>
+                    <p>Published <span t-field="r.create_date"/> by <span t-field="r.actor_id"/></p>
+                </div>
+            </div>
+        </main></body></html>
+    </template>
+    <template id="examinations_link" inherit_id="my_student_profile">
+        <xpath expr="//h1" position="after">
+            <a t-if="profile" class="btn btn-primary mb-3 me-2" href="/my/studies/exams">My Examinations</a>
+        </xpath>
+    </template>
+    <template id="my_examinations" name="My Examinations">
+        <t t-call="portal.portal_layout">
+            <main class="container py-4">
+                <a href="/my/studies">My Studies</a>
+                <h1>My Examinations</h1>
+                <div t-if="not papers" class="alert alert-info">No exam schedule has been published for your subjects yet.</div>
+                <div class="row g-3">
+                    <div t-foreach="papers" t-as="p" class="col-md-6 col-xl-4">
+                        <article class="border rounded p-3 h-100">
+                            <div class="text-muted"><t t-out="p['session']"/> &#183; v<t t-out="p['version']"/></div>
+                            <h2 class="h5 my-2"><t t-out="p['code']"/> &#183; <t t-out="p['title']"/></h2>
+                            <strong><t t-out="p['date']"/> &#183; <t t-out="p['local_start']"/> - <t t-out="p['local_end']"/></strong>
+                            <div><t t-out="p['venue']"/> &#183; <t t-out="p['zone']"/></div>
+                        </article>
+                    </div>
+                </div>
+                <h2 class="mt-4 h4">My Hall Ticket</h2>
+                <p>No hall ticket has been issued yet.</p>
+            </main>
+        </t>
+    </template>
+</odoo>
