@@ -1,5 +1,17 @@
 <odoo>
-    <record id="correction_form" model="ir.ui.view">
+    <record id="revision_correction" model="ir.ui.view">
+        <field name="name">Request a correction from a published revision</field>
+        <field name="model">gt.cu.result.revision</field>
+        <field name="inherit_id" ref="view_result_revision_form"/>
+        <field name="arch" type="xml">
+            <header position="inside">
+                <field name="current_attempt_ids" invisible="1" groups="gt_college_university.group_examiner"/>
+                <button name="action_request_correction" type="object" string="Request Correction"
+                        groups="gt_college_university.group_examiner" invisible="state != 'published' or not current_attempt_ids"/>
+            </header>
+        </field>
+    </record>
+    <record id="correction_form"  model="ir.ui.view">
         <field name="model">gt.cu.result.correction</field>
         <field name="name">Result correction</field>
         <field name="arch" type="xml">
@@ -14,7 +26,7 @@
                 <sheet>
                     <h2><field name="name"/></h2>
                     <group>
-                        <field name="source_id" readonly="id" domain="[('state','=','published'),('semester_result_id','!=',False)]" options="{'no_create': True}"/>
+                        <field name="source_id" readonly="id" context="{'correction_picker': True}" domain="[('current_attempt_ids','!=',False),('state','=','published'),('semester_result_id','!=',False)]" options="{'no_create': True}"/>
                         <field name="proposed" readonly="state != 'draft'"/>
                         <field name="reason" readonly="state != 'draft'"/>
                         <field name="evidence" readonly="state != 'draft'"/>

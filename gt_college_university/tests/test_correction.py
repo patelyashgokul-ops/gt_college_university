@@ -53,8 +53,9 @@ class TestCorrection(ReexamCase):
         self.assertEqual(self.e.earned_credits, 20)
         self.assertEqual(c.source_id.grade, 'F')
         self.assertEqual(c.replacement_id.supersedes_id, c.source_id)
-        with self.assertRaises(ValidationError):
-            c.action_approve()
+        self.assertEqual(c.action_approve()['res_id'], passed.id)
+        self.assertEqual(self.e.latest_release_id, passed)
+        self.assertEqual(len(self.math_reg.award_ids), 1)
         with self.assertRaises(ValidationError):
             other.action_approve()
         other.decision = 'Duplicate'
@@ -77,6 +78,7 @@ class TestCorrection(ReexamCase):
         c = self.request(mark)
         c.action_approve()
         for _ in range(2):
+            c.release_id.action_recalculate()
             self.assertEqual(self.math_reg._effective().attempt_id.number, number)
         self.assertEqual(c.release_id.snapshot['term']['gpa'], gpa)
         self.assertEqual(len(self.math_reg.attempt_ids), 2)

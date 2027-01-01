@@ -22,6 +22,16 @@ class Enrollment(models.Model):
 class Revision(models.Model):
     _inherit = 'gt.cu.result.revision'
 
+    current_attempt_ids = fields.One2many('gt.cu.attempt', 'current_id', readonly=True)
+
+    @api.depends_context('correction_picker')
+    @api.depends('name', 'attempt_id.name', 'grade', 'total')
+    def _compute_display_name(self):
+        super()._compute_display_name()
+        if self.env.context.get('correction_picker'):
+            for row in self:
+                row.display_name = f'{row.attempt_id.name} / revision {row.id} / {row.total}/{row.grade}'
+
     def action_request_correction(self):
         self._authorize('examiner')
         require(self.state == 'published' and self.attempt_id.current_id == self,
