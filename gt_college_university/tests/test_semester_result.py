@@ -181,3 +181,84 @@ class TestSemesterResult(EntryCase):
         self.assertEqual(result._projection(), expected)
         self.assertEqual(result._weighted(enrollment, {})['cumulative']['eligible'], 4)
 
+    def approved40(self):
+        result = self.calculate()
+        result.action_submit()
+        review = result.with_user(self.reg)
+        review.action_approve()
+        return review
+
+    def test_t16_t17_t101(self):
+        self.marks(self.rows)
+        r = self.approved40()
+        release = self.env['gt.cu.result.release'].sudo()
+        self.assertFalse(release._portal_rows(self.e.student_id))
+        for actor in (self.officer, self.portal, self.head):
+            with self.assertRaises(AccessError):
+                r.with_user(actor).action_publish_results()
+        with self.assertRaises(AccessError):
+            r.with_context(allowed_company_ids=[self.b.id, self.a.id]).action_publish_results()
+        with patch.object(type(release), '_queue_once', side_effect=ValidationError('Fault injection')):
+            with self.assertRaisesRegex(ValidationError, 'Fault injection'):
+                r.action_publish_results()
+        self.assertFalse(self.e.registration_ids.award_ids)
+        self.assertFalse(self.rows.attempt_id.current_id)
+        self.assertFalse(release._portal_rows(self.e.student_id))
+        self.assertFalse(self.env['gt.cu.result.backlog'].sudo().search([('registration_id', 'in', self.e.registration_ids.ids)]))
+        self.assertEqual(r.state, 'approved')
+        action = r.action_publish_results()
+        self.assertEqual(action, r.action_publish_results())
+        published = r.publication_id
+        self.assertEqual(published.version, 1)
+        published.action_retry_notice()
+        self.assertEqual(self.env['gt.cu.result.notice'].sudo().search_count([('release_id', '=', published.id)]), 1)
+        info, = release._portal_rows(self.e.student_id)
+        self.assertEqual((info['total'], info['term']['gpa']), (432, '6.40'))
+        self.assertEqual(float(info['term']['weighted']), 128)
+        self.assertEqual(self.e.earned_credits, 16)
+        self.assertEqual(self.e.backlogs, 1)
+        self.assertEqual(len(self.rows.attempt_id.current_id), 6)
+        with self.assertRaises(AccessError):
+            published.write(dict(version=2))
+        with self.assertRaises(ValidationError):
+            self.rows[0].action_cancel()
+        self.assertIn('All selected', r.action_publish_batch()['params']['message'])
+
+    def test_t59(self):
+        self.marks(self.rows)
+        r = self.approved40()
+        self.sheets[1].with_user(self.head)._review(self.sheets[1].version, 'reopen', 'Recheck')
+        with self.assertRaisesRegex(ValidationError, 'locked'):
+            r.action_publish_results()
+        self.assertIn(r.name, r.action_publish_batch()['params']['message'])
+        self.assertFalse(r.publication_id)
+        self.assertFalse(self.e.registration_ids.award_ids)
+        r.reason = 'Source changed'
+        r.action_return()
+        self.assertEqual(r.state, 'returned')
+
+    def test_t55_publication(self):
+        self.marks(self.rows[:1])
+        self.rows[1].action_absent()
+        self.rows[1].action_submit_marks()
+        self.marks(self.rows[2:])
+        r = self.approved40()
+        r.action_publish_results()
+        self.assertTrue(self.rows[1].sudo().registration_id.backlog)
+        self.assertTrue(self.rows[1].attempt_id.counts)
+        self.assertEqual(self.e.backlogs, 1)
+        self.assertEqual(r.publication_id.snapshot['lines'][1]['external'], 'Absent')
+
+    def test_t55_deferred_publication(self):
+        self.rule._put(absence='deferred')
+        self.policy._put(policy_snapshot=dict(self.policy.policy_snapshot, examination=self.rule._snapshot_scale()))
+        self.marks(self.rows[:1])
+        self.rows[1].action_absent()
+        self.rows[1].action_submit_marks()
+        self.marks(self.rows[2:])
+        r = self.approved40()
+        r.action_publish_results()
+        self.assertFalse(self.rows[1].attempt_id.counts)
+        self.assertFalse(self.rows[1].sudo().registration_id.backlog)
+        self.assertFalse(self.e.backlogs)
+
