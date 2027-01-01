@@ -56,7 +56,13 @@ class ExamSession(models.Model):
     @api.model_create_multi
     @atomic
     def create(self, vals_list):
+        # New forms can send the initial status and an empty rescheduling note.
+        vals_list = [dict(vals) for vals in vals_list]
         for vals in vals_list:
+            if vals.get('state') == 'draft':
+                vals.pop('state')
+            if not vals.get('reason'):
+                vals.pop('reason', None)
             rules = self.env['gt.cu.exam.rules'].browse(vals.get('rules_id'))
             rules._authorize('examiner')
             rules._lock()
