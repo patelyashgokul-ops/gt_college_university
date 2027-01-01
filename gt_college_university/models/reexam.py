@@ -64,13 +64,13 @@ class Reexam(models.Model):
                     'The source or schedule changed. Cancel and reapply.')
         return slots[0]
 
-    def _options(self, student):
+    def _options(self, student, enrollment):
         db = student.env
         sessions = db['gt.cu.exam.session'].search([('company_id', '=', student.company_id.id),
             ('kind', '!=', 'regular'), ('state', '=', 'open'), ('release_id', '!=', False)])
         options = {}
         for b in db['gt.cu.result.backlog'].search([('company_id', '=', student.company_id.id),
-                ('registration_id.enrollment_id.student_id', '=', student.id), ('state', '=', 'active')]):
+                ('registration_id.enrollment_id', '=', enrollment.id), ('state', '=', 'active')]):
             pending = self.sudo().search([('backlog_id', '=', b.id), ('state', 'in', ['applied','verified','registered'])])
             if pending:
                 options[b.registration_id.id] = [dict(message=f'{pending.session_id.name} - {pending.state.title()}')]
@@ -89,11 +89,12 @@ class Reexam(models.Model):
         return options
 
     @atomic
-    def _apply(self, student, backlog_id, session_id):
+    def _apply(self, student, backlog_id, session_id, enrollment=None):
         b = student.env['gt.cu.result.backlog'].search([('id', '=', backlog_id),
             ('registration_id.enrollment_id.student_id', '=', student.id), ('company_id', '=', student.company_id.id)])
         s = student.env['gt.cu.exam.session'].search([('id', '=', session_id), ('company_id', '=', student.company_id.id)])
-        if not b or not s or student.partner_id != self.env.user.partner_id:
+        if (not b or not s or student.partner_id != self.env.user.partner_id
+                or (enrollment is not None and b.registration_id.enrollment_id != enrollment)):
             raise AccessError('Use your own verified student account.')
         reg = b.registration_id
         s._lock()

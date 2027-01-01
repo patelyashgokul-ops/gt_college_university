@@ -142,7 +142,7 @@ class StudentProfile(models.Model):
             return {}
         return student.with_company(company)
 
-    def _portal_profile(self, company):
+    def _portal_profile(self, company, enrollment=None):
         student = self._portal_student(company)
         if not student:
             return {}
@@ -150,7 +150,7 @@ class StudentProfile(models.Model):
                     email=student.email, phone=student.phone, photo=student.photo,
                     programs=[dict(number=e.name, program=e.program_id.name, batch=e.batch_id.name,
                                    terms=', '.join(e.term_ids.mapped('name')), status=dict(e._fields['student_status'].selection)[e.student_status])
-                              for e in student.enrollment_ids])
+                              for e in student._study_enrollments() if enrollment is None or e == enrollment])
 
 
 class StudentBinding(models.Model):

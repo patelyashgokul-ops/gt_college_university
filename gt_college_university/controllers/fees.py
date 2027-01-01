@@ -3,6 +3,8 @@ from io import StringIO
 
 from odoo import http
 from odoo.http import request
+
+from .studies import private_page, studies
 from odoo.http.stream import content_disposition
 
 
@@ -43,13 +45,8 @@ class Fees(http.Controller):
                 type='http', auth='user', methods=['GET'], website=True, sitemap=False)
     def fees(self, kind=None, rid=None, **kw):
         company = request.env.website.company_id
-        student = request.env['gt.cu.student']._portal_student(company)
-        if not student:
-            raise request.not_found()
-        fees = student.env['gt.cu.fee'].search([
-            ('company_id', '=', company.id), ('enrollment_id', 'in', student.enrollment_ids.ids),
-            ('invoice_id.state', '=', 'posted'), ('invoice_id.company_id', '=', company.id),
-            ('invoice_id.partner_id', '=', student.partner_id.id)], order='id')
+        student, enrollment, nav = studies()
+        fees = enrollment._study_fees()
         if kind == 'statement':
             return statement(fees._statement(), student.name)
         receipts = {}
@@ -75,6 +72,4 @@ class Fees(http.Controller):
         data['money'] = lambda code, value: f'{value:,.{precision[code]}f}'
         data['receipts'] = [dict(id=p.id, number=p.name, date=p.date, currency=p.currency_id.name,
                                  amount=p.amount) for p in receipts.values()]
-        response = request.render('gt_college_university.my_fees', data)
-        response.headers['Cache-Control'] = 'private, no-store'
-        return response
+        return private_page('my_fees', nav, **data)

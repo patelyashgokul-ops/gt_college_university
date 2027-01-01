@@ -272,13 +272,13 @@ class Release(models.Model):
     _version = models.Constraint('UNIQUE(session_id,version)', 'Already published.')
 
     @api.model
-    def _for_student(self, student):
+    def _for_student(self, student, enrollment=None):
         sessions = student.env['gt.cu.exam.session'].sudo().search([
             ('company_id', '=', student.company_id.id), ('release_id', '!=', False)])
         result = []
         for session in sessions:
             release = session.release_id
-            eligible = session._registrations(release.papers, student.enrollment_ids)
+            eligible = session._registrations(release.papers, enrollment if enrollment is not None else student.enrollment_ids)
             for paper in release.papers:
                 if paper['subject'] in eligible.subject_id.ids:
                     result.append(dict(paper, version=release.version, session=session.name,

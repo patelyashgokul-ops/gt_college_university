@@ -1,21 +1,22 @@
 from odoo import http
 from odoo.http import request
+
+from .studies import private_page, studies
 from odoo.exceptions import UserError
 
 
 class StudentPortal(http.Controller):
     @http.route('/my/studies', type='http', auth='user', website=True, methods=['GET'], sitemap=False)
     def profile(self, **kwargs):
-        profile = request.env['gt.cu.student']._portal_profile(request.env.website.company_id)
-        response = request.render('gt_college_university.my_student_profile', {'profile': profile})
-        response.headers['Cache-Control'] = 'private, no-store'
-        return response
+        student, enrollment, nav = studies(optional=True)
+        profile = request.env['gt.cu.student']._portal_profile(request.env.website.company_id, enrollment)
+        return private_page('my_student_profile', nav, profile=profile)
 
     @http.route('/my/studies/subjects', type='http', auth='user', website=True,
                 methods=['GET', 'POST'], sitemap=False)
     def subjects(self, **params):
-        student = request.env['gt.cu.student']._portal_student(request.env.website.company_id)
-        terms = student.enrollment_ids.term_ids if student else []
+        student, enrollment, nav = studies()
+        terms = enrollment.term_ids
         message = error = ''
         picked = None
         target = None
@@ -52,7 +53,4 @@ class StudentPortal(http.Controller):
                               total=total,
                               opened=term.enrollment_id.student_status == 'active'
                               and term.semester_id.registration_availability() == 'open'))
-        response = request.render('gt_college_university.my_subjects',
-                                  dict(cards=cards, message=message, error=error))
-        response.headers['Cache-Control'] = 'private, no-store'
-        return response
+        return private_page('my_subjects', nav, cards=cards, message=message, error=error)

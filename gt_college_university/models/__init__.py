@@ -46,4 +46,5 @@ from . import reexam
 from . import correction
 from . import progression
 
+from . import studies
 from . import documents

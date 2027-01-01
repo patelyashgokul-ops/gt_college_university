@@ -47,7 +47,7 @@ class PublishedResult(models.Model):
                     name='Backlogs and clearances', views=[(False, 'list')],
                     domain=[('registration_id', 'in', ids)])
 
-    def _portal_rows(self, student):
+    def _portal_rows(self, student, enrollment=None):
         releases = self.sudo().search([('company_id', '=', student.company_id.id),
                                        ('student_id', '=', student.id),
                                        ('enrollment_id.student_id', '=', student.id),
@@ -56,7 +56,7 @@ class PublishedResult(models.Model):
                      term=r.snapshot['term'], total=r.snapshot['total'], maximum=r.snapshot['maximum'],
                      release=r.name, published=str(r.published_at),
                      cumulative=r.enrollment_id.latest_release_id.snapshot['cumulative'])
-                for r in releases if r.student_term_id.published_id == r]
+                for r in releases if r.student_term_id.published_id == r and (enrollment is None or r.enrollment_id == enrollment)]
 
 
 class ResultNotice(models.Model):
