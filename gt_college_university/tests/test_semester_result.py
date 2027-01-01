@@ -227,6 +227,9 @@ class TestSemesterResult(EntryCase):
     def test_t59(self):
         self.marks(self.rows)
         r = self.approved40()
+        with self.assertRaisesRegex(ValidationError, 'changed semester totals'), self.env.cr.savepoint():
+            r._put(total=r.total + 1)
+            r.action_publish_results()
         self.sheets[1].with_user(self.head)._review(self.sheets[1].version, 'reopen', 'Recheck')
         with self.assertRaisesRegex(ValidationError, 'locked'):
             r.action_publish_results()

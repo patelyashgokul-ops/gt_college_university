@@ -52,7 +52,9 @@ class PublishedResult(models.Model):
                                        ('student_id', '=', student.id),
                                        ('enrollment_id.student_id', '=', student.id),
                                        ('enrollment_id.partner_id', '=', student.partner_id.id)])
-        return [dict(r.snapshot, release=r.name, published=str(r.published_at),
+        return [dict(lines=r.snapshot['lines'], semester=r.snapshot['semester'], enrollment=r.snapshot['enrollment'],
+                     term=r.snapshot['term'], total=r.snapshot['total'], maximum=r.snapshot['maximum'],
+                     release=r.name, published=str(r.published_at),
                      cumulative=r.enrollment_id.latest_release_id.snapshot['cumulative'])
                 for r in releases if r.student_term_id.published_id == r]
 
@@ -151,6 +153,25 @@ class SemesterResult(models.Model):
                      term={k: v for k, v in term.items() if k != 'rows'}, cumulative=cumulative),
                      default=str))
 
+    def _verify_marks(self):
+        rows = {row['attempt']: row for row in self.snapshot}
+        scored = [row for row in rows.values() if row['total'] is not None]
+        require(len(rows) == len(self.line_ids) and self.absences == len(rows) - len(scored)
+                and self.passes == sum(r['outcome'] == 'passed' for r in scored)
+                and self.internal == sum(r['internal'] for r in scored)
+                and self.external == sum(r['external'] for r in scored)
+                and self.total == self.internal + self.external
+                and self.maximum == sum(r['scale']['internal_max'] + r['scale']['external_max'] for r in scored),
+                'Review changed semester totals.')
+        for line in self.line_ids:
+            row = rows.get(line.attempt_id.id)
+            require(row and line.author_id.id == row['author'] and line.internal == row['internal']
+                    and line.written == (row['external'] or 0) and line.absent == row['absent']
+                    and line.name == row['code'] and line.subject == row['subject']
+                    and line.external_display == ('Absent' if row['absent'] else str(row['external']))
+                    and line.score_display == ('-' if row['total'] is None else str(row['total'])),
+                    'Review changed marks before publication.')
+
     @atomic
     def action_publish_results(self):
         self._authorize('registrar')
@@ -173,6 +194,7 @@ class SemesterResult(models.Model):
         require(result.line_ids and all(l.approved_by == result.reviewed_by for l in result.line_ids),
                 'Review changed subject approvals.')
         result._verify()
+        result._verify_marks()
         data = self._projection()
         summary = result._release_snapshot(data)
         previous = term.published_id
