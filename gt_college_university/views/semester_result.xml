@@ -13,7 +13,8 @@
     <field name="entry_ids" readonly="1">
         <list create="0" delete="0" decoration-muted="state == 'cancelled'">
             <field name="code" readonly="1"/><field name="state" readonly="1"/><field name="attendance" readonly="1"/><field name="external" readonly="1"/><field name="mark_state" readonly="1"/>
-            <button name="action_enter" string="Enter Marks" type="object" invisible="state != 'registered' or mark_state == 'submitted'"/>
+            <button name="action_reopen_marks" string="Reopen Marks" type="object" invisible="mark_state != 'submitted'"/>
+            <button name="action_enter"  string="Enter Marks" type="object" invisible="state != 'registered' or mark_state == 'submitted'"/>
         </list>
     </field></sheet>
 </form></field>
@@ -50,7 +51,7 @@
 <record id="semester_result_list" model="ir.ui.view">
     <field name="name">gt.cu.semester.result.semester_result.list</field><field name="model">gt.cu.semester.result</field>
     <field name="priority">60</field>
-    <field name="arch" type="xml"><list create="0"><field name="name" readonly="1"/><field name="internal" readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/><field name="state" readonly="1"/></list></field>
+    <field name="arch" type="xml"><list create="0"><field name="name" readonly="1"/><field name="internal" readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/><field name="absences" readonly="1" invisible="not absences"/><field name="state" readonly="1"/></list></field>
 </record>
 <record id="semester_result_form" model="ir.ui.view">
     <field name="name">gt.cu.semester.result.semester_result.form</field><field name="model">gt.cu.semester.result</field>
@@ -66,7 +67,8 @@
     <sheet>
         <h2><field name="name" readonly="1"/></h2>
         <div class="text-muted">Private review. Approval does not publish marks or award credits.</div>
-        <group><group><field name="internal" readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/></group>
+        <div class="alert alert-info" invisible="not absences">Totals and maximum cover scored papers only. See absent papers below.</div>
+        <group><group><field name="internal"  readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/><field name="absences" readonly="1" invisible="not absences"/></group>
             <group><field name="version" readonly="1"/><field name="author_id" readonly="1"/><field name="submitted_by" readonly="1"/><field name="reviewed_by" readonly="1"/><field name="reviewed_at" readonly="1"/></group>
         </group>
         <field name="line_ids" readonly="1">

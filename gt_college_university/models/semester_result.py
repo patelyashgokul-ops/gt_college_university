@@ -84,6 +84,17 @@ class Entry(models.Model):
         self._audit('Exam attendance', before, status)
         return self._open()
 
+    @atomic
+    def action_reopen_marks(self):
+        self._authorize('examiner')
+        self.form_id._guard()
+        self._lock()
+        require(self.mark_state == 'submitted' and not self.sudo().attempt_id.pending_id
+                and not self.sudo().attempt_id.current_id, 'Return or reopen the semester result first.')
+        self._put(mark_state='draft')
+        self._audit('Reopened external marks', 'submitted', 'draft')
+        return self._open()
+
     def action_enter(self):
         self._authorize('examiner')
         return self._open()
@@ -133,6 +144,7 @@ class Entry(models.Model):
             prior = reg.attempt_ids
             require(not prior or (self.session_id.kind != 'regular' and reg.backlog
                     and all(a.state == 'published' for a in prior)
+                    and not self.session_id.rules_id.no_repeats
                     and len(prior.filtered('counts')) <= self.session_id.rules_id.repeat_limit),
                     'Check previous attempts and the repeat limit.')
             number = max(prior.mapped('number'), default=0) + 1
@@ -172,6 +184,11 @@ class ExamForm(models.Model):
             if not entry or entry.mark_state != 'submitted':
                 missing.append(reg.allocation_line_id.code)
                 continue
+            a = entry.attempt_id
+            require(a and a.registration_id == reg and a.entry_id == entry and a.session_id == s
+                    and a.sitting_date == entry.paper_id.day and a.written == entry.external
+                    and a.absent == (entry.attendance == 'absent') and a.counts == entry.source['counts']
+                    and a.internal == str(entry.source['internal']), f'{entry.code} - sitting changed.')
             data = entry._evidence()
             require(data == entry.source, f'{entry.code} - source changed. Return and submit marks again.')
             rows.append(dict(data, attempt=entry.attempt_id.id, author=entry.marked_by.id))
@@ -188,14 +205,15 @@ class ExamForm(models.Model):
             return previous.with_env(self.env)._open()
         version = (previous.version or 0) + 1
         scale = rows[0]['scale']
+        scored = [r for r in rows if r['total'] is not None]
         result = self._new('semester.result', form_id=self.id, student_term_id=term.id,
                            name=f'{self.number} / {self.student_name} / {self.session_id.name} / v{version}',
                            version=version, author_id=self.env.uid, snapshot=rows,
                            policy_details=json.dumps(scale, indent=2),
-                           internal=sum(r['internal'] for r in rows),
-                           external=sum(r['external'] or 0 for r in rows),
-                           maximum=len(rows) * (scale['internal_max'] + scale['external_max']),
-                           total=sum(r['total'] or 0 for r in rows),
+                           absences=len(rows) - len(scored), internal=sum(r['internal'] for r in scored),
+                           external=sum(r['external'] for r in scored),
+                           maximum=len(scored) * (scale['internal_max'] + scale['external_max']),
+                           total=sum(r['total'] for r in scored),
                            passes=sum(r['outcome'] == 'passed' for r in rows))
         for row in rows:
             entry = term.env['gt.cu.exam.entry'].browse(row['entry'])
@@ -237,6 +255,7 @@ class SemesterResult(models.Model):
     total = fields.Integer()
     maximum = fields.Integer()
     passes = fields.Integer()
+    absences = fields.Integer()
     state = fields.Selection([('draft', 'Draft'), ('submitted', 'Submitted'), ('returned', 'Returned'),
                               ('approved', 'Approved')], default='draft', required=True)
     _version = models.Constraint('UNIQUE(student_term_id,version)', 'Duplicate semester version.')
