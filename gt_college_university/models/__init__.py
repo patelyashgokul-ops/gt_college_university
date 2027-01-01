@@ -35,3 +35,4 @@ from . import subject_request
 from . import fee_plan
 
 from . import fee_invoice
+from . import settlement
