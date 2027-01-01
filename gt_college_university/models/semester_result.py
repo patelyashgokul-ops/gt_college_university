@@ -1,0 +1,209 @@
+import json
+import re
+
+from odoo import fields, models
+from odoo.exceptions import AccessError
+
+from .foundation import link, require
+from .history import atomic
+
+
+class Attempt(models.Model):
+    _inherit = 'gt.cu.attempt'
+
+    exam_id = link('exam', required=False)
+    entry_id = link('exam.entry', required=False, index=True)
+    session_id = link('exam.session', required=False)
+    sitting_date = fields.Date()
+    counts = fields.Boolean(default=True, required=True)
+    recorded_by = fields.Many2one('res.users', ondelete='restrict')
+    _entry_once = models.Constraint('UNIQUE(entry_id)', 'This entry already has a sitting.')
+    _source = models.Constraint('CHECK((exam_id IS NULL) <> (entry_id IS NULL))', 'Choose one sitting source.')
+
+    def action_submit(self):
+        require(not self.entry_id, 'Use External Marks for registered papers.')
+        return super().action_submit()
+
+
+class Revision(models.Model):
+    _inherit = 'gt.cu.result.revision'
+
+    semester_result_id = link('semester.result', required=False, index=True)
+    subject = fields.Char()
+    points = fields.Float(digits=(10, 2))
+    outcome = fields.Char()
+    external_display = fields.Char('External')
+    score_display = fields.Char('Total marks')
+    state = fields.Selection(selection_add=[('review', 'Under review'), ('approved', 'Approved')])
+
+
+class Entry(models.Model):
+    _inherit = 'gt.cu.exam.entry'
+    _editable = 'external'
+
+    external = fields.Char('External marks')
+    marked_by = fields.Many2one('res.users', ondelete='restrict')
+    mark_state = fields.Selection([('draft', 'Draft'), ('submitted', 'Submitted')], default='draft', required=True)
+    candidate = fields.Char(related='form_id.student_name')
+    enrollment_number = fields.Char(related='form_id.number')
+    maximum = fields.Integer(related='session_id.rules_id.external_max')
+    source = fields.Json()
+
+    def _ready(self):
+        self.form_id._guard()
+        self._lock()
+        f = self.form_id
+        s = f.session_id
+        require(self.state == 'registered' and not f._student_problem() and s.release_id
+                and s._slots() == s.release_id.papers and f._valid_entries(),
+                'Check the registered paper, student and published schedule.')
+        require(self.paper_id.day <= fields.Date.today(), 'Wait until the scheduled exam date.')
+        require(self.mark_state == 'draft', 'Submitted marks are locked.')
+
+    def _before_edit(self, vals):
+        for entry in self:
+            entry._authorize('examiner')
+            entry._ready()
+            if vals.get('external') not in (False, None, '') or type(vals.get('external')) is int:
+                require(entry.attendance == 'present', 'Confirm presence first.')
+                entry._parse(str(vals['external']))
+
+    def _parse(self, value):
+        require(value, f'{self.code} - enter external marks or mark absent.')
+        require(re.fullmatch('[0-9]{1,10}', value) and int(value) <= self.maximum,
+                f'{self.code} - enter whole marks from 0 through {self.maximum}.')
+        return int(value)
+
+    @atomic
+    def _attendance(self, status):
+        self._authorize('examiner')
+        self._ready()
+        before = self.attendance
+        require(not self.attempt_id or before == status, 'Attendance already recorded for this sitting.')
+        self._put(attendance=status, external=False if status == 'absent' else self.external)
+        self._audit('Exam attendance', before, status)
+        return self._open()
+
+    def action_present(self):
+        return self._attendance('present')
+
+    def action_absent(self):
+        return self._attendance('absent')
+
+    def _evidence(self):
+        e = self.sudo()
+        reg = e.registration_id
+        rule = e.session_id.rules_id
+        rule._check_scale()
+        rule._check_decisions()
+        require(rule._snapshot_scale() == rule.policy_id.policy_snapshot['examination'],
+                'The examination policy changed. Check the active version.')
+        sheet = e.env['gt.cu.internal.sheet'].search([('line_id', '=', reg.allocation_line_id.id),
+                                                    ('company_id', '=', e.company_id.id)])
+        sheet._lock()
+        require(sheet and sheet.state == 'locked' and sheet.approved_by and sheet.policy_id == rule.policy_id
+                and sheet.maximum == rule.internal_max, f'{self.code} - approved locked internals required.')
+        marks = sheet.mark_ids.filtered(lambda m: m.registration_id == reg).sorted('id')
+        require(marks and marks.assessment_id == sheet.assessment_ids and len(marks) == len(sheet.assessment_ids)
+                and all(m.status == 'entered' and 0 <= int(m.raw) <= m.assessment_id.maximum for m in marks),
+                f'{self.code} - incomplete internal evidence.')
+        internal = sum(int(m.raw) for m in marks)
+        require(internal <= rule.internal_max and self.attendance, f'{self.code} - check attendance and internals.')
+        absent = self.attendance == 'absent'
+        external = None if absent else self._parse(self.external)
+        decision = rule._grade(internal, external, absent=absent)
+        return dict(decision, internal=internal, external=external, absent=absent, sheet=sheet.id,
+                    version=sheet.version, cells=[[m.id, m.raw] for m in marks], registration=reg.id,
+                    code=self.code, subject=reg.allocation_line_id.name, credits=reg.credits,
+                    entry=self.id, release=e.session_id.release_id.id, date=str(e.paper_id.day))
+
+    @atomic
+    def action_submit_marks(self):
+        self._authorize('examiner')
+        self._ready()
+        reg = self.sudo().registration_id
+        reg._lock()
+        data = self._evidence()
+        attempt = self.sudo().attempt_id
+        if not attempt:
+            prior = reg.attempt_ids
+            require(not prior or (self.session_id.kind != 'regular' and reg.backlog
+                    and all(a.state == 'published' for a in prior)
+                    and len(prior.filtered('counts')) <= self.session_id.rules_id.repeat_limit),
+                    'Check previous attempts and the repeat limit.')
+            number = max(prior.mapped('number'), default=0) + 1
+            attempt = self._new('attempt', registration_id=reg.id, entry_id=self.id,
+                                name=f'{self.enrollment_number} / {self.code} / {number}', number=number,
+                                session_id=self.session_id.id, sitting_date=self.paper_id.day,
+                                recorded_by=self.env.uid, counts=data['counts'])
+        require(attempt.sitting_date == self.paper_id.day and attempt.counts == data['counts'],
+                'The sitting has changed. Review the exam date and attendance.')
+        attempt._put(internal=str(data['internal']), written=self.external, absent=data['absent'], state='submitted')
+        self._put(source=data, marked_by=self.env.uid, mark_state='submitted', attempt_id=attempt.id)
+        self._audit('Submitted external marks', self.code, attempt.id)
+        return self.form_id._open_external()
+
+
+class ExamForm(models.Model):
+    _inherit = 'gt.cu.exam.form'
+
+    def _open_external(self):
+        return dict(self._open(), views=[(self.env.ref('gt_college_university.external_form').id, 'form')])
+
+    def _collect(self):
+        f = self.sudo()
+        entries = f._active()
+        s = f.session_id
+        require(entries and not f._student_problem() and s.release_id and s._slots() == s.release_id.papers
+                and f._valid_entries(), 'Review current registrations and published schedule.')
+        term = entries.registration_id.student_term_id
+        term.ensure_one()
+        term._lock()
+        regs = f.env['gt.cu.registration'].search([('student_term_id', '=', term.id), ('state', '=', 'confirmed'),
+                                                   ('company_id', '=', f.company_id.id)])
+        regs._lock()
+        missing, rows = [], []
+        for reg in regs:
+            entry = entries.filtered(lambda e: e.registration_id == reg)
+            if not entry or entry.mark_state != 'submitted':
+                missing.append(reg.allocation_line_id.code)
+                continue
+            data = entry._evidence()
+            require(data == entry.source, f'{entry.code} - source changed. Return and submit marks again.')
+            rows.append(dict(data, attempt=entry.attempt_id.id, author=entry.marked_by.id))
+        return term, sorted(rows, key=lambda r: r['entry']), ', '.join(sorted(missing))
+
+    @atomic
+    def action_calculate(self):
+        self._guard()
+        term, rows, missing = self._collect()
+        require(not missing, 'Missing submitted papers - ' + missing)
+        previous = term.env['gt.cu.semester.result'].search([('student_term_id', '=', term.id)], limit=1)
+        if previous and previous.state != 'returned':
+            require(previous.form_id == self and previous.snapshot == rows, 'Review the existing semester result.')
+            return previous.with_env(self.env)._open()
+        version = (previous.version or 0) + 1
+        scale = rows[0]['scale']
+        result = self._new('semester.result', form_id=self.id, student_term_id=term.id,
+                           name=f'{self.number} / {self.student_name} / {self.session_id.name} / v{version}',
+                           version=version, author_id=self.env.uid, snapshot=rows,
+                           policy_details=json.dumps(scale, indent=2),
+                           internal=sum(r['internal'] for r in rows),
+                           external=sum(r['external'] or 0 for r in rows),
+                           maximum=len(rows) * (scale['internal_max'] + scale['external_max']),
+                           total=sum(r['total'] or 0 for r in rows),
+                           passes=sum(r['outcome'] == 'passed' for r in rows))
+        for row in rows:
+            entry = term.env['gt.cu.exam.entry'].browse(row['entry'])
+            rev = self._new('result.revision', semester_result_id=result.id, state='review',
+                            name=row['code'], subject=row['subject'], author_id=row['author'],
+                            attempt_id=row['attempt'], internal=row['internal'], written=row['external'],
+                            absent=row['absent'], total=row['total'], grade=row['grade'], points=row['points'],
+                            outcome=row['outcome'], passed=row['outcome'] == 'passed', policy=scale,
+                            external_display='Absent' if row['absent'] else str(row['external']),
+                            score_display='-' if row['total'] is None else str(row['total']),
+                            supersedes_id=entry.result_id.id)
+            entry._put(result_id=rev.id)
+            entry.attempt_id._put(pending_id=rev.id)
+        self._audit('Calculated semester result', previous.id, result.id)
+        return result.with_env(self.env)._open()
