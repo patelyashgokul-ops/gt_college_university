@@ -1,6 +1,7 @@
 from odoo import Command
 from odoo.exceptions import AccessError, ValidationError
 
+from ..models import roles
 from .test_reexam import ReexamCase
 
 
@@ -21,7 +22,8 @@ class TestCorrection(ReexamCase):
             self.draft(reason=' ').action_request()
         c = self.request()
         self.officer.sudo().write({'group_ids': [Command.link(self.env.ref('gt_college_university.group_registrar').id)]})
-        self.grants.create(dict(user_id=self.officer.id, role='registrar'))
+        self.grants.create(dict(user_id=self.officer.id, role='registrar', date_from=roles.utc_today()))
+        self.assertIn('registrar', self.grants.with_user(self.officer)._current().mapped('role'))
         with self.assertRaises(AccessError):
             c.with_user(self.officer).action_approve()
         with self.assertRaises(AccessError):
