@@ -7,7 +7,7 @@ from odoo.tools.binary import BinaryBytes
 from .test_merit import MeritCase
 
 
-class TestStudentProfile(MeritCase):
+class StudentProfileCase(MeritCase):
     def setUp(self):
         super().setUp()
         self.app = self.approved(1)
@@ -22,6 +22,8 @@ class TestStudentProfile(MeritCase):
             partner_id=partner.id, login=login, company_id=self.ids_ab[0],
             company_ids=[Command.set(self.ids_ab[:1])], group_ids=[Command.set([self.env.ref('base.group_portal').id])]))
 
+
+class TestStudentProfile(StudentProfileCase):
     def test_t06_t126_profile(self):
         s = self.student
         s.action_use_application()
