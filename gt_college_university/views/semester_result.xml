@@ -51,23 +51,25 @@
 <record id="semester_result_list" model="ir.ui.view">
     <field name="name">gt.cu.semester.result.semester_result.list</field><field name="model">gt.cu.semester.result</field>
     <field name="priority">60</field>
-    <field name="arch" type="xml"><list create="0"><field name="name" readonly="1"/><field name="internal" readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/><field name="absences" readonly="1" invisible="not absences"/><field name="state" readonly="1"/></list></field>
+    <field name="arch" type="xml"><list create="0"><header><button name="action_publish_batch" string="Publish Results" type="object" groups="gt_college_university.group_registrar" confirm="Publish selected approved results to students?"/></header><field name="name" readonly="1"/><field name="internal" readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/><field name="absences" readonly="1" invisible="not absences"/><field name="state" readonly="1"/></list></field>
 </record>
 <record id="semester_result_form" model="ir.ui.view">
     <field name="name">gt.cu.semester.result.semester_result.form</field><field name="model">gt.cu.semester.result</field>
     <field name="priority">60</field>
     <field name="arch" type="xml"><form create="0">
     <header>
-        <button name="action_breakdown" string="View Breakdown" type="object" invisible="state == 'returned'"/>
+        <button name="action_publish_results" string="Publish Results" type="object" class="btn-primary" groups="gt_college_university.group_registrar" invisible="state != 'approved'" confirm="Publish this complete result to the student?"/>
+        <button name="action_view_published" string="View Published" type="object" invisible="state != 'published'"/>
+        <button name="action_breakdown" string="View Breakdown"  type="object" invisible="state in ('returned', 'published')"/>
         <button name="action_submit" string="Submit for Approval"  type="object" class="btn-primary" groups="gt_college_university.group_examiner" invisible="state != 'draft'"/>
         <button name="action_reopen" string="Reopen Marks" type="object" groups="gt_college_university.group_examiner" invisible="state != 'draft'"/>
         <button name="action_approve" string="Approve" type="object" class="btn-primary" groups="gt_college_university.group_registrar" invisible="state != 'submitted'"/>
-        <button name="action_return" string="Return" type="object" groups="gt_college_university.group_registrar" invisible="state != 'submitted'"/>
+        <button name="action_return" string="Return" type="object" groups="gt_college_university.group_registrar" invisible="state not in ('submitted', 'approved')"/>
         <field name="state" widget="statusbar"/>
     </header>
     <sheet>
         <h2><field name="name" readonly="1"/></h2>
-        <div class="text-muted">Private review. Approval does not publish marks or award credits.</div>
+        <div class="text-muted" invisible="state == 'published'">Private review. Approval does not publish marks or award credits.</div>
         <div class="alert alert-info" role="status" invisible="not absences">Totals and maximum cover scored papers only. See absent papers below.</div>
         <group><group><field name="internal"  readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/><field name="absences" readonly="1" invisible="not absences"/></group>
             <group><field name="version" readonly="1"/><field name="author_id" readonly="1"/><field name="submitted_by" readonly="1"/><field name="reviewed_by" readonly="1"/><field name="reviewed_at" readonly="1"/></group>
@@ -77,7 +79,7 @@
                 <field name="name" string="Code"/><field name="subject" readonly="1"/><field name="internal" readonly="1"/><field name="external_display" readonly="1"/><field name="score_display" readonly="1"/><field name="grade" readonly="1"/><field name="points" readonly="1"/><field name="outcome" readonly="1"/>
             </list>
         </field>
-        <group><field name="reason" readonly="state != 'submitted'" groups="gt_college_university.group_registrar"/>
+        <group><field name="reason" readonly="state not in ('submitted', 'approved')" groups="gt_college_university.group_registrar"/>
         <field name="reason" readonly="1" groups="!gt_college_university.group_registrar" invisible="not reason"/></group>
         <notebook><page string="Policy snapshot"><field name="policy_details" readonly="1"/></page></notebook>
     </sheet>

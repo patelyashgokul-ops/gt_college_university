@@ -1,0 +1,73 @@
+<odoo>
+    <record id="result_release_form" model="ir.ui.view">
+        <field name="name">gt.cu.result.release.form</field>
+        <field name="model">gt.cu.result.release</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_backlogs" type="object" string="View Backlogs and Clearances"/>
+                    <button name="action_retry_notice" type="object" string="Retry Notice" groups="gt_college_university.group_registrar"/>
+                </header>
+                <sheet>
+                    <h2><field name="name"/></h2>
+                    <group><group><field name="result_id"/><field name="prior_id"/><field name="version"/></group>
+                        <group><field name="reviewer_id"/><field name="publisher_id"/><field name="published_at"/></group>
+                    </group>
+                    <field name="breakdown" widget="html" nolabel="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="result_backlog_list" model="ir.ui.view">
+        <field name="name">gt.cu.result.backlog.list</field>
+        <field name="model">gt.cu.result.backlog</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="code"/><field name="state"/><field name="opened_id"/>
+                <field name="release_id"/><field name="revision_id"/>
+            </list>
+        </field>
+    </record>
+    <template id="results_link" inherit_id="my_student_profile">
+        <xpath expr="//h1" position="after">
+            <a t-if="profile" class="btn btn-primary mb-3 me-2" href="/my/studies/results">My Results</a>
+        </xpath>
+    </template>
+    <template id="my_results" name="My Results">
+        <t t-call="portal.portal_layout">
+            <main class="container py-4">
+                <a href="/my/studies">My Studies</a>
+                <h1 class="mt-2">My Results</h1>
+                <p t-if="not results" class="alert alert-info" role="status">Results not published</p>
+                <article t-foreach="results" t-as="r" class="mb-5">
+                    <h2 class="h4"><t t-out="r['semester']"/> &#183; <t t-out="r['enrollment']"/></h2>
+                    <p class="text-muted"><t t-out="r['release']"/> &#183; <t t-out="r['published']"/> UTC</p>
+                    <div class="row g-2 mb-3">
+                        <div class="col"><strong>Total</strong><h3><t t-out="r['total']"/>/<t t-out="r['maximum']"/></h3></div>
+                        <div class="col"><strong>SGPA</strong><h3 t-out="r['term']['gpa']"/></div>
+                        <div class="col"><strong>CGPA</strong><h3 t-out="r['cumulative']['gpa']"/></div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead><tr><th>Subject</th><th>Internal</th><th>External</th><th>Total</th><th>Grade</th><th>Points</th><th>Earned</th><th>Weighted</th></tr></thead>
+                            <tbody><tr t-foreach="r['lines']" t-as="line">
+                                <td><strong t-out="line['code']"/> <t t-out="line['subject']"/></td>
+                                <td t-foreach="['internal','external','total','grade','points','earned','weighted']" t-as="key" t-out="line[key]"/>
+                            </tr></tbody>
+                        </table>
+                    </div>
+                    <h3 class="h5">My Credits</h3>
+                    <p>Registered <strong t-out="r['term']['registered']"/> &#183; Earned <strong t-out="r['term']['earned']"/> &#183; Remaining <strong t-out="r['term']['remaining']"/></p>
+                    <p>Weighted points <t t-out="r['term']['weighted']"/> / <t t-out="r['term']['eligible']"/> eligible credits</p>
+                    <h3 class="h5">My Backlogs</h3>
+                    <p t-if="not int(r['term']['failures'])">No active backlogs</p>
+                    <t t-foreach="r['lines']" t-as="line">
+                        <p t-if="line['outcome'] == 'failed'" class="border rounded p-3">
+                            <strong t-out="line['code']"/> &#183; <t t-out="line['subject']"/> &#183; Active
+                        </p>
+                    </t>
+                </article>
+            </main>
+        </t>
+    </template>
+</odoo>

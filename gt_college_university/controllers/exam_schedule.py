@@ -41,3 +41,13 @@ class MyExaminations(http.Controller):
         if not ticket or not ticket._current():
             raise request.not_found()
         return download(ticket.sudo().pdf.content, ticket.name + '.pdf', 'application/pdf')
+
+    @http.route('/my/studies/results', type='http', auth='user', website=True, methods=['GET'], sitemap=False)
+    def my_results(self, **kw):
+        student = request.env['gt.cu.student']._portal_student(request.env.website.company_id)
+        if not student:
+            raise request.not_found()
+        rows = student.env['gt.cu.result.release']._portal_rows(student)
+        response = request.render('gt_college_university.my_results', dict(results=rows))
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
