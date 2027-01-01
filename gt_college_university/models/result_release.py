@@ -158,7 +158,7 @@ class SemesterResult(models.Model):
     def _verify_marks(self):
         rows = {row['attempt']: row for row in self.snapshot}
         scored = [row for row in rows.values() if row['total'] is not None]
-        if self.form_id.session_id.kind != 'regular':
+        if self.correction_id or self.form_id.session_id.kind != 'regular':
             require(len(rows) == len(self.line_ids), 'Check the changed papers.')
         else:
             require(len(rows) == len(self.line_ids) and self.absences == len(rows) - len(scored)

@@ -43,3 +43,4 @@ from . import semester_result
 from . import breakdown
 from . import result_release
 from . import reexam
+from . import correction

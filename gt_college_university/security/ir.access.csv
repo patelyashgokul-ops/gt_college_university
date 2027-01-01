@@ -306,3 +306,6 @@ rule_reexam,Institution reexam,gt.cu.reexam,,crud,"[('company_id','in',company_i
 access_repeat_mark_faculty,repeat.mark faculty,gt.cu.repeat.mark,group_faculty,ru,""
 access_repeat_mark_hod,repeat.mark hod,gt.cu.repeat.mark,group_hod,r,""
 rule_repeat_mark,Institution repeat.mark,gt.cu.repeat.mark,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_result_correction_e,correction examiner,gt.cu.result.correction,group_examiner,cru,""
+access_result_correction_r,correction registrar,gt.cu.result.correction,group_registrar,ru,""
+rule_result_correction,Institution corrections,gt.cu.result.correction,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"

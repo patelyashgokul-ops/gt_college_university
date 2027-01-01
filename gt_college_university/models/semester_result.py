@@ -309,6 +309,8 @@ class SemesterResult(models.Model):
                     absences=len(rows)-len(scored))
 
     def _verify(self):
+        if self.sudo().correction_id:
+            return self.sudo().correction_id._verify_replacement(self.sudo())
         if self.sudo().form_id.session_id.kind != 'regular':
             require(all(self[k] == v for k, v in self.sudo()._repeat_totals().items()),
                     'Review changed re-exam totals.')

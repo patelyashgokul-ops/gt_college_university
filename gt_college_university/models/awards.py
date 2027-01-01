@@ -35,6 +35,8 @@ class Registration(models.Model):
     award_ids = fields.One2many('gt.cu.credit.award', 'registration_id')
 
     def _effective(self):
+        if self.student_term_id:
+            return self.effective_id
         return self.attempt_ids.sorted('number').current_id.filtered(lambda rev: rev.state == 'published')
 
     def _rebuild(self):
@@ -98,6 +100,7 @@ class Attempt(models.Model):
 
     def action_correct(self):
         self._faculty()
+        require(not self.entry_id, 'Use Examinations / Corrections for semester results.')
         reg = self.sudo().registration_id
         reg.enrollment_id._lock()
         reg._lock()
