@@ -257,14 +257,14 @@ class SemesterResult(models.Model):
     passes = fields.Integer()
     absences = fields.Integer()
     state = fields.Selection([('draft', 'Draft'), ('submitted', 'Submitted'), ('returned', 'Returned'),
-                              ('approved', 'Approved')], default='draft', required=True)
+                              ('approved', 'Approved'), ('published', 'Published')], default='draft', required=True)
     _version = models.Constraint('UNIQUE(student_term_id,version)', 'Duplicate semester version.')
-    _candidate = models.UniqueIndex("(student_term_id) WHERE state != 'returned'", 'Review the current candidate.')
+    _candidate = models.UniqueIndex("(student_term_id) WHERE state NOT IN ('returned', 'published')", 'Review the current candidate.')
 
     def _before_edit(self, vals):
         for result in self:
             result._authorize('registrar')
-            require(result.state == 'submitted', 'Only submitted results can be returned.')
+            require(result.state in ('submitted', 'approved'), 'Select a pending review.')
 
     def _verify(self):
         f = self.sudo().form_id
@@ -276,7 +276,7 @@ class SemesterResult(models.Model):
         for line in self.sudo().line_ids:
             attempt = line.attempt_id
             require(attempt.pending_id == line and attempt.entry_id.result_id == line
-                    and attempt.state == 'submitted' and line.state == 'review', 'Review the changed sitting.')
+                    and attempt.state == 'submitted' and line.state == ('approved' if self.state == 'approved' else 'review'), 'Review the changed sitting.')
 
     @atomic
     def action_submit(self):
@@ -288,10 +288,10 @@ class SemesterResult(models.Model):
         self._audit('Submitted semester result', 'draft', 'submitted')
         return self._open()
 
-    def _independent(self):
+    def _independent(self, returning=False):
         self._authorize('registrar')
         self._lock()
-        require(self.state == 'submitted', 'Select a submitted result.')
+        require(self.state == 'submitted' or (returning and self.state == 'approved'), 'Select a submitted result.')
         if self.env.user in (self.author_id | self.submitted_by | self.line_ids.author_id):
             raise AccessError('A separate Registrar must review the result.')
 
@@ -306,7 +306,7 @@ class SemesterResult(models.Model):
 
     @atomic
     def action_return(self):
-        self._independent()
+        self._independent(returning=True)
         require(self.reason and self.reason.strip(), 'Enter a return reason.')
         self._release()
         return self._open()

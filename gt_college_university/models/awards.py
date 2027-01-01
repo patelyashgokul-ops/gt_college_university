@@ -9,14 +9,14 @@ class Award(models.Model):
     _rec_name = 'registration_id'
     registration_id = link('registration')
     revision_id = link('result.revision', required=False)
-    credits = fields.Integer()
+    credits = fields.Float(digits=(14, 2))
     earned = fields.Boolean()
     _one = models.Constraint('UNIQUE(registration_id)', 'One award per registration.')
 
 
 class Enrollment(models.Model):
     _inherit = 'gt.cu.enrollment'
-    earned_credits = fields.Integer(compute='_totals', groups=PREFIX+'registrar,'+PREFIX+'examiner')
+    earned_credits = fields.Float(digits=(14, 2), compute='_totals', groups=PREFIX+'registrar,'+PREFIX+'examiner')
     backlogs = fields.Integer(compute='_totals', groups=PREFIX+'registrar,'+PREFIX+'examiner')
 
     @api.depends('registration_ids.backlog', 'registration_ids.award_ids.earned', 'registration_ids.award_ids.credits')

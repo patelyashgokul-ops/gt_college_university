@@ -34,6 +34,11 @@ class Scope(models.AbstractModel):
     def _role_domain(self, role, grants):
         name = self._name.removeprefix('gt.cu.')
         company = self.env.company
+        if name in ('result.release', 'result.backlog'):
+            if role == 'examiner':
+                path = 'result_id.' if name == 'result.release' else 'release_id.result_id.'
+                return Domain(path + 'form_id.session_id.rules_id.term_id', 'in', grants.term_id.filtered('active').ids)
+            return Domain.TRUE if role == 'registrar' else Domain.FALSE
         if name == 'semester.result':
             if role == 'examiner':
                 return Domain('form_id.session_id.rules_id.term_id', 'in', grants.term_id.filtered('active').ids)
