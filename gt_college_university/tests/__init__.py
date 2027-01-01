@@ -38,3 +38,4 @@ from . import test_settlement
 from . import test_internal_marks
 from . import test_exam_schedule
 from . import test_exam_entry
+from . import test_semester_result

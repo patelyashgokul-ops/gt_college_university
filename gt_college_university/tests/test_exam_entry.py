@@ -13,7 +13,7 @@ from .test_subject import DEMO
 _logger = logging.getLogger(__name__)
 
 
-class TestExamEntry(ScheduleCase):
+class EntryCase(ScheduleCase):
     def setUp(self):
         super().setUp()
         self.register(1)
@@ -39,6 +39,8 @@ class TestExamEntry(ScheduleCase):
         self.s.action_validate()
         self.s.action_publish()
 
+
+class TestExamEntry(EntryCase):
     def test_t13_t14_t83(self):
         for i, (code, *_) in enumerate(DEMO[:6]):
             self.paper(self.s, code, i)

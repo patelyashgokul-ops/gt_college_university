@@ -84,6 +84,10 @@ class Entry(models.Model):
         self._audit('Exam attendance', before, status)
         return self._open()
 
+    def action_enter(self):
+        self._authorize('examiner')
+        return self._open()
+
     def action_present(self):
         return self._attendance('present')
 

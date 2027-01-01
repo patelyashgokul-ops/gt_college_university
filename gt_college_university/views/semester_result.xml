@@ -1,0 +1,109 @@
+<odoo>
+<record id="external_list" model="ir.ui.view">
+    <field name="name">gt.cu.exam.form.external.list</field><field name="model">gt.cu.exam.form</field>
+    <field name="priority">60</field>
+    <field name="arch" type="xml"><list create="0"><field name="number" readonly="1"/><field name="student_name" readonly="1"/><field name="session_id" readonly="1"/><field name="registered" readonly="1"/></list></field>
+</record>
+<record id="external_form" model="ir.ui.view">
+    <field name="name">gt.cu.exam.form.external.form</field><field name="model">gt.cu.exam.form</field>
+    <field name="priority">60</field>
+    <field name="arch" type="xml"><form create="0">
+    <header><button name="action_calculate" type="object" string="Calculate Result" class="btn-primary"/></header>
+    <sheet><group><field name="number" readonly="1"/><field name="student_name" readonly="1"/><field name="session_id" readonly="1"/></group>
+    <field name="entry_ids" readonly="1">
+        <list create="0" delete="0" decoration-muted="state == 'cancelled'">
+            <field name="code" readonly="1"/><field name="state" readonly="1"/><field name="attendance" readonly="1"/><field name="external" readonly="1"/><field name="mark_state" readonly="1"/>
+            <button name="action_enter" string="Enter Marks" type="object" invisible="state != 'registered' or mark_state == 'submitted'"/>
+        </list>
+    </field></sheet>
+</form></field>
+</record>
+<record id="act_external" model="ir.actions.act_window">
+    <field name="name">External Marks</field><field name="res_model">gt.cu.exam.form</field>
+    <field name="view_mode">list,form</field>
+    <field name="view_id" ref="external_list"/>
+</record>
+<record id="open_external" model="ir.actions.act_window.view">
+    <field name="act_window_id" ref="act_external"/><field name="view_mode">form</field>
+    <field name="view_id" ref="external_form"/><field name="sequence">2</field>
+</record>
+<record id="list_external" model="ir.actions.act_window.view">
+    <field name="act_window_id" ref="act_external"/><field name="view_mode">list</field>
+    <field name="view_id" ref="external_list"/><field name="sequence">1</field>
+</record>
+<menuitem id="go_external" action="act_external" parent="menu4" sequence="11" groups="group_examiner"/>
+<record id="marks_entry_form" model="ir.ui.view">
+    <field name="name">gt.cu.exam.entry.marks</field><field name="model">gt.cu.exam.entry</field>
+    <field name="arch" type="xml">
+        <form create="0">
+            <header>
+                <button name="action_present" string="Confirm Presence" type="object" invisible="mark_state != 'draft' or attendance == 'present'"/>
+                <button name="action_absent" string="Mark Absent" type="object" invisible="mark_state != 'draft' or attendance == 'absent'"/>
+                <button name="action_submit_marks" string="Submit" type="object" class="btn-primary" invisible="mark_state != 'draft' or not attendance"/>
+            </header>
+            <sheet><group><field name="candidate" readonly="1"/><field name="enrollment_number" readonly="1"/><field name="session_id" readonly="1"/><field name="code" readonly="1"/><field name="attendance" readonly="1"/><field name="maximum" readonly="1"/><field name="mark_state" readonly="1"/>
+                <field name="external" readonly="mark_state != 'draft' or attendance != 'present'" placeholder="Enter 0 for an explicit zero"/>
+            </group></sheet>
+        </form>
+    </field>
+</record>
+<record id="semester_result_list" model="ir.ui.view">
+    <field name="name">gt.cu.semester.result.semester_result.list</field><field name="model">gt.cu.semester.result</field>
+    <field name="priority">60</field>
+    <field name="arch" type="xml"><list create="0"><field name="name" readonly="1"/><field name="internal" readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/><field name="state" readonly="1"/></list></field>
+</record>
+<record id="semester_result_form" model="ir.ui.view">
+    <field name="name">gt.cu.semester.result.semester_result.form</field><field name="model">gt.cu.semester.result</field>
+    <field name="priority">60</field>
+    <field name="arch" type="xml"><form create="0">
+    <header>
+        <button name="action_submit" string="Submit for Approval" type="object" class="btn-primary" groups="group_examiner" invisible="state != 'draft'"/>
+        <button name="action_reopen" string="Reopen Marks" type="object" groups="group_examiner" invisible="state != 'draft'"/>
+        <button name="action_approve" string="Approve" type="object" class="btn-primary" groups="group_registrar" invisible="state != 'submitted'"/>
+        <button name="action_return" string="Return" type="object" groups="group_registrar" invisible="state != 'submitted'"/>
+        <field name="state" widget="statusbar"/>
+    </header>
+    <sheet>
+        <h2><field name="name" readonly="1"/></h2>
+        <div class="text-muted">Private review. Approval does not publish marks or award credits.</div>
+        <group><group><field name="internal" readonly="1"/><field name="external" readonly="1"/><field name="total" readonly="1"/><field name="maximum" readonly="1"/><field name="passes" readonly="1"/></group>
+            <group><field name="version" readonly="1"/><field name="author_id" readonly="1"/><field name="submitted_by" readonly="1"/><field name="reviewed_by" readonly="1"/><field name="reviewed_at" readonly="1"/></group>
+        </group>
+        <field name="line_ids" readonly="1">
+            <list create="0" delete="0" decoration-danger="outcome == 'failed'">
+                <field name="name" string="Code"/><field name="subject" readonly="1"/><field name="internal" readonly="1"/><field name="external_display" readonly="1"/><field name="score_display" readonly="1"/><field name="grade" readonly="1"/><field name="points" readonly="1"/><field name="outcome" readonly="1"/>
+            </list>
+        </field>
+        <group><field name="reason" readonly="state != 'submitted'" groups="group_registrar"/>
+        <field name="reason" readonly="1" groups="!group_registrar" invisible="not reason"/></group>
+        <notebook><page string="Policy snapshot"><field name="policy_details" readonly="1"/></page></notebook>
+    </sheet>
+</form></field>
+</record>
+<record id="act_semester_result" model="ir.actions.act_window">
+    <field name="name">Results</field><field name="res_model">gt.cu.semester.result</field>
+    <field name="view_mode">list,form</field>
+    <field name="view_id" ref="semester_result_list"/>
+</record>
+<record id="open_semester_result" model="ir.actions.act_window.view">
+    <field name="act_window_id" ref="act_semester_result"/><field name="view_mode">form</field>
+    <field name="view_id" ref="semester_result_form"/><field name="sequence">2</field>
+</record>
+<record id="list_semester_result" model="ir.actions.act_window.view">
+    <field name="act_window_id" ref="act_semester_result"/><field name="view_mode">list</field>
+    <field name="view_id" ref="semester_result_list"/><field name="sequence">1</field>
+</record>
+<menuitem id="go_semester_result" action="act_semester_result" parent="menu4" sequence="12" groups="group_examiner,group_registrar"/>
+<record id="sitting_history_list" model="ir.ui.view">
+    <field name="name">gt.cu.attempt.sitting_history.list</field><field name="model">gt.cu.attempt</field>
+    <field name="priority">60</field>
+    <field name="arch" type="xml"><list create="0" edit="0" default_order="id desc"><field name="name" readonly="1"/><field name="number" readonly="1"/><field name="sitting_date" readonly="1"/><field name="absent" readonly="1"/><field name="counts" readonly="1"/><field name="recorded_by" readonly="1"/><field name="state" readonly="1"/><field name="session_id" groups="group_examiner" optional="show"/></list></field>
+</record>
+<record id="act_sitting_history" model="ir.actions.act_window">
+    <field name="name">Attempt History</field><field name="res_model">gt.cu.attempt</field>
+    <field name="view_mode">list</field>
+    <field name="view_id" ref="sitting_history_list"/>
+</record>
+
+<menuitem id="go_sitting_history" action="act_sitting_history" parent="menu4" sequence="13" groups="group_examiner,group_registrar"/>
+</odoo>
