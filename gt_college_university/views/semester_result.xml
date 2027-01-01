@@ -58,10 +58,10 @@
     <field name="priority">60</field>
     <field name="arch" type="xml"><form create="0">
     <header>
-        <button name="action_submit" string="Submit for Approval" type="object" class="btn-primary" groups="group_examiner" invisible="state != 'draft'"/>
-        <button name="action_reopen" string="Reopen Marks" type="object" groups="group_examiner" invisible="state != 'draft'"/>
-        <button name="action_approve" string="Approve" type="object" class="btn-primary" groups="group_registrar" invisible="state != 'submitted'"/>
-        <button name="action_return" string="Return" type="object" groups="group_registrar" invisible="state != 'submitted'"/>
+        <button name="action_submit" string="Submit for Approval" type="object" class="btn-primary" groups="gt_college_university.group_examiner" invisible="state != 'draft'"/>
+        <button name="action_reopen" string="Reopen Marks" type="object" groups="gt_college_university.group_examiner" invisible="state != 'draft'"/>
+        <button name="action_approve" string="Approve" type="object" class="btn-primary" groups="gt_college_university.group_registrar" invisible="state != 'submitted'"/>
+        <button name="action_return" string="Return" type="object" groups="gt_college_university.group_registrar" invisible="state != 'submitted'"/>
         <field name="state" widget="statusbar"/>
     </header>
     <sheet>
@@ -76,8 +76,8 @@
                 <field name="name" string="Code"/><field name="subject" readonly="1"/><field name="internal" readonly="1"/><field name="external_display" readonly="1"/><field name="score_display" readonly="1"/><field name="grade" readonly="1"/><field name="points" readonly="1"/><field name="outcome" readonly="1"/>
             </list>
         </field>
-        <group><field name="reason" readonly="state != 'submitted'" groups="group_registrar"/>
-        <field name="reason" readonly="1" groups="!group_registrar" invisible="not reason"/></group>
+        <group><field name="reason" readonly="state != 'submitted'" groups="gt_college_university.group_registrar"/>
+        <field name="reason" readonly="1" groups="!gt_college_university.group_registrar" invisible="not reason"/></group>
         <notebook><page string="Policy snapshot"><field name="policy_details" readonly="1"/></page></notebook>
     </sheet>
 </form></field>
@@ -99,7 +99,7 @@
 <record id="sitting_history_list" model="ir.ui.view">
     <field name="name">gt.cu.attempt.sitting_history.list</field><field name="model">gt.cu.attempt</field>
     <field name="priority">60</field>
-    <field name="arch" type="xml"><list create="0" edit="0" default_order="id desc"><field name="name" readonly="1"/><field name="number" readonly="1"/><field name="sitting_date" readonly="1"/><field name="absent" readonly="1"/><field name="counts" readonly="1"/><field name="recorded_by" readonly="1"/><field name="state" readonly="1"/><field name="session_id" groups="group_examiner" optional="show"/></list></field>
+    <field name="arch" type="xml"><list create="0" edit="0" default_order="id desc"><field name="name" readonly="1"/><field name="number" readonly="1"/><field name="sitting_date" readonly="1"/><field name="absent" readonly="1"/><field name="counts" readonly="1"/><field name="recorded_by" readonly="1"/><field name="state" readonly="1"/><field name="session_id" groups="gt_college_university.group_examiner" optional="show"/></list></field>
 </record>
 <record id="act_sitting_history" model="ir.actions.act_window">
     <field name="name">Attempt History</field><field name="res_model">gt.cu.attempt</field>
