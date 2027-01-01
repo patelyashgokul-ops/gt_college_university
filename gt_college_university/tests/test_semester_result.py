@@ -1,0 +1,105 @@
+from datetime import date
+from unittest.mock import patch
+
+from odoo import fields
+from odoo.exceptions import AccessError, ValidationError
+
+from .test_exam_entry import EntryCase
+from .test_subject import DEMO
+
+
+class TestSemesterResult(EntryCase):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.object(fields.Date, 'today', return_value=date(2026, 11, 15)))
+        self.sheets = []
+        for i, ((code, *_), score) in enumerate(zip(DEMO, (25, 12, 24, 25, 26, 28))):
+            self.paper(self.s, code, i)
+            p = self.periods.filtered(lambda r: r.code == code)
+            sheet = p._add_assessment('test', 'Internal', 30)
+            self.assertFalse(sheet._save(sheet.version, self.entries(sheet, [score]), 'submit'))
+            sheet.with_user(self.head)._review(sheet.version, 'approve')
+            self.sheets.append(sheet)
+        self.publish()
+        self.f = self.form37()
+        self.f.action_register()
+        self.rows = self.f.entry_ids.sorted('id')
+
+    def marks(self, rows):
+        for entry, score in zip(rows, (55, 20, 51, 45, 59, 62)):
+            entry.action_present()
+            entry.external = str(score)
+            entry.action_submit_marks()
+
+    def calculate(self):
+        return self.f.env['gt.cu.semester.result'].browse(self.f.action_calculate()['res_id'])
+
+    def test_t15_t16_t118(self):
+        self.marks(self.rows)
+        result = self.calculate()
+        self.assertEqual(result, self.calculate())
+        self.assertEqual((result.internal, result.external, result.total, result.maximum, result.passes),
+                         (140, 292, 432, 600, 5))
+        lines = result.line_ids.sorted('id')
+        self.assertEqual(lines.mapped('grade'), ['A', 'F', 'B+', 'B+', 'A+', 'O'])
+        self.assertEqual(lines[1].total, 32)
+        self.assertEqual(lines[3].points, 7)
+        result.action_submit()
+        for user in (self.officer, self.head, self.portal):
+            with self.assertRaises(AccessError):
+                result.with_user(user).action_approve()
+        result.with_user(self.reg).action_approve()
+        self.assertEqual(result.state, 'approved')
+        self.assertFalse(result.with_user(self.portal).has_access('read'))
+        self.assertFalse(lines.with_user(self.portal).has_access('read'))
+        self.assertFalse(self.rows.sudo().registration_id.award_ids)
+        self.assertFalse(any(self.rows.sudo().registration_id.mapped('backlog')))
+        self.assertFalse(self.rows.attempt_id.current_id)
+        with self.assertRaises(ValidationError):
+            self.rows[0].action_cancel()
+
+    def test_t53_t102(self):
+        e = self.rows[0]
+        e.action_present()
+        for bad in ('-1', '71', '5.1'):
+            with self.assertRaises(ValidationError):
+                e.external = bad
+        with self.assertRaisesRegex(ValidationError, 'enter external'):
+            e.action_submit_marks()
+        with self.assertRaises(ValidationError):
+            e.action_cancel()
+        e.external = '0'
+        e.action_submit_marks()
+        self.assertEqual(e.source['external'], 0)
+        self.assertFalse(e.attempt_id.absent)
+        with self.assertRaises(ValidationError):
+            e.action_submit_marks()
+        self.assertEqual(len(e.sudo().registration_id.attempt_ids), 1)
+
+    def test_t55(self):
+        e = self.rows[0]
+        e.action_absent()
+        e.action_submit_marks()
+        self.assertTrue(e.attempt_id.counts and e.source['backlog'])
+        self.assertIsNone(e.source['total'])
+        self.assertEqual(e.source['grade'], 'F')
+        self.assertFalse(e.sudo().registration_id.backlog)
+
+    def test_t56(self):
+        self.marks(self.rows[:-1])
+        with self.assertRaisesRegex(ValidationError, 'LAB101'):
+            self.calculate()
+        self.marks(self.rows[-1:])
+        r = self.calculate()
+        r.action_submit()
+        review = r.with_user(self.reg)
+        with self.assertRaises(ValidationError):
+            review.action_return()
+        self.sheets[0].with_user(self.head)._review(self.sheets[0].version, 'reopen', 'Review score')
+        with self.assertRaisesRegex(ValidationError, 'locked'):
+            review.action_approve()
+        review.reason = 'Recheck internals'
+        review.action_return()
+        self.assertEqual(r.state, 'returned')
+        self.assertEqual(self.rows.mapped('mark_state'), ['draft'] * 6)
+        self.assertEqual(len(self.rows.attempt_id), 6)
