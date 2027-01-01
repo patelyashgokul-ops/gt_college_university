@@ -62,6 +62,8 @@ class Issue(models.TransientModel):
         student = self.enrollment_id
         student._authorize('registrar')
         student._lock()
+        if student.sudo().term_ids:
+            student._require_final_issue()
         regs = student.registration_ids.sorted('id')
         regs._lock()
         docs = self.env['gt.cu.transcript'].search([('enrollment_id', '=', student.id)])

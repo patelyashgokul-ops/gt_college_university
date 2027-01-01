@@ -309,3 +309,5 @@ rule_repeat_mark,Institution repeat.mark,gt.cu.repeat.mark,,crud,"[('company_id'
 access_result_correction_e,correction examiner,gt.cu.result.correction,group_examiner,cru,""
 access_result_correction_r,correction registrar,gt.cu.result.correction,group_registrar,ru,""
 rule_result_correction,Institution corrections,gt.cu.result.correction,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
+access_academic_review,academic review registrar,gt.cu.academic.review,group_registrar,r,""
+rule_academic_review,Institution academic reviews,gt.cu.academic.review,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"

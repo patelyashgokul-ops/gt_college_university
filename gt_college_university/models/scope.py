@@ -39,6 +39,8 @@ class Scope(models.AbstractModel):
                 path = 'result_id.' if name == 'result.release' else 'release_id.result_id.'
                 return Domain(path + 'form_id.session_id.rules_id.term_id', 'in', grants.term_id.filtered('active').ids)
             return Domain.TRUE if role == 'registrar' else Domain.FALSE
+        if name == 'academic.review':
+            return Domain.TRUE if role == 'registrar' else Domain.FALSE
         if name == 'result.correction':
             if role == 'examiner':
                 return Domain('source_id.attempt_id.entry_id.session_id.rules_id.term_id',

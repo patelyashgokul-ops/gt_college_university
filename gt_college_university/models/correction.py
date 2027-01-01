@@ -248,6 +248,9 @@ class Correction(models.Model):
         a.entry_id._put(result_id=revision.id)
         result._put(**result._repeat_totals())
         result.with_env(self.env).action_publish_results()
+        for prior in term.enrollment_id.term_ids.filtered(
+                lambda t: t.semester_id.number >= term.semester_id.number and t.promotion_ids):
+            prior._put(promotion_pending=True)
         term.enrollment_id._put(promotion_review_required=True, graduation_review_required=True,
                                 document_review_required=True)
         self._put(state='published', release_id=result.publication_id.id, replacement_id=revision.id,
