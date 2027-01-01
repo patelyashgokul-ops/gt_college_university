@@ -58,7 +58,8 @@
     <field name="priority">60</field>
     <field name="arch" type="xml"><form create="0">
     <header>
-        <button name="action_submit" string="Submit for Approval" type="object" class="btn-primary" groups="gt_college_university.group_examiner" invisible="state != 'draft'"/>
+        <button name="action_breakdown" string="View Breakdown" type="object" invisible="state == 'returned'"/>
+        <button name="action_submit" string="Submit for Approval"  type="object" class="btn-primary" groups="gt_college_university.group_examiner" invisible="state != 'draft'"/>
         <button name="action_reopen" string="Reopen Marks" type="object" groups="gt_college_university.group_examiner" invisible="state != 'draft'"/>
         <button name="action_approve" string="Approve" type="object" class="btn-primary" groups="gt_college_university.group_registrar" invisible="state != 'submitted'"/>
         <button name="action_return" string="Return" type="object" groups="gt_college_university.group_registrar" invisible="state != 'submitted'"/>
@@ -108,4 +109,22 @@
 </record>
 
 <menuitem id="go_sitting_history" action="act_sitting_history" parent="menu4" sequence="13" groups="group_examiner,group_registrar"/>
+<record id="breakdown_form" model="ir.ui.view">
+    <field name="name">gt.cu.semester.result.breakdown</field>
+    <field name="model">gt.cu.semester.result</field>
+    <field name="priority">90</field>
+    <field name="arch" type="xml">
+        <form create="0" edit="0" delete="0">
+            <header>
+                <button type="object" name="action_breakdown" string="Recalculate" class="btn-primary"/>
+                <button type="object" name="action_attempt_history" string="Attempt History"/>
+            </header>
+            <sheet>
+                <h2><field name="name"/></h2>
+                <p>Preview only. Remaining credits cover registered subjects. No official credits or backlogs have been posted by this calculation.</p>
+                <field name="breakdown_html" widget="html" nolabel="1"/>
+            </sheet>
+        </form>
+    </field>
+</record>
 </odoo>

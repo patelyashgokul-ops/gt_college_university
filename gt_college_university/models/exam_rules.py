@@ -183,14 +183,17 @@ class ExamRules(models.Model):
         return row.filtered(lambda r: r.policy_status in ('valid', 'superseded'))
 
     def _effective_attempt(self, attempts):
-        """Select from ordered, counted attempts already evaluated by the caller."""
-        self._snapshot_rules()
-        require(attempts and len(attempts) <= self.repeat_limit + 1,
-                self.env._("Check the number of counted attempts against the repeat limit."))
-        if self.selection == 'latest':
-            return attempts[-1]
-        require(self.tie_break and all(type(item.get('points')) in (int, float) and item['points'] >= 0
-                                      for item in attempts),
-                self.env._("Best requires grade points for every counted sitting and an explicit tie decision."))
-        ordered = reversed(attempts) if self.tie_break == 'last' else attempts
-        return max(ordered, key=lambda item: item['points'])
+        return select_sitting(self._snapshot_rules(), attempts)
+
+
+def select_sitting(policy, attempts):
+    """Select from ordered counted sittings under a frozen policy."""
+    require(attempts and len(attempts) <= policy['repeat_limit'] + 1,
+            'Check the number of counted attempts against the repeat limit.')
+    if policy['selection'] == 'latest':
+        return attempts[-1]
+    require(policy['selection'] == 'best' and policy['tie_break'] in ('first', 'last')
+            and all(type(item.get('points')) in (int, float) and item['points'] >= 0 for item in attempts),
+            'Best requires grade points for every counted sitting and an explicit tie decision.')
+    ordered = reversed(attempts) if policy['tie_break'] == 'last' else attempts
+    return max(ordered, key=lambda item: item['points'])
