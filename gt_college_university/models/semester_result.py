@@ -207,3 +207,101 @@ class ExamForm(models.Model):
             entry.attempt_id._put(pending_id=rev.id)
         self._audit('Calculated semester result', previous.id, result.id)
         return result.with_env(self.env)._open()
+
+
+class SemesterResult(models.Model):
+    _name = 'gt.cu.semester.result'
+    _inherit = 'gt.cu.record'
+    _description = 'Semester result'
+    _order = 'version desc, id desc'
+    _editable = 'reason'
+
+    name = fields.Char(required=True)
+    student_term_id = link('student.term', index=True)
+    form_id = link('exam.form')
+    version = fields.Integer(required=True)
+    author_id = fields.Many2one('res.users', required=True, ondelete='restrict')
+    submitted_by = fields.Many2one('res.users', ondelete='restrict')
+    reviewed_by = fields.Many2one('res.users', ondelete='restrict')
+    reviewed_at = fields.Datetime()
+    reason = fields.Text('Return reason')
+    snapshot = fields.Json(required=True)
+    policy_details = fields.Text()
+    line_ids = fields.One2many('gt.cu.result.revision', 'semester_result_id')
+    internal = fields.Integer()
+    external = fields.Integer()
+    total = fields.Integer()
+    maximum = fields.Integer()
+    passes = fields.Integer()
+    state = fields.Selection([('draft', 'Draft'), ('submitted', 'Submitted'), ('returned', 'Returned'),
+                              ('approved', 'Approved')], default='draft', required=True)
+    _version = models.Constraint('UNIQUE(student_term_id,version)', 'Duplicate semester version.')
+    _candidate = models.UniqueIndex("(student_term_id) WHERE state != 'returned'", 'Review the current candidate.')
+
+    def _before_edit(self, vals):
+        for result in self:
+            result._authorize('registrar')
+            require(result.state == 'submitted', 'Only submitted results can be returned.')
+
+    def _verify(self):
+        f = self.sudo().form_id
+        f._guard()
+        term, rows, missing = f._collect()
+        require(not missing, 'Missing submitted papers - ' + missing)
+        require(self.student_term_id == term and self.snapshot == rows and len(self.line_ids) == len(rows),
+                'Result source changed. Recalculate before approval.')
+        for line in self.sudo().line_ids:
+            attempt = line.attempt_id
+            require(attempt.pending_id == line and attempt.entry_id.result_id == line
+                    and attempt.state == 'submitted' and line.state == 'review', 'Review the changed sitting.')
+
+    @atomic
+    def action_submit(self):
+        self._authorize('examiner')
+        self._lock()
+        require(self.state == 'draft', 'Select a draft result.')
+        self._verify()
+        self._put(state='submitted', submitted_by=self.env.uid)
+        self._audit('Submitted semester result', 'draft', 'submitted')
+        return self._open()
+
+    def _independent(self):
+        self._authorize('registrar')
+        self._lock()
+        require(self.state == 'submitted', 'Select a submitted result.')
+        if self.env.user in (self.author_id | self.submitted_by | self.line_ids.author_id):
+            raise AccessError('A separate Registrar must review the result.')
+
+    @atomic
+    def action_approve(self):
+        self._independent()
+        self._verify()
+        self.line_ids._put(state='approved', approved_by=self.env.uid)
+        self._put(state='approved', reviewed_by=self.env.uid, reviewed_at=fields.Datetime.now(), reason=False)
+        self._audit('Approved unpublished result', 'submitted', 'approved')
+        return self._open()
+
+    @atomic
+    def action_return(self):
+        self._independent()
+        require(self.reason and self.reason.strip(), 'Enter a return reason.')
+        self._release()
+        return self._open()
+
+    @atomic
+    def action_reopen(self):
+        self._authorize('examiner')
+        self._lock()
+        require(self.state == 'draft', 'Select a draft result.')
+        self._put(reason='Reopened by Examination Officer')
+        self._release()
+        return self.sudo().form_id.with_env(self.env)._open_external()
+
+    def _release(self):
+        lines = self.sudo().line_ids
+        lines._put(state='returned', return_reason=self.reason)
+        lines.attempt_id._put(pending_id=False)
+        lines.attempt_id.entry_id._put(mark_state='draft')
+        self._audit(self.reason, self.state, 'returned')
+        self._put(state='returned', reviewed_by=self.env.uid, reviewed_at=fields.Datetime.now())
+
