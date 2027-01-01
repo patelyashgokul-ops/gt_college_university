@@ -36,7 +36,7 @@ class Fee(models.Model):
 
     def _payments(self):
         return self._matches().credit_move_id.payment_id.filtered(
-            lambda p: p.state in ('paid', 'in_process') and p.move_id.state == 'posted')
+            lambda p: p.state in ('paid', 'reconciled') and p.move_id.state == 'posted')
 
     def _entry(self, match):
         line = match.credit_move_id
@@ -159,3 +159,23 @@ class Match(models.TransientModel):
         fee._new('receipt', fee_id=fee.id, reference=ref, payment_id=payment.id)
         fee._audit('Matched payment ' + ref, before, move.amount_residual)
         return fee.action_accounting()
+
+class Statement(models.TransientModel):
+    _name = 'gt.cu.statement.wizard'
+    _inherit = 'gt.cu.wizard'
+    _description = 'Download fee statement'
+
+    enrollment_id = link('enrollment')
+    cutoff = fields.Date(string='As of')
+
+    def _data(self):
+        self._check()
+        self.enrollment_id._authorize('finance')
+        return self.env['gt.cu.fee'].search([
+            ('company_id', '=', self.company_id.id), ('enrollment_id', '=', self.enrollment_id.id)
+        ], order='id')._statement(self.cutoff)
+
+    def action_download(self):
+        self._data()
+        return dict(type='ir.actions.act_url', url=f'/college/statement/{self.id}', target='download')
+
