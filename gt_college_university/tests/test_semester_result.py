@@ -103,3 +103,36 @@ class TestSemesterResult(EntryCase):
         self.assertEqual(r.state, 'returned')
         self.assertEqual(self.rows.mapped('mark_state'), ['draft'] * 6)
         self.assertEqual(len(self.rows.attempt_id), 6)
+
+    def test_t56_revised(self):
+        self.marks(self.rows)
+        first = self.calculate()
+        first.action_submit()
+        review = first.with_user(self.reg)
+        self.rows[-1]._put(mark_state='draft')
+        with self.assertRaisesRegex(ValidationError, 'LAB101'):
+            review.action_approve()
+        review.reason = 'Verify practical'
+        review.action_return()
+        self.marks(self.rows)
+        new = self.calculate()
+        self.assertEqual(new.version, 2)
+        self.assertEqual(set(new.line_ids.supersedes_id.ids), set(first.line_ids.ids))
+        self.assertEqual(len(self.rows.sudo().registration_id.attempt_ids), 6)
+        self.assertEqual(first.state, 'returned')
+        new.action_submit()
+        new.with_user(self.reg).action_approve()
+        self.assertEqual(new.state, 'approved')
+
+    def test_t55_deferred(self):
+        self.rule._put(absence='deferred')
+        self.policy._put(policy_snapshot=dict(self.policy.policy_snapshot, examination=self.rule._snapshot_scale()))
+        e = self.rows[0]
+        e.action_absent()
+        e.action_submit_marks()
+        self.assertFalse(e.attempt_id.counts)
+        self.assertFalse(e.source['backlog'])
+        self.assertIsNone(e.source['total'])
+        self.assertIsNone(e.source['grade'])
+        self.assertEqual(e.source['outcome'], 'deferred')
+
