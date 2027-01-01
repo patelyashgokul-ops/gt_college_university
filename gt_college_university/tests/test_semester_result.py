@@ -157,7 +157,11 @@ class TestSemesterResult(EntryCase):
         # Rollback-only historical fixture. No publication action or ledger writes.
         line = result.sudo().line_ids.filtered(lambda l: l.name == 'MAT101')
         attempt = line.attempt_id
-        old = line._new('result.revision', semester_result_id=result.id, author_id=line.author_id.id,
+        # A separate inactive snapshot holds the simulated historical revisions.
+        prior = line._new('semester.result', student_term_id=result.sudo().student_term_id.id,
+                          form_id=self.f.id, name='Historical fixture', version=0, state='returned',
+                          author_id=line.author_id.id, snapshot=result.snapshot)
+        old = line._new('result.revision', semester_result_id=prior.id, author_id=line.author_id.id,
                         name=line.name, attempt_id=attempt.id, state='published', outcome='failed',
                         grade='F', points=0, total=32, policy=line.policy, published_at=fields.Datetime.now())
         attempt._put(current_id=old.id)
@@ -167,7 +171,7 @@ class TestSemesterResult(EntryCase):
         self.assertEqual(official['cumulative']['eligible'], 4)
         self.assertEqual(result._projection(), expected)
         self.assertEqual(attempt.current_id, old)
-        other = line._new('result.revision', semester_result_id=result.id, author_id=line.author_id.id,
+        other = line._new('result.revision', semester_result_id=prior.id, author_id=line.author_id.id,
                           name=line.name, attempt_id=attempt.id, state='published', outcome='failed',
                           grade='F', points=0, total=32, policy=line.policy, published_at=fields.Datetime.now())
         with self.assertRaisesRegex(ValidationError, 'conflicting'):
