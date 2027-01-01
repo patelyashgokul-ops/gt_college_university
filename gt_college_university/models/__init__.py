@@ -38,3 +38,4 @@ from . import fee_invoice
 from . import settlement
 from . import internal_marks
 from . import exam_schedule
+from . import exam_entry

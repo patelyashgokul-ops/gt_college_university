@@ -11,7 +11,7 @@ from ..models.exam_schedule import instant
 _logger = logging.getLogger(__name__)
 
 
-class TestExamSchedule(MarksCase):
+class ScheduleCase(MarksCase):
     def setUp(self):
         super().setUp()
         self.sessions36 = self.rule.env['gt.cu.exam.session']
@@ -30,6 +30,8 @@ class TestExamSchedule(MarksCase):
         return self.papers.create(dict(session_id=session.id, code=code, day=self.start + timedelta(days=day),
                                        start=start, end=end, venue='Room 2'))
 
+
+class TestExamSchedule(ScheduleCase):
     def test_t13_t83(self):
         self.register(1)
         s = self.session36()
