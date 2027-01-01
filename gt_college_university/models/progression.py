@@ -114,6 +114,8 @@ class Enrollment(models.Model):
                 grounds.append('No next semester configured')
             else:
                 destination = following.id
+            if status == 'completed':
+                grounds.append('Enrollment already completed')
             if not term.published_id:
                 grounds.append('No published results for this semester')
             if set(range(1, number)) - {r['number'] for r in rows}:
@@ -177,7 +179,9 @@ class Enrollment(models.Model):
         data = e._basis()
         require(e.student_status == 'completed' and e.completion_id and not data['grounds']
                 and not e.graduation_review_required and not e.document_review_required
-                and data['rows'] == e.completion_id.basis['rows'],
+                and e.completion_id.state == 'completed' and e.completion_id.enrollment_id == e
+                and all(data[key] == e.completion_id.basis[key]
+                        for key in ('rows', 'target', 'requirement', 'semesters')),
                 'Review graduation, completion and document changes before final issue.')
 
 
@@ -190,7 +194,7 @@ class Review(models.Model):
     name = fields.Char(required=True)
     kind = fields.Selection([('promotion', 'Promotion'), ('graduation', 'Graduation')], required=True)
     enrollment_id = link('enrollment', index=True)
-    student = fields.Char(related='enrollment_id.partner_id.name')
+    student = fields.Char('Student', related='enrollment_id.partner_id.name')
     term_id = link('student.term', required=False)
     next_id = link('student.term', required=False)
     state = fields.Selection([('hold', 'Review Hold'), ('eligible', 'Eligible'), ('promoted', 'Promoted'),
@@ -248,6 +252,7 @@ class Review(models.Model):
     def action_complete(self):
         return self._decision('graduation')
 
+    @atomic
     def action_review(self):
         self._authorize('registrar')
         return self.enrollment_id._review_academic(self.term_id)._open()

@@ -64,7 +64,7 @@ class TestProgression(ReexamCase):
         self.six_terms()
         raj = self.check()
         self.assertEqual(raj.earned, 116)
-        self.assertIn('Missing credits 4', raj.grounds)
+        self.assertIn('Missing 4 credits', raj.grounds)
         self.assertIn('MAT101', raj.grounds)
         with self.assertRaises(ValidationError):
             raj.action_complete()
