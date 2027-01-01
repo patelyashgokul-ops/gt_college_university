@@ -1,0 +1,106 @@
+<odoo>
+    <record id="exam_registration_list" model="ir.ui.view">
+        <field name="name">gt.cu.exam.form.list</field><field name="model">gt.cu.exam.form</field>
+        <field name="arch" type="xml">
+            <list delete="0">
+                <field name="session_id"/><field name="number"/><field name="student_name"/>
+                <field name="registered"/><field name="ticket_status"/>
+            </list>
+        </field>
+    </record>
+    <record id="exam_registration_form" model="ir.ui.view">
+        <field name="name">gt.cu.exam.form.form</field><field name="model">gt.cu.exam.form</field>
+        <field name="arch" type="xml">
+            <form delete="0" duplicate="0">
+                <header>
+                    <button name="action_check" type="object" string="Check Eligibility"/>
+                    <button name="action_register" type="object" string="Register" class="btn-primary"/>
+                    <button name="action_issue" type="object" string="Issue Hall Ticket"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="session_id" readonly="id" domain="[('state','=','open')]" options="{'no_create':True}"/>
+                            <field name="number" readonly="id"/>
+                            <field name="student_name" readonly="1"/>
+                            <field name="codes" placeholder="All eligible, or CS101, MAT101"/>
+                        </group>
+                        <group>
+                            <field name="registered" readonly="1"/>
+                            <field name="ticket_status" readonly="1"/>
+                            <field name="eligibility" readonly="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Exam registrations">
+                            <field name="entry_ids" readonly="1">
+                                <list>
+                                    <field name="code"/><field name="officer_id"/><field name="create_date"/>
+                                    <field name="state"/><field name="cancelled_by"/><field name="cancelled_at"/>
+                                    <button name="action_cancel" type="object" string="Cancel Registration"
+                                            invisible="state != 'registered'" confirm="Cancel this paper registration?"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Hall tickets">
+                            <field name="ticket_ids" readonly="1">
+                                <list>
+                                    <field name="name"/><field name="version"/><field name="release_id"/>
+                                    <field name="create_date"/><field name="officer_id"/><field name="replaces_id"/>
+                                    <field name="current"/>
+                                    <button name="action_print" type="object" string="Reprint" invisible="not current"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="act_exam_registrations" model="ir.actions.act_window">
+        <field name="name">Registrations</field><field name="res_model">gt.cu.exam.form</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="act_hall_tickets" model="ir.actions.act_window">
+        <field name="name">Hall Tickets</field><field name="res_model">gt.cu.exam.form</field><field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="go_exam_registrations" action="act_exam_registrations" parent="menu4" sequence="9" groups="group_examiner"/>
+    <menuitem id="go_hall_tickets" action="act_hall_tickets" parent="menu4" sequence="10" groups="group_examiner"/>
+    <record id="hall_ticket_report" model="ir.actions.report">
+        <field name="name">R16 Hall Ticket</field><field name="model">gt.cu.hall.ticket</field>
+        <field name="report_type">qweb-pdf-wkhtmltopdf</field><field name="paperformat_id" ref="paper_transcript"/>
+        <field name="report_name">gt_college_university.hall_ticket_pdf</field>
+        <field name="group_ids" eval="[Command.link(ref('base.group_system'))]"/>
+    </record>
+    <template id="hall_ticket_pdf">
+        <html><head><meta charset="utf-8"/></head><body><main>
+            <div t-foreach="docs" t-as="t" class="article" data-oe-model="gt.cu.hall.ticket" t-att-data-oe-id="t.id">
+                <div class="page" style="font:18px/1.5 Arial,sans-serif;color:#173653;padding:30px">
+                    <div style="border-bottom:4px solid #167570;padding:16px 0">
+                        <strong t-out="t.company_id.name"/>
+                        <span style="float:right;color:#167570">R16 &#183; EXAMINATIONS</span>
+                        <h1 style="margin:12px 0">Hall Ticket</h1>
+                        <strong t-out="t.name"/> &#183; <t t-out="t.release_id.name"/>
+                    </div>
+                    <div style="padding:24px 0;min-height:138px">
+                        <img t-att-src="image_data_uri(t.photo)" alt="Student photo" style="float:right;max-width:112px;max-height:132px;border:1px solid #b8c8d1"/>
+                        <h2 style="margin:0 0 10px" t-out="t.student_name"/>
+                        <div>Enrollment <strong t-out="t.enrollment_number"/> &#183; Student <t t-out="t.student_number"/></div>
+                        <div><span t-field="t.session_id.kind"/> &#183; <span t-field="t.session_id.rules_id.batch"/> &#183; <span t-field="t.session_id.rules_id.semester"/></div>
+                    </div>
+                    <strong>Registered papers &#183; <t t-out="len(t.papers)"/></strong>
+                    <span style="float:right" t-out="t.session_id.tz"/>
+                    <table style="width:100%;border-collapse:collapse;text-align:left;margin:12px 0 24px">
+                        <thead style="background:#193952;color:white"><tr><th style="padding:12px">Date</th><th>Time</th><th>Paper</th><th>Venue</th></tr></thead>
+                        <tbody><tr t-foreach="t.papers" t-as="p" style="border-bottom:1px solid #bccbd8">
+                            <td style="padding:14px 12px" t-out="p['date']"/>
+                            <td><t t-out="p['local_start']"/> - <t t-out="p['local_end']"/></td>
+                            <td><strong t-out="p['code']"/><br/><t t-out="p['title']"/></td><td t-out="p['venue']"/>
+                        </tr></tbody>
+                    </table>
+                    <p>Issue <t t-out="t.version"/> &#183; <t t-out="t.create_date.strftime('%Y-%m-%d %H:%M')"/> UTC</p>
+                    <p style="color:#496272">Check My Examinations for the current hall ticket before each paper.</p>
+                </div>
+            </div>
+        </main></body></html>
+    </template>
+</odoo>
