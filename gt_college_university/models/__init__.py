@@ -37,3 +37,4 @@ from . import fee_plan
 from . import fee_invoice
 from . import settlement
 from . import internal_marks
+from . import exam_schedule

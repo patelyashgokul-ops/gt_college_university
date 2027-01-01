@@ -43,6 +43,11 @@ class Scope(models.AbstractModel):
                 lines = periods.sudo().browse(periods._personal_ids()).line_id
                 return Domain(path + 'line_id', 'in', lines.ids)
             return Domain.FALSE
+        if name in ('exam.session', 'exam.paper', 'exam.release'):
+            path = '' if name == 'exam.session' else 'session_id.'
+            if role == 'examiner':
+                return Domain(path + 'rules_id.term_id', 'in', grants.term_id.filtered('active').ids)
+            return Domain.FALSE
         if name in ('exam.rules', 'grade.band'):
             if role == 'examiner':
                 path = 'term_id' if name == 'exam.rules' else 'rules_id.term_id'
