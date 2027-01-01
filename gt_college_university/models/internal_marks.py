@@ -74,6 +74,7 @@ class InternalSheet(models.Model):
                 raise AccessError('Only the currently assigned professor may enter marks.')
             require(self.state in ('draft', 'returned'), 'Submitted and approved marks are read-only.')
         else:
+            self.env['gt.cu.assignment']._approve_marks(self.author_id, line.allocation_id.department_id)
             authors = self.revision_ids.filtered(lambda r: r.contribution).actor_id
             if self.env.user in authors or self.author_id == self.env.user:
                 raise AccessError('A different department head must review these marks.')
