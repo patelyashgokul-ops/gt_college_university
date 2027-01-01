@@ -50,6 +50,8 @@ class TestSemesterResult(EntryCase):
                 result.with_user(user).action_approve()
         result.with_user(self.reg).action_approve()
         self.assertEqual(result.state, 'approved')
+        history = result.action_attempt_history()
+        self.assertEqual(len(result.env['gt.cu.attempt'].search(history['domain'])), 6)
         preview = result._projection()
         self.assertEqual(preview['cumulative']['gpa'], '6.40')
         self.assertEqual(preview['cumulative']['earned'], 16)

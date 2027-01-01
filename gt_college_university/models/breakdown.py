@@ -91,7 +91,10 @@ class SemesterResult(models.Model):
                     and attempt.entry_id.state == 'registered' and attempt.entry_id.result_id == line,
                     'Review stale or unrelated candidate revisions.')
             changes[attempt.id] = line
-        return self._weighted(enrollment, changes)
+        data = self._weighted(enrollment, changes)
+        require(all(row['attempts'] for row in data['terms'][term.id]['rows']),
+                'Review missing subject results before calculating this candidate.')
+        return data
 
     def _weighted(self, enrollment, changes):
         """Private adapter. Empty changes use only current published revisions."""
@@ -126,6 +129,7 @@ class SemesterResult(models.Model):
                 row = evidence[0]
                 require(row['registration'] == reg.id and row['credits'] == reg.credits
                         and row['counts'] == a.counts and row['outcome'] == line.outcome
+                        and row['entry'] == a.entry_id.id and row['total'] == (line.total if not line.absent else None)
                         and row['scale'] == line.policy and (row['grade'] or False) == line.grade
                         and (row['points'] or 0) == line.points and line.passed == (line.outcome == 'passed'),
                         'Review changed result evidence.')
@@ -150,9 +154,11 @@ class SemesterResult(models.Model):
         self.ensure_one()
         self.check_access('read')
         view = self.env.ref('gt_college_university.sitting_history_list')
+        # The officer may read sittings without direct access to the enrollment register.
+        ids = self.sudo().student_term_id.subject_ids.attempt_ids.ids
+        visible = self.env['gt.cu.attempt'].search([('id', 'in', ids)])
         return dict(type='ir.actions.act_window', name='Attempt History', res_model='gt.cu.attempt',
-                    views=[(view.id, 'list')], domain=[('registration_id.student_term_id', '=',
-                                                       self.sudo().student_term_id.id)])
+                    views=[(view.id, 'list')], domain=[('id', 'in', visible.ids)])
 
     def _compute_breakdown(self):
         for result in self:
