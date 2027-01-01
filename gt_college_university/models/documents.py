@@ -124,10 +124,25 @@ class DocumentWizard(models.TransientModel):
             if self.final:
                 self.enrollment_id._require_final_issue()
                 data.update(completion=e.completion_id.id, completed=str(e.status_since))
-            if self.kind == 'consolidated' or self.final:
-                expected = e.batch_id.total_semesters if self.final else len(terms)
-                require([t.semester_id.number for t in terms] == list(range(1, expected+1)),
-                        'Missing published semester. Review gaps before consolidation or final issue.')
+        rows, cumulative, source = self._published_data(e, terms)
+        if self.kind == 'consolidated' or (self.kind == 'transcript' and self.final):
+            expected = e.batch_id.total_semesters if self.final else len(rows)
+            require([r['number'] for r in rows] == list(range(1, expected+1)),
+                    'Missing published semester. Review gaps before consolidation or final issue.')
+        if self.kind != 'semester':
+            require(round(sum(float(r['summary']['earned']) for r in rows), 2) == float(cumulative['earned']),
+                    'Check the cumulative total against the published releases.')
+            if self.final:
+                require(float(cumulative['earned']) == e.completion_id.earned,
+                        'Review the approved completion credits before issue.')
+        single = self.kind == 'semester'
+        data.update(terms=rows, period=terms.name if single else 'Semesters ' + ', '.join(str(r['number']) for r in rows),
+                    final=bool(self.final and not single), mode=self.mode if self.kind == 'transcript' else False,
+                    cumulative=cumulative if not single else rows[0]['summary'],
+                    cumulative_source=source if not single else rows[0]['release'])
+        return f'semester-{terms.id}' if single else self.kind
+
+    def _published_data(self, e, terms):
         rows = []
         for term in terms:
             rel = term.published_id
@@ -160,12 +175,7 @@ class DocumentWizard(models.TransientModel):
                              approved_mode=policy.transcript_mode, ticket=ticket.name or '', lines=lines,
                              total=rel.snapshot['total'], maximum=rel.snapshot['maximum'],
                              summary=rel.snapshot['term']))
-        single = self.kind == 'semester'
-        data.update(terms=rows, period=terms.name if single else 'Semesters ' + ', '.join(str(r['number']) for r in rows),
-                    final=bool(self.final and not single), mode=self.mode if self.kind == 'transcript' else False,
-                    cumulative=e.latest_release_id.snapshot['cumulative'] if not single else rows[0]['summary'],
-                    cumulative_source=e.latest_release_id.id if not single else rows[0]['release'])
-        return f'semester-{terms.id}' if single else self.kind
+        return rows, e.latest_release_id.snapshot['cumulative'], e.latest_release_id.id
 
     def _prepare(self):
         e = self._source()
