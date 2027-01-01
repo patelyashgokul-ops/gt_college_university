@@ -291,5 +291,5 @@ rule_exam_entry,Institution exam.entry,gt.cu.exam.entry,,crud,"[('company_id','i
 access_hall_ticket_examiner,hall.ticket officer,gt.cu.hall.ticket,group_examiner,r,""
 rule_hall_ticket,Institution hall.ticket,gt.cu.hall.ticket,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
 access_semester_examiner,semester officer,gt.cu.semester.result,group_examiner,r,""
-access_semester_registrar,semester reviewer,gt.cu.semester.result,group_registrar,ru,""
+access_semester_result_registrar,semester reviewer,gt.cu.semester.result,group_registrar,ru,""
 rule_semester_result,Institution semester result,gt.cu.semester.result,,crud,"[('company_id','in',company_ids)] if not user.share else [('id','=',0)]"
