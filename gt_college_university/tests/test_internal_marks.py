@@ -130,4 +130,22 @@ class TestInternalMarks(ExamRulesCase):
         self.assertEqual(s.mark_ids.mapped('raw'), ['8', '7', '10'])
         s._save(s.version, revised, 'submit')
         self.assertEqual(len(s.revision_ids.filtered(lambda r: r.event == 'Submitted')), 1)
-        self.assertFalse(s.with_context(allowed_company_ids=[self.b.id, self.a.id]).search([]))
+        with self.assertRaises(AccessError):
+            s.with_context(allowed_company_ids=[self.b.id, self.a.id]).search([])
+        self.assertEqual(sum(int(m.raw) for m in s.mark_ids), 25)
+        _logger.info('T99 marks %s, total 25, one submission', s.mark_ids.mapped('raw'))
+
+    def test_t42_graded_elective(self):
+        self.register(1)
+        web = self.periods.filtered(lambda p: p.code == 'WEB101')
+        sheet = web._add_assessment('project', 'Website', 30)
+        sheet._save(sheet.version, self.entries(sheet, [26]), 'submit')
+        sheet.with_user(self.head)._review(sheet.version, 'approve')
+        term = sheet._roster().student_term_id
+        term._choose('change', [], 1)
+        replacement = self.a1.line_ids.filtered(lambda l: l.code != 'WEB101')
+        with self.assertRaisesRegex(ValidationError, 'marks'):
+            term._choose('submit', replacement.ids, 2)
+        self.assertEqual(term.registered, 20)
+        self.assertIn(sheet._roster(), term._current())
+
